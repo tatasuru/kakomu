@@ -4,8 +4,10 @@ import { describe, expect, it } from "vite-plus/test";
 
 const PAGES_DIR = join(import.meta.dirname, "../../pages");
 const PAGE_LOADERS =
-  /export const loader = (groupPageLoader|homePageLoader|loginPageLoader|newGroupPageLoader)\b/;
+  /export const loader = (groupPageLoader|homePageLoader|invitePageLoader|loginPageLoader|newGroupPageLoader)\b/;
 const GROUP_DIR = join(PAGES_DIR, "g/[groupId]");
+/** メンバーかを確かめる loader。invitePageLoader は requireOwner で確かめる。 */
+const GROUP_PAGE_LOADERS = /export const loader = (groupPageLoader|invitePageLoader)\b/;
 
 /** 本番に出るページのコンポーネント。レイアウト・`_` で始まるもの・開発用の `.dev` は除く。 */
 function productionPages(dir: string): Array<string> {
@@ -39,10 +41,10 @@ describe("ページの loader", () => {
 // グループの中のページは、どれもメンバーかを確かめる loader を使う(設計 §4.3)。
 describe("グループの中のページの loader", () => {
   it.each(productionPages(GROUP_DIR).map((path) => [relative(PAGES_DIR, path), path]))(
-    "%s は groupPageLoader を使う",
+    "%s はメンバーかを確かめる loader を使う",
     (_name, path) => {
       const serverPath = path.replace(/\.vue$/, ".server.ts");
-      expect(readFileSync(serverPath, "utf8")).toMatch(/export const loader = groupPageLoader\b/);
+      expect(readFileSync(serverPath, "utf8")).toMatch(GROUP_PAGE_LOADERS);
     },
   );
 });

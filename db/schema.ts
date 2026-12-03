@@ -1,4 +1,5 @@
-import { organizationTable } from "@auth-schema";
+import { organizationTable, userTable } from "@auth-schema";
+import { sql } from "void/db";
 import { index, integer, sqliteTable, text, uniqueIndex } from "void/schema-d1";
 import { STORE_KINDS } from "../src/shared/stores";
 
@@ -45,4 +46,46 @@ export const storeTable = sqliteTable(
     createdAt: integer("created_at").notNull(),
   },
   (table) => [uniqueIndex("store_group_id_name_idx").on(table.groupId, table.name)],
+);
+
+/**
+ * 招待コード(設計 §4.4)。グループごとに、取り消していないコードは1つだけ(部分一意索引)。
+ * 再発行のときは、古い行に revoked_at を入れてから新しい行を入れる。7日で切れ、何人でも使える。
+ */
+export const groupInviteTable = sqliteTable(
+  "group_invite",
+  {
+    code: text("code").primaryKey(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => organizationTable.id, { onDelete: "cascade" }),
+    createdBy: text("created_by")
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    expiresAt: integer("expires_at").notNull(),
+    revokedAt: integer("revoked_at"),
+    usedCount: integer("used_count").notNull(),
+  },
+  (table) => [
+    uniqueIndex("group_invite_group_id_active_idx")
+      .on(table.groupId)
+      .where(sql`${table.revokedAt} is null`),
+  ],
+);
+
+/**
+ * 参加の試行(設計 §4.4)。成功・失敗を問わず、コードを引く前に1行入れ、人ごととアプリ全体の回数を数える。
+ * グループのデータを持たないので、グループをまたぐ。
+ */
+export const joinAttemptTable = sqliteTable(
+  "join_attempt",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id").notNull(),
+    at: integer("at").notNull(),
+  },
+  (table) => [
+    index("join_attempt_user_id_at_idx").on(table.userId, table.at),
+    index("join_attempt_at_idx").on(table.at),
+  ],
 );

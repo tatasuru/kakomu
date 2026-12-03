@@ -91,7 +91,7 @@ export async function createGroup(
  * そのグループが、その人の何番目に入ったグループか(1から)。入った時刻、同じなら member の id で並べる。
  * 抜けたグループは数えないので、上限の判定と同じものを数える。
  */
-async function membershipRank(userId: string, groupId: string): Promise<number> {
+export async function membershipRank(userId: string, groupId: string): Promise<number> {
   const mine = db
     .select({ createdAt: memberTable.createdAt, id: memberTable.id })
     .from(memberTable)
@@ -122,6 +122,30 @@ export async function deleteGroup(groupId: string): Promise<void> {
     db.delete(memberTable).where(eq(memberTable.organizationId, groupId)),
     db.delete(organizationTable).where(eq(organizationTable.id, groupId)),
   ]);
+}
+
+/** グループの名前と、メンバー(入った順)。メンバーかは呼ぶ側が requireMember で確かめておく。 */
+export async function groupWithMembers(groupId: string): Promise<{
+  name: string;
+  members: Array<{ userId: string; displayName: string | null; role: string }>;
+}> {
+  const [group] = await db
+    .select({ name: organizationTable.name })
+    .from(organizationTable)
+    .where(eq(organizationTable.id, groupId));
+  if (!group) {
+    throw new Error("groups: メンバーを確かめた後に、グループが見つからない");
+  }
+  const members = await db
+    .select({
+      userId: memberTable.userId,
+      displayName: memberTable.displayName,
+      role: memberTable.role,
+    })
+    .from(memberTable)
+    .where(eq(memberTable.organizationId, groupId))
+    .orderBy(asc(memberTable.createdAt), asc(memberTable.id));
+  return { name: group.name, members };
 }
 
 /**

@@ -15,11 +15,12 @@ db/
   seed.ts               # ローカル専用の仮データ
   migrations/           # void db generate で作る SQL
 pages/                  # 画面(Vue)と、その loader / action(*.server.ts)
-  login/  groups/  join/  g/[groupId]/
+  login/  groups/  g/[groupId]/
 routes/
   api/                  # 画面から fetch する API
     groups.ts  join.ts
-    g/[groupId]/          # グループの中の API(items・stores・members・dish・ai-usage)
+    g/[groupId]/          # グループの中の API(invite・items・stores・members・dish・ai-usage)
+  join/[code].ts        # 招待リンク。ログインさせてから C2 の参加のタブ(/groups/new?code=)へ送る
   live.ts               # void/live の接続(GET)と購読の変更(POST)
 middleware/             # 全リクエストに効くミドルウェア(番号順)
 crons/                  # 定期処理(削除した品目・古いキャッシュの掃除)

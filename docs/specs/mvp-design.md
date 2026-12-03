@@ -65,7 +65,7 @@ flowchart LR
 | `/login/email` | C1-2 / E1-2 | `pink` | F-1.2〜F-1.4 | 不要 |
 | `/` | — | — | 最後に開いたグループの `/g/:groupId` へ送る。グループが0なら `/groups/new` | 要 |
 | `/groups/new` | C2 / E2 | `turquoise` | F-2.1〜F-2.4、F-2.9 | 要 |
-| `/join/:code` | C2(参加のタブ) | `turquoise` | F-2.5。コードを入れた状態で開く | 不要(未ログインならログイン後に戻す) |
+| `/join/:code` | C2(参加のタブ) | `turquoise` | F-2.5。`/groups/new?code=` へ送り、コードを入れた状態で参加のタブを開く(§4.4) | 不要(未ログインならログイン後に戻す) |
 | `/g/:groupId` | B1 / D1 | `pink` | F-3、F-4、F-5 | 要・メンバー |
 | `/g/:groupId/dish` | B2 / D2 | `turquoise` | F-6.1、F-6.7、F-6.8 | 要・メンバー |
 | `/g/:groupId/dish/result` | B3 / D2 | `orange` | F-6.2〜F-6.6 | 要・メンバー |
@@ -126,7 +126,7 @@ Better Auth の organization の表を使う。グループに足す列は `sche
 | 表(Better Auth) | 使い方 | 足す列 |
 |---|---|---|
 | `organization` | グループ。`name` がグループの名前。`slug` は必須だが使わないので、`crypto.randomUUID()` を入れる(`createOrganization` の時点では id が決まっていないため) | `liveEpoch`(integer、既定0、`input: false`。§7.1) |
-| `member` | 誰がどのグループにいるか。`role` は `owner` か `member` だけ。`admin` は使わない | `displayName`(text、1〜20文字、`input: false`) |
+| `member` | 誰がどのグループにいるか。`role` は `owner` か `member` だけ。`admin` は使わない | `displayName`(text、1〜12文字、`input: false`) |
 
 `input: false` の列は、`createOrganization`・`addMember` の body に入れても捨てられる。値は作った直後に drizzle で入れる(2段になる)。`liveEpoch` は最初の migration から `required: true`・`defaultValue: 0` にし、あとで変えない。`organization` の列を変えると表を作り直す migration が出て、D1 では外部キーを切れないため、子の `member`・`store` の行が cascade で全部消える(P0 の試作で確かめた)。`defaultValue` は SQL の DEFAULT にならない。
 
@@ -138,7 +138,7 @@ Better Auth の organization の表を使う。グループに足す列は `sche
   - `/sign-in/email-otp`・`/get-session`・`/sign-out`・`/organization/set-active`・`/organization/list`。Google を入れたら `/sign-in/social` と `/callback/google`
   - `useActiveOrganization` は `get-full-organization` を呼ぶので使わない
   - 断る場所は `auth.ts` の `hooks.before`。HTTP で届いた呼び出し(`ctx.request` がある)のうち、エンドポイントのパス(`ctx.path`)が許可リスト(`src/server/authAllowlist.ts`)にないものを 404 にする。サーバーの `getAuth(c).api` からの呼び出しは `ctx.request` を持たないので断られない。`middleware/` でも断れて D1 の文の数も同じだが、`middleware/` にファイルを置くと Void が静的ファイルも Worker に通すので使わない(P0-2a で確かめた。[ADR 0001](../adr/0001-use-void-auth.md))。`routes/api/auth/...` にファイルを置いて上書きする方法は効かない(P0 の試作で確かめた)。
-- 1人3つまで(F-2.3): つくる・参加するを合わせた `member` の行数で数える。`organizationLimit` に関数を渡して、つくるときに数える。`organizationLimit` は数えてから作るので、同時に送られると4つ目ができる。作った後に、そのグループがその人の何番目か(`member.createdAt`、同じなら `id` の順)を数え、4番目以降なら消す。参加は自前の処理(§4.4)で同じ関数を使う。関数は `src/server/groups.ts` の `countMyGroups(userId)` 1つにまとめる。
+- 1人3つまで(F-2.3): つくる・参加するを合わせた `member` の行数で数える。`organizationLimit` に関数を渡して、つくるときに数える。`organizationLimit` は数えてから作るので、同時に送られると4つ目ができる。作った後に、そのグループがその人の何番目か(`member.createdAt`、同じなら `id` の順)を数え、4番目以降なら消す。参加は自前の処理(§4.4)で、数えることと入れることを1つの文にし、入れた後にも同じ順番で数える。関数は `src/server/groups.ts` の `countMyGroups(userId)` と `membershipRank(userId, groupId)` にまとめる。
 - グループをつくる(F-2.1・F-2.2): `routes/api/groups.ts` の POST が、名前・自分の表示名・使う売り場(初期の5つから1つ以上)を受け取り、`getAuth(c).api.createOrganization` の後に `member.displayName` と `store` の行を入れる。D1 はトランザクションを使えないので、`db.batch` で表示名と `store` をまとめて入れ、失敗したらグループを消す。売り場の行は選んだものだけを入れる。
 - オーナーの操作(F-2.8): 外す=`removeMember`、グループの削除=`deleteOrganization`。最後のオーナーは外せず、抜けられない(引き継いでから抜ける)。
 - 引き継ぎ(F-2.8): 1回の更新ではできないので、必ず「相手を `owner` にする」→「自分を `member` にする」の順で2回更新する。途中で失敗しても、オーナーが2人になるだけで0人にはならない。2人のまま残ったら、画面からもう一度引き継ぎを押せば直る。
@@ -166,9 +166,17 @@ Better Auth の organization の表を使う。グループに足す列は `sche
 | 総当たり対策 | 参加の API はログイン済みの人だけ。同じ人から10分に10回まで、アプリ全体で1時間に300回まで(仮決め)。参加の API は Better Auth の外にあり `rateLimit` が効かないので、D1 の `join_attempt` で数える。試行は、成功・失敗を問わずコードを引く前に1行入れる。人ごとの上限だけだと、アカウントを増やせば試せる回数も増えるため、アプリ全体でも数える。32^8 は約1.1兆通りで、有効なコードが1万個あっても1回で当たる確率は約1億分の1 |
 | リンク | `https://<ドメイン>/join/<コード>`。共有は Web Share API(使えないときはコピー) |
 
-参加は `routes/api/join.ts` の POST。コードと自分の表示名(1〜20文字)を受け取る。コードを引き、`countMyGroups < 3` を確かめ、`getAuth(c).api.addMember` で `member` を入れ、表示名を入れ、アクティブなグループをそのグループにする。
+参加は `routes/api/join.ts` の POST。コードと自分の表示名(1〜12文字)を受け取る(`src/server/invites.ts` の `joinGroup`)。
 
-C2 の参加のタブには、コードと表示名の2つの入力欄を置く。表示名の初期値は `user.name`。
+1. 試行の上限を確かめ、通れば `join_attempt` に1行入れる(1つの `insert ... select ... where`)。断った試行は入れない。
+2. `member` の行を、自前の1つの `insert ... select` で入れる。条件は「コードが取り消されておらず期限内」「まだそのグループのメンバーでない」「入っているグループが3つ未満」。表示名も同じ文で入れる。Better Auth の `addMember` は使わない。表示名(`input: false`)を入れられず、同じ人が同時に送ると2行入りうるため(P1-3)。
+3. 入れたら、つくる側と同じく、そのグループがその人の何番目かを数え、4番目以降なら自分の行を消す(§4.2。つくる側と同時に送られたとき)。
+4. `used_count` を1つ増やし、アクティブなグループをそのグループにする。
+5. 入れなかったときは、コードが無い → すでにメンバー → 期限切れ → 取り消し済み → 3つの上限、の順に理由を選ぶ。すでにメンバーなら、そのグループの id も返す。
+
+招待のコードは、オーナーが C3 を開いたときに出す(取り消していないコードが無いか、期限が切れていれば新しく出す)。取り消していないコードがグループごとに1つであることは、`group_invite` の部分一意索引(`group_id`、`revoked_at is null`)で守る。
+
+`/join/<コード>` は `routes/join/[code].ts` が受け、未ログインならログインしてから戻し、`/groups/new?code=<コード>` へ送る。C2 の参加のタブには、コードと表示名の2つの入力欄を置く。表示名の初期値は `user.name`。
 
 ## 5. データ
 
