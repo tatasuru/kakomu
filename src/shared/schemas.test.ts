@@ -1,10 +1,13 @@
 import { describe, expect, it, test } from "vite-plus/test";
 import {
+  addItemRequestSchema,
   createGroupRequestSchema,
   displayNameSchema,
   joinRequestSchema,
   saveStoresRequestSchema,
+  updateItemRequestSchema,
 } from "./schemas";
+import { QUANTITY_MAX } from "./units";
 
 const twelve = "あいうえおかきくけこさし";
 const thirteen = `${twelve}す`;
@@ -80,5 +83,59 @@ describe("saveStoresRequestSchema", () => {
 
   it("8つまでは受け付ける", () => {
     expect(parse(Array.from({ length: 8 }, (_, i) => store(`売り場${i}`))).success).toBe(true);
+  });
+});
+
+const itemId = "6f1c2c1e-7d3b-4f43-9d55-2a4f2b0c9e11";
+
+describe("addItemRequestSchema", () => {
+  it("名前の前後の空白を取り、数・単位・×N は省ける", () => {
+    expect(addItemRequestSchema.parse({ id: itemId, name: " 牛乳　" })).toEqual({
+      id: itemId,
+      name: "牛乳",
+    });
+  });
+
+  it("読み取った数・単位と ×N を受け付ける", () => {
+    const body = { id: itemId, name: "豚こま", quantity: 1.5, unit: "kg", multiplier: 2 };
+    expect(addItemRequestSchema.parse(body)).toEqual(body);
+  });
+
+  it.each([
+    ["UUID でない id", { id: "item-1", name: "牛乳" }],
+    ["41文字の名前", { id: itemId, name: "あ".repeat(41) }],
+    ["空白だけの名前", { id: itemId, name: "　" }],
+    ["0 の数", { id: itemId, name: "牛乳", quantity: 0 }],
+    ["0.5刻みでない数", { id: itemId, name: "牛乳", quantity: 1.2 }],
+    ["上限を超える数", { id: itemId, name: "牛乳", quantity: QUANTITY_MAX + 1 }],
+    ["一覧に無い単位", { id: itemId, name: "牛乳", unit: "リットル" }],
+    ["小数の ×N", { id: itemId, name: "牛乳", multiplier: 1.5 }],
+    ["サーバーが入れる項目", { id: itemId, name: "牛乳", addedBy: "u1" }],
+    ["売り場", { id: itemId, name: "牛乳", storeId: "s1" }],
+  ])("%s は断る", (_, body) => {
+    expect(addItemRequestSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe("updateItemRequestSchema", () => {
+  it.each([
+    ["購入済みにする", { status: "purchased" }],
+    ["買うものに戻す", { status: "to_buy" }],
+    ["売り場を移す", { storeId: "s1" }],
+    ["「その他」に移す", { storeId: null }],
+    ["数量を変える", { quantity: 2, unit: "" }],
+  ])("%s を受け付ける", (_, body) => {
+    expect(updateItemRequestSchema.parse(body)).toEqual(body);
+  });
+
+  it.each([
+    ["空", {}],
+    ["知らない状態", { status: "deleted" }],
+    ["単位の無い数量", { quantity: 2 }],
+    ["2つの操作をまとめたもの", { status: "purchased", storeId: "s1" }],
+    ["サーバーが入れる項目", { status: "purchased", purchasedBy: "u1" }],
+    ["名前の変更", { name: "牛乳" }],
+  ])("%s は断る", (_, body) => {
+    expect(updateItemRequestSchema.safeParse(body).success).toBe(false);
   });
 });

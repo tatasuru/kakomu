@@ -1,0 +1,190 @@
+import type { StoreKind } from "../shared/stores";
+import type { Unit } from "../shared/units";
+
+/**
+ * 辞書の1品(設計 §6.3)。`readings` は、同じ品目とみなす別の書き方(読み・言い換え)。
+ * カタカナとひらがな、全角と半角の違いは nameKey がそろえるので、ここに書かない。
+ * `kind` の売り場が表示中なら、そこに入れる。数と単位は、入力に無いときの既定。
+ */
+export type DictionaryEntry = {
+  readonly name: string;
+  readonly readings: ReadonlyArray<string>;
+  readonly kind: StoreKind;
+  readonly quantity: number;
+  readonly unit: Unit;
+};
+
+/** 共通の辞書。売り場の種類ごと、その中は種類ごとに並べる。 */
+// 1品を1行にして見比べやすくするため、整形をかけない。
+// prettier-ignore
+export const DICTIONARY: ReadonlyArray<DictionaryEntry> = [
+  // スーパー: 野菜
+  { name: "キャベツ", readings: [], kind: "supermarket", quantity: 1, unit: "玉" },
+  { name: "玉ねぎ", readings: ["たまねぎ", "玉葱"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "にんじん", readings: ["人参"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "じゃがいも", readings: ["じゃが芋", "馬鈴薯"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "大根", readings: ["だいこん"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "白菜", readings: ["はくさい"], kind: "supermarket", quantity: 1, unit: "個" },
+  { name: "トマト", readings: [], kind: "supermarket", quantity: 3, unit: "個" },
+  { name: "ミニトマト", readings: ["プチトマト"], kind: "supermarket", quantity: 1, unit: "パック" },
+  { name: "きゅうり", readings: ["胡瓜"], kind: "supermarket", quantity: 3, unit: "本" },
+  { name: "なす", readings: ["茄子"], kind: "supermarket", quantity: 3, unit: "本" },
+  { name: "ピーマン", readings: [], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "ほうれん草", readings: ["ほうれんそう"], kind: "supermarket", quantity: 1, unit: "束" },
+  { name: "小松菜", readings: ["こまつな"], kind: "supermarket", quantity: 1, unit: "束" },
+  { name: "ねぎ", readings: ["長ねぎ", "ながねぎ", "白ねぎ", "しろねぎ", "葱"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "レタス", readings: [], kind: "supermarket", quantity: 1, unit: "玉" },
+  { name: "ブロッコリー", readings: [], kind: "supermarket", quantity: 1, unit: "株" },
+  { name: "もやし", readings: [], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "しめじ", readings: [], kind: "supermarket", quantity: 1, unit: "パック" },
+  { name: "えのき", readings: ["えのき茸", "えのきだけ"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "しいたけ", readings: ["椎茸"], kind: "supermarket", quantity: 1, unit: "パック" },
+  { name: "まいたけ", readings: ["舞茸"], kind: "supermarket", quantity: 1, unit: "パック" },
+  { name: "しょうが", readings: ["生姜"], kind: "supermarket", quantity: 1, unit: "個" },
+  { name: "にんにく", readings: ["大蒜"], kind: "supermarket", quantity: 1, unit: "個" },
+  { name: "かぼちゃ", readings: ["南瓜"], kind: "supermarket", quantity: 1, unit: "個" },
+  { name: "ごぼう", readings: ["牛蒡"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "れんこん", readings: ["蓮根"], kind: "supermarket", quantity: 1, unit: "個" },
+  { name: "さつまいも", readings: ["さつま芋", "薩摩芋"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "アボカド", readings: [], kind: "supermarket", quantity: 1, unit: "個" },
+  { name: "大葉", readings: ["おおば", "青じそ", "あおじそ"], kind: "supermarket", quantity: 1, unit: "パック" },
+  // スーパー: 果物
+  { name: "バナナ", readings: [], kind: "supermarket", quantity: 1, unit: "房" },
+  { name: "りんご", readings: ["林檎"], kind: "supermarket", quantity: 1, unit: "個" },
+  { name: "みかん", readings: ["蜜柑"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "レモン", readings: [], kind: "supermarket", quantity: 1, unit: "個" },
+  { name: "いちご", readings: ["苺"], kind: "supermarket", quantity: 1, unit: "パック" },
+  // スーパー: 肉
+  { name: "豚こま", readings: ["ぶたこま", "豚こま切れ", "豚こま肉", "豚小間"], kind: "supermarket", quantity: 300, unit: "g" },
+  { name: "豚バラ", readings: ["ぶたばら", "豚バラ肉", "ぶたばらにく"], kind: "supermarket", quantity: 300, unit: "g" },
+  { name: "豚ひき肉", readings: ["ぶたひきにく", "豚挽肉", "豚挽き肉"], kind: "supermarket", quantity: 300, unit: "g" },
+  { name: "合いびき肉", readings: ["あいびきにく", "合挽肉", "合い挽き肉", "合びき肉"], kind: "supermarket", quantity: 300, unit: "g" },
+  { name: "鶏もも肉", readings: ["とりももにく", "鶏もも", "とりもも"], kind: "supermarket", quantity: 300, unit: "g" },
+  { name: "鶏むね肉", readings: ["とりむねにく", "鶏むね", "とりむね", "鶏胸肉"], kind: "supermarket", quantity: 300, unit: "g" },
+  { name: "鶏ひき肉", readings: ["とりひきにく", "鶏挽肉", "鶏挽き肉"], kind: "supermarket", quantity: 300, unit: "g" },
+  { name: "ささみ", readings: ["鶏ささみ", "ささ身"], kind: "supermarket", quantity: 1, unit: "パック" },
+  { name: "手羽元", readings: ["てばもと"], kind: "supermarket", quantity: 1, unit: "パック" },
+  { name: "牛こま", readings: ["ぎゅうこま", "牛こま切れ", "牛こま肉", "牛小間"], kind: "supermarket", quantity: 300, unit: "g" },
+  { name: "ベーコン", readings: [], kind: "supermarket", quantity: 1, unit: "パック" },
+  { name: "ハム", readings: [], kind: "supermarket", quantity: 1, unit: "パック" },
+  { name: "ウインナー", readings: ["ウィンナー", "ソーセージ"], kind: "supermarket", quantity: 1, unit: "袋" },
+  // スーパー: 魚
+  { name: "鮭", readings: ["さけ", "しゃけ", "生鮭", "塩鮭"], kind: "supermarket", quantity: 2, unit: "切れ" },
+  { name: "さば", readings: ["鯖"], kind: "supermarket", quantity: 2, unit: "切れ" },
+  { name: "ぶり", readings: ["鰤"], kind: "supermarket", quantity: 2, unit: "切れ" },
+  { name: "刺身", readings: ["さしみ", "お刺身", "おさしみ"], kind: "supermarket", quantity: 1, unit: "パック" },
+  { name: "しらす", readings: [], kind: "supermarket", quantity: 1, unit: "パック" },
+  { name: "ツナ缶", readings: ["ツナ", "シーチキン"], kind: "supermarket", quantity: 3, unit: "缶" },
+  { name: "ちくわ", readings: ["竹輪"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "かまぼこ", readings: ["蒲鉾"], kind: "supermarket", quantity: 1, unit: "本" },
+  // スーパー: 卵・乳製品・大豆
+  { name: "卵", readings: ["たまご", "玉子"], kind: "supermarket", quantity: 1, unit: "パック" },
+  { name: "牛乳", readings: ["ぎゅうにゅう", "ミルク"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "ヨーグルト", readings: [], kind: "supermarket", quantity: 1, unit: "個" },
+  { name: "バター", readings: [], kind: "supermarket", quantity: 1, unit: "個" },
+  { name: "チーズ", readings: ["スライスチーズ", "とろけるチーズ"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "生クリーム", readings: ["なまくりーむ"], kind: "supermarket", quantity: 1, unit: "パック" },
+  { name: "豆腐", readings: ["とうふ"], kind: "supermarket", quantity: 1, unit: "丁" },
+  { name: "納豆", readings: ["なっとう"], kind: "supermarket", quantity: 1, unit: "パック" },
+  { name: "油揚げ", readings: ["あぶらあげ", "油あげ"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "厚揚げ", readings: ["あつあげ"], kind: "supermarket", quantity: 1, unit: "パック" },
+  { name: "豆乳", readings: ["とうにゅう"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "こんにゃく", readings: ["蒟蒻"], kind: "supermarket", quantity: 1, unit: "個" },
+  // スーパー: 主食・粉
+  { name: "米", readings: ["こめ", "お米", "おこめ"], kind: "supermarket", quantity: 5, unit: "kg" },
+  { name: "食パン", readings: ["しょくぱん"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "パスタ", readings: ["スパゲッティ", "スパゲティ"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "うどん", readings: ["ゆでうどん", "冷凍うどん"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "そば", readings: ["蕎麦"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "焼きそば", readings: ["やきそば"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "小麦粉", readings: ["こむぎこ", "薄力粉", "はくりきこ"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "片栗粉", readings: ["かたくりこ"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "パン粉", readings: ["ぱんこ"], kind: "supermarket", quantity: 1, unit: "袋" },
+  // スーパー: 調味料
+  { name: "醤油", readings: ["しょうゆ", "しょう油"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "味噌", readings: ["みそ"], kind: "supermarket", quantity: 1, unit: "個" },
+  { name: "砂糖", readings: ["さとう"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "塩", readings: ["しお"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "こしょう", readings: ["胡椒"], kind: "supermarket", quantity: 1, unit: "個" },
+  { name: "酢", readings: ["す", "お酢", "おす"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "みりん", readings: ["味醂"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "料理酒", readings: ["りょうりしゅ"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "サラダ油", readings: ["さらだあぶら"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "ごま油", readings: ["ごまあぶら", "胡麻油"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "オリーブオイル", readings: ["オリーブ油"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "マヨネーズ", readings: [], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "ケチャップ", readings: ["トマトケチャップ"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "ソース", readings: ["中濃ソース", "ウスターソース", "とんかつソース"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "ポン酢", readings: ["ぽんず"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "めんつゆ", readings: ["麺つゆ"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "だしの素", readings: ["だしのもと", "顆粒だし", "かりゅうだし"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "コンソメ", readings: [], kind: "supermarket", quantity: 1, unit: "箱" },
+  { name: "鶏がらスープの素", readings: ["とりがらすーぷのもと", "鶏ガラスープ", "鶏がらスープ"], kind: "supermarket", quantity: 1, unit: "個" },
+  { name: "カレールー", readings: ["カレーのルー", "カレールウ"], kind: "supermarket", quantity: 1, unit: "箱" },
+  { name: "白ごま", readings: ["しろごま", "いりごま"], kind: "supermarket", quantity: 1, unit: "袋" },
+  // スーパー: 乾物・飲み物
+  { name: "わかめ", readings: ["若布", "乾燥わかめ"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "のり", readings: ["海苔", "焼きのり", "焼き海苔", "やきのり"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "水", readings: ["みず", "ミネラルウォーター"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "お茶", readings: ["おちゃ", "緑茶", "りょくちゃ"], kind: "supermarket", quantity: 1, unit: "本" },
+  { name: "麦茶", readings: ["むぎちゃ"], kind: "supermarket", quantity: 1, unit: "袋" },
+  { name: "コーヒー", readings: ["珈琲"], kind: "supermarket", quantity: 1, unit: "袋" },
+  // ドラッグストア: 紙・台所
+  { name: "ティッシュ", readings: ["ティッシュペーパー"], kind: "drugstore", quantity: 1, unit: "パック" },
+  { name: "トイレットペーパー", readings: [], kind: "drugstore", quantity: 1, unit: "パック" },
+  { name: "キッチンペーパー", readings: [], kind: "drugstore", quantity: 1, unit: "パック" },
+  { name: "ラップ", readings: ["食品用ラップ"], kind: "drugstore", quantity: 1, unit: "本" },
+  { name: "アルミホイル", readings: [], kind: "drugstore", quantity: 1, unit: "本" },
+  // ドラッグストア: 洗剤
+  { name: "洗濯洗剤", readings: ["せんたくせんざい"], kind: "drugstore", quantity: 1, unit: "個" },
+  { name: "柔軟剤", readings: ["じゅうなんざい"], kind: "drugstore", quantity: 1, unit: "個" },
+  { name: "食器用洗剤", readings: ["しょっきようせんざい", "台所用洗剤"], kind: "drugstore", quantity: 1, unit: "本" },
+  { name: "漂白剤", readings: ["ひょうはくざい"], kind: "drugstore", quantity: 1, unit: "本" },
+  // ドラッグストア: 体・顔
+  { name: "シャンプー", readings: [], kind: "drugstore", quantity: 1, unit: "本" },
+  { name: "コンディショナー", readings: ["リンス"], kind: "drugstore", quantity: 1, unit: "本" },
+  { name: "ボディソープ", readings: [], kind: "drugstore", quantity: 1, unit: "本" },
+  { name: "ハンドソープ", readings: [], kind: "drugstore", quantity: 1, unit: "本" },
+  { name: "歯磨き粉", readings: ["はみがきこ", "歯みがき粉"], kind: "drugstore", quantity: 1, unit: "本" },
+  { name: "歯ブラシ", readings: ["はぶらし"], kind: "drugstore", quantity: 1, unit: "本" },
+  { name: "洗顔料", readings: ["せんがんりょう", "洗顔フォーム"], kind: "drugstore", quantity: 1, unit: "本" },
+  { name: "化粧水", readings: ["けしょうすい"], kind: "drugstore", quantity: 1, unit: "本" },
+  { name: "日焼け止め", readings: ["ひやけどめ"], kind: "drugstore", quantity: 1, unit: "本" },
+  // ドラッグストア: 衛生・薬
+  { name: "マスク", readings: [], kind: "drugstore", quantity: 1, unit: "箱" },
+  { name: "綿棒", readings: ["めんぼう"], kind: "drugstore", quantity: 1, unit: "個" },
+  { name: "絆創膏", readings: ["ばんそうこう"], kind: "drugstore", quantity: 1, unit: "箱" },
+  { name: "目薬", readings: ["めぐすり"], kind: "drugstore", quantity: 1, unit: "本" },
+  { name: "風邪薬", readings: ["かぜぐすり"], kind: "drugstore", quantity: 1, unit: "箱" },
+  { name: "生理用品", readings: ["せいりようひん", "ナプキン"], kind: "drugstore", quantity: 1, unit: "パック" },
+  { name: "おむつ", readings: ["紙おむつ", "かみおむつ"], kind: "drugstore", quantity: 1, unit: "パック" },
+  // 100円ショップ: 日用品
+  { name: "ゴミ袋", readings: ["ごみぶくろ"], kind: "hundred_yen", quantity: 1, unit: "袋" },
+  { name: "保存袋", readings: ["ほぞんぶくろ", "ジッパー袋"], kind: "hundred_yen", quantity: 1, unit: "袋" },
+  { name: "保存容器", readings: ["ほぞんようき", "タッパー"], kind: "hundred_yen", quantity: 1, unit: "個" },
+  { name: "スポンジ", readings: [], kind: "hundred_yen", quantity: 1, unit: "個" },
+  { name: "紙皿", readings: ["かみざら"], kind: "hundred_yen", quantity: 1, unit: "袋" },
+  { name: "紙コップ", readings: ["かみこっぷ"], kind: "hundred_yen", quantity: 1, unit: "袋" },
+  { name: "割り箸", readings: ["わりばし", "割箸"], kind: "hundred_yen", quantity: 1, unit: "袋" },
+  { name: "電池", readings: ["でんち", "乾電池", "かんでんち"], kind: "hundred_yen", quantity: 1, unit: "パック" },
+  { name: "輪ゴム", readings: ["わごむ"], kind: "hundred_yen", quantity: 1, unit: "袋" },
+  { name: "つまようじ", readings: ["爪楊枝"], kind: "hundred_yen", quantity: 1, unit: "個" },
+  // ホームセンター: 住まい
+  { name: "電球", readings: ["でんきゅう", "LED電球"], kind: "home_center", quantity: 1, unit: "個" },
+  { name: "延長コード", readings: ["えんちょうこーど"], kind: "home_center", quantity: 1, unit: "本" },
+  { name: "ガムテープ", readings: [], kind: "home_center", quantity: 1, unit: "個" },
+  { name: "軍手", readings: ["ぐんて"], kind: "home_center", quantity: 1, unit: "袋" },
+  { name: "灯油", readings: ["とうゆ"], kind: "home_center", quantity: 18, unit: "L" },
+  // ホームセンター: 園芸・ペット
+  { name: "培養土", readings: ["ばいようど"], kind: "home_center", quantity: 1, unit: "袋" },
+  { name: "肥料", readings: ["ひりょう"], kind: "home_center", quantity: 1, unit: "袋" },
+  { name: "ペットシーツ", readings: ["ペットシート"], kind: "home_center", quantity: 1, unit: "パック" },
+  { name: "猫砂", readings: ["ねこずな", "ねこすな"], kind: "home_center", quantity: 1, unit: "袋" },
+  // ネット通販: まとめ買い
+  { name: "ドッグフード", readings: [], kind: "online", quantity: 1, unit: "袋" },
+  { name: "キャットフード", readings: [], kind: "online", quantity: 1, unit: "袋" },
+  { name: "炭酸水", readings: ["たんさんすい"], kind: "online", quantity: 1, unit: "箱" },
+  { name: "プロテイン", readings: [], kind: "online", quantity: 1, unit: "袋" },
+  { name: "コピー用紙", readings: ["こぴーようし"], kind: "online", quantity: 1, unit: "箱" },
+  { name: "プリンターのインク", readings: ["インク", "インクカートリッジ"], kind: "online", quantity: 1, unit: "箱" },
+];
