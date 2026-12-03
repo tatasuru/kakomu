@@ -1,13 +1,16 @@
 <script setup lang="ts">
-import { ref, useId, useTemplateRef } from "vue";
+import { computed, onBeforeUnmount, ref, useId, useTemplateRef, watch } from "vue";
 import { parseItemInput } from "../../shared/parseItemInput";
 import { ITEM_MULTIPLIER_MAX, addItemRequestSchema } from "../../shared/schemas";
 import type { AddItemRequest } from "../../shared/schemas";
 import { QUANTITY_MAX } from "../../shared/units";
 import AppIcon from "../components/AppIcon.vue";
+import ItemSuggestions from "./ItemSuggestions.vue";
+import type { Suggestion } from "./suggest";
 
-// 品目の入力欄と「×N」(F-3.1・F-4.2)。送ると、読み取った名前・数・単位(F-4.3)と、画面がつくった id を渡す。
-// 候補(P2-4)は、入力欄の行の上(スマホ)・下(PC)に足す。
+// 品目の入力欄と「×N」(F-3.1・F-4.2)と候補(F-3.2)。送ると、読み取った名前・数・単位(F-4.3)と、
+// 画面がつくった id を渡す。候補を選ぶと、その名前で同じく渡す(売り場・数・単位は追加の処理が決める)。
+const props = defineProps<{ suggest: (query: string) => ReadonlyArray<Suggestion> }>();
 const emit = defineEmits<{ add: [request: AddItemRequest] }>();
 
 const text = ref("");
@@ -15,16 +18,34 @@ const multiplier = ref(1);
 const multiplierOpen = ref(false);
 const error = ref("");
 const input = useTemplateRef<HTMLInputElement>("input");
-const ids = { error: useId(), multiplier: useId() };
+const ids = { error: useId(), multiplier: useId(), suggestions: useId() };
 
-function submit() {
-  const parsed = parseItemInput(text.value);
-  if (!parsed.name) {
-    return;
+/** 打つのが止まって300ms後に絞り込む(設計 §6.7)。空にしたときは待たずに「よく買うもの」に戻す。 */
+const SUGGEST_DELAY_MS = 300;
+const query = ref("");
+let timer: ReturnType<typeof setTimeout> | undefined;
+onBeforeUnmount(() => clearTimeout(timer));
+// v-model は変換の途中(compositionstart〜compositionend)で text を変えないので、変換中は絞り込まない。
+watch(text, (value) => {
+  clearTimeout(timer);
+  if (value.trim()) {
+    timer = setTimeout(() => (query.value = value.trim()), SUGGEST_DELAY_MS);
+  } else {
+    query.value = "";
   }
+});
+
+const options = computed(() => props.suggest(query.value));
+const focused = ref(false);
+const dismissed = ref(false);
+const open = computed(() => focused.value && !dismissed.value);
+const active = ref(-1);
+watch(options, () => (active.value = -1));
+
+function send(fields: { name: string; quantity?: number; unit?: string }) {
   const request = addItemRequestSchema.safeParse({
     id: crypto.randomUUID(),
-    ...parsed,
+    ...fields,
     ...(multiplier.value > 1 && { multiplier: multiplier.value }),
   });
   if (!request.success) {
@@ -36,6 +57,65 @@ function submit() {
   multiplier.value = 1;
   multiplierOpen.value = false;
   error.value = "";
+}
+
+function submit() {
+  const parsed = parseItemInput(text.value);
+  if (parsed.name) {
+    send(parsed);
+  }
+}
+
+function pick(index: number) {
+  const option = options.value[index];
+  if (option && !option.inList) {
+    send({ name: option.name });
+  }
+}
+
+/** ↑↓ で押せる候補の間を回る(WAI-ARIA の combobox)。閉じていれば開く。 */
+function moveActive(delta: 1 | -1) {
+  if (!open.value) {
+    reopen();
+    return;
+  }
+  const enabled = options.value.flatMap((option, index) => (option.inList ? [] : [index]));
+  if (enabled.length === 0) {
+    return;
+  }
+  const at = enabled.indexOf(active.value);
+  const next =
+    at === -1
+      ? delta === 1
+        ? 0
+        : enabled.length - 1
+      : (at + delta + enabled.length) % enabled.length;
+  active.value = enabled[next] ?? -1;
+  document
+    .getElementById(`${ids.suggestions}-${active.value}`)
+    ?.scrollIntoView({ block: "nearest", inline: "nearest" });
+}
+
+/** 打つ・フォーカスし直すと、Esc で閉じた候補を開き直す。 */
+function reopen() {
+  error.value = "";
+  dismissed.value = false;
+}
+
+function onKeydown(event: KeyboardEvent) {
+  if (event.isComposing) {
+    return;
+  }
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    moveActive(event.key === "ArrowDown" ? 1 : -1);
+  } else if (event.key === "Enter" && open.value && active.value >= 0) {
+    event.preventDefault();
+    pick(active.value);
+  } else if (event.key === "Escape" && open.value) {
+    dismissed.value = true;
+    active.value = -1;
+  }
 }
 
 function stepMultiplier(delta: 1 | -1) {
@@ -57,7 +137,16 @@ const roundButton =
 </script>
 
 <template>
-  <form novalidate class="flex flex-col gap-2" @submit.prevent="submit">
+  <form novalidate class="relative flex flex-col gap-2" @submit.prevent="submit">
+    <ItemSuggestions
+      :id="ids.suggestions"
+      :open="open"
+      :query="query"
+      :options="options"
+      :active="active"
+      :multiplier="multiplier"
+      @pick="pick"
+    />
     <div class="flex items-center gap-2">
       <!-- 入力欄と「×N」を1つの枠に入れる。枠の線は入力欄の線を兼ね、キーボードで入ったときだけ枠に輪を出す。 -->
       <div
@@ -72,11 +161,22 @@ const roundButton =
           maxlength="40"
           autocomplete="off"
           enterkeyhint="send"
+          role="combobox"
+          aria-autocomplete="list"
+          :aria-expanded="open"
+          :aria-controls="ids.suggestions"
+          :aria-activedescendant="open && active >= 0 ? `${ids.suggestions}-${active}` : undefined"
           placeholder="品目を入力(食品も日用品も)"
           :aria-invalid="error ? 'true' : undefined"
           :aria-describedby="error ? ids.error : undefined"
           class="h-full min-w-0 flex-1 rounded-l-pill bg-transparent pr-2 pl-6 text-item text-ink outline-none placeholder:text-ink-muted"
-          @input="error = ''"
+          @input="reopen"
+          @focus="
+            focused = true;
+            reopen();
+          "
+          @blur="focused = false"
+          @keydown="onKeydown"
         />
         <div class="relative" @focusout="closeOnLeave" @keydown.esc="multiplierOpen = false">
           <button
