@@ -399,6 +399,12 @@ async function rename() {
         @click="runConfirm"
       />
     </template>
-    <AppButton variant="secondary" label="キャンセル" @click="sheetOpen = false" />
+    <!-- 戻せない操作の確かめは、押し間違えないよう「キャンセル」にフォーカスを置いて開く(screen-rules §9)。 -->
+    <AppButton
+      variant="secondary"
+      label="キャンセル"
+      :autofocus="confirm !== null"
+      @click="sheetOpen = false"
+    />
   </AppBottomSheet>
 </template>
