@@ -51,6 +51,8 @@
   --spacing-safe-top: max(56px, env(safe-area-inset-top));
   /* 下の端。ホームバーのある iPhone では、その高さまで空ける(無い端末では 24px)。 */
   --spacing-safe-bottom: max(24px, env(safe-area-inset-bottom));
+  /* 上の端の切り欠き(ノッチ)の高さ。無い端末とブラウザのタブでは 0。上に重ねて出すトーストに使う。 */
+  --spacing-inset-top: env(safe-area-inset-top);
   --spacing-touch: 44px;
   --spacing-input: 56px;
   --spacing-button: 60px;

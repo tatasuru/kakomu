@@ -5,7 +5,13 @@ import { runToastAction, toast } from "../toast";
 <!-- 読み上げのため、role="status" の枠は文言を入れる前から置いておく。位置は置く側が決める。 -->
 <template>
   <div role="status">
-    <Transition enter-from-class="translate-y-2 opacity-0" enter-active-class="transition">
+    <!-- 上から降りてきて、消えるときは上へ戻る。reduced motion では app.css の規則で即時になる。 -->
+    <Transition
+      enter-from-class="-translate-y-4 opacity-0"
+      enter-active-class="transition"
+      leave-active-class="transition"
+      leave-to-class="-translate-y-4 opacity-0"
+    >
       <div
         v-if="toast"
         :key="toast.id"
