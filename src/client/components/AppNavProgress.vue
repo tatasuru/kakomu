@@ -79,14 +79,14 @@ onBeforeUnmount(() => {
 });
 </script>
 
-<!-- 色はブランドの5色を 16px ずつ並べた縞(黒と白は使わない。ユーザーの判断、2026-12-04)。帯は pink・orange・turquoise・
-     sky・navy の5色あり、1色だと同じ色の帯の画面で消えるので、どの帯の上でも4色は見えるようにした。
-     縞が縮まないよう、伸ばすのは scaleX ではなく clip-path で右を隠す。読み上げには出さない(Link が aria-current で知らせる)。prefers-reduced-motion のときは app.css が transition を
+<!-- 色は navy の1色(黒と白は使わない、縞だと進み具合が分かりにくい。ユーザーの判断、2026-12-04)。帯と地の色のうち、
+     cream・turquoise・pink の上で最も見える。navy の帯の画面(店・メンバー)では帯に溶ける。
+     読み上げには出さない(Link が aria-current で知らせる)。prefers-reduced-motion のときは app.css が transition を
      止めるので、伸びずに段で進む。 -->
 <template>
   <div
     aria-hidden="true"
-    class="nav-progress pointer-events-none fixed inset-x-0 top-inset-top z-30 h-[3px]"
+    class="pointer-events-none fixed inset-x-0 top-inset-top z-30 h-[3px] bg-navy"
     :class="{
       'opacity-0': phase === 'idle',
       'transition-[clip-path] duration-200 ease-out': phase === 'running',
@@ -96,16 +96,3 @@ onBeforeUnmount(() => {
     :style="{ clipPath: `inset(0 ${(1 - progress) * 100}% 0 0)` }"
   />
 </template>
-
-<style scoped>
-.nav-progress {
-  background: repeating-linear-gradient(
-    90deg,
-    var(--color-pink) 0 16px,
-    var(--color-orange) 16px 32px,
-    var(--color-turquoise) 32px 48px,
-    var(--color-sky) 48px 64px,
-    var(--color-navy) 64px 80px
-  );
-}
-</style>

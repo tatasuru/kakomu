@@ -14,7 +14,7 @@ let state = { hidden: false, anchorY: 0 };
 function onScroll() {
   // iOS は上下の端で引っ張ると範囲の外の位置を返すので、範囲の中に収める。
   const maxY = document.documentElement.scrollHeight - window.innerHeight;
-  const next = nextTabBarScroll(state, Math.min(Math.max(window.scrollY, 0), maxY));
+  const next = nextTabBarScroll(state, Math.min(Math.max(window.scrollY, 0), maxY), maxY);
   if (next.hidden !== state.hidden) {
     document.documentElement.toggleAttribute("data-tabbar-hidden", next.hidden);
   }
