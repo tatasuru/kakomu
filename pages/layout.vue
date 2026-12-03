@@ -2,6 +2,7 @@
 import "../src/client/styles/app.css";
 import { useRouter } from "@void/vue";
 import { onMounted } from "vue";
+import AppNavProgress from "../src/client/components/AppNavProgress.vue";
 import AppToast from "../src/client/components/AppToast.vue";
 import { registerNavRouter } from "../src/client/navCache";
 
@@ -23,6 +24,7 @@ if (import.meta.env.DEV) {
 <!-- トーストはどのページでも画面の上に重ねて出す(screen-rules §4)。下の内容は押し下げない。
      スマホは左右いっぱい、PC(lg 以上)は文言の幅で中央に置く。 -->
 <template>
+  <AppNavProgress />
   <slot />
   <div class="pointer-events-none fixed inset-x-0 top-0 z-20 pt-inset-top">
     <AppToast class="pointer-events-auto mt-2 lg:mx-auto lg:w-fit" />
