@@ -9,6 +9,7 @@ import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
 import AppIcon from "../../../src/client/components/AppIcon.vue";
 import { TEXT_FIELD_CLASS } from "../../../src/client/formStyles";
+import { STORE_KIND_EN } from "../../../src/client/list/model";
 import { showToast } from "../../../src/client/toast";
 import { storeNameSchema } from "../../../src/shared/schemas";
 import {
@@ -34,8 +35,8 @@ const snapshot = (list: ReadonlyArray<Row>) =>
 
 /** 種類の選択肢。種類はリストの英字の見出し(SUPERMARKET など)と辞書の振り分けに使う。 */
 const KIND_OPTIONS: ReadonlyArray<{ kind: StoreKind | null; label: string }> = [
-  ...STORE_KINDS.map((kind) => ({ kind, label: STORE_KIND_NAMES[kind] })),
   { kind: null, label: "種類なし" },
+  ...STORE_KINDS.map((kind) => ({ kind, label: STORE_KIND_NAMES[kind] })),
 ];
 
 const title = `${props.groupName}のお店`;
@@ -350,7 +351,27 @@ const arrowClass =
             <!-- 名前は押すと直せる。点線の下線と鉛筆のボタンをいつも出し、ホバーに頼らずに伝える。
                  隠した span に同じ名前を入れて欄の幅を名前に合わせ、鉛筆を名前のすぐ後ろに置く。
                  欄の既定の幅(size)が列を広げないよう、size は 1 にする。 -->
-            <div class="flex min-w-0 flex-1 flex-col items-start">
+            <div class="flex min-w-0 flex-1 flex-col items-start justify-center">
+              <!-- 種類は、リストの見出しと同じ英字で名前の上に出す(SUPERMARKET オアシス)。
+                   選ぶのは端末の選択の UI に任せ、透明な select を英字に重ねる。押せる高さは上へ広げて 44px にする。 -->
+              <label
+                class="relative -ml-1 inline-flex h-6 items-center gap-1 rounded-pill px-1 text-ink-muted has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink"
+              >
+                <span v-if="row.kind" aria-hidden="true" class="text-label-en">
+                  {{ STORE_KIND_EN[row.kind] }}
+                </span>
+                <span v-else aria-hidden="true" class="text-caption">種類を選ぶ</span>
+                <AppIcon name="chevron-down" :size="16" />
+                <select
+                  v-model="row.kind"
+                  :aria-label="`${row.name}の種類`"
+                  class="absolute inset-x-0 -top-5 bottom-0 cursor-pointer appearance-none opacity-0"
+                >
+                  <option v-for="option in KIND_OPTIONS" :key="option.label" :value="option.kind">
+                    {{ option.label }}
+                  </option>
+                </select>
+              </label>
               <div class="flex max-w-full min-w-0 items-center">
                 <label class="grid h-touch min-w-0 cursor-text items-center">
                   <span class="sr-only">お店の名前</span>
@@ -384,23 +405,6 @@ const arrowClass =
                   <AppIcon name="pencil" :size="16" />
                 </button>
               </div>
-              <!-- 種類はリストの英字の見出しになる。選べる数が少ないので、端末の選択の UI に任せる。 -->
-              <label class="relative inline-flex h-touch items-center">
-                <span class="sr-only">{{ row.name }}の種類</span>
-                <select
-                  v-model="row.kind"
-                  class="h-8 appearance-none rounded-pill border-control border-line bg-surface pr-8 pl-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                >
-                  <option v-for="option in KIND_OPTIONS" :key="option.label" :value="option.kind">
-                    {{ option.label }}
-                  </option>
-                </select>
-                <AppIcon
-                  name="chevron-down"
-                  :size="16"
-                  class="pointer-events-none absolute right-2.5 text-ink-muted"
-                />
-              </label>
             </div>
             <!-- スマホでは表示と削除を縦に重ね、行の幅を名前に残す。上へ・下へと同じ高さに収まる。 -->
             <div class="flex shrink-0 flex-col lg:flex-row lg:items-center">
@@ -489,7 +493,7 @@ const arrowClass =
               ? 'border-ink bg-ink text-ink-inverse'
               : 'border-ink bg-transparent text-ink'
           "
-          class="min-h-touch rounded-pill border-control px-4 text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:border-disabled disabled:text-ink-muted"
+          class="min-h-touch rounded-pill border-control px-3 text-caption focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:border-disabled disabled:text-ink-muted"
           @click="draftKind = option.kind"
         >
           {{ option.label }}

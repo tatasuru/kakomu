@@ -48,8 +48,8 @@ export function groupToBuy(
   return groups.filter((group) => group.items.length > 0);
 }
 
-/** 初期の売り場の英字の見出し(キャンバス B1)。名前を変えても種類が残るので、種類で決める。 */
-const STORE_KIND_EN = {
+/** 売り場の種類の英字の見出し(キャンバス B1)。名前を変えても種類が残るので、種類で決める。 */
+export const STORE_KIND_EN = {
   supermarket: "SUPERMARKET",
   drugstore: "DRUGSTORE",
   hundred_yen: "100 YEN SHOP",
