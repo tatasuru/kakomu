@@ -10,9 +10,8 @@ export default defineConfig({
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       // ホーム画面に置いたときの名前(iOS)。
       { name: "apple-mobile-web-app-title", content: "KAKOMU" },
-      // ホーム画面から開いた iOS では、ステータスバーの地を透かし、その下に帯(AppHeader)を敷く。
-      // iOS は theme-color を画面を移るたびに読み直さないので、色は帯そのものに任せる。文字は白になる。
-      { name: "apple-mobile-web-app-status-bar-style", content: "black-translucent" },
+      // apple-mobile-web-app-status-bar-style は置かない。black-translucent にすると、iOS 26.1 以降のホーム画面のアプリは
+      // 画面の上の端にぼかしを重ね、ページの CSS では消せない。置かなければ、ステータスバーは theme-color の色の地になる。
     ],
     // PWA(設計 §10)。アイコンはだんごのマークを、丸く切られても欠けない中央に置いたもの。
     link: [

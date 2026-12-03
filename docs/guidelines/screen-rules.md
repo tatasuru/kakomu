@@ -66,7 +66,7 @@
 
 | デザインシステム | コンポーネント | 主に使う画面 |
 |---|---|---|
-| Header | `AppHeader` | 全画面の上。スクロール 120px で縮む |
+| Header | `AppHeader` | 全画面の上。スクロール 48px で縮む(デザインシステムは 120px。スマホで早めに縮めるため変えた) |
 | Button | `AppButton` | 主(黒いピル・1画面に1つ)・次点(枠線)・戻る(丸)・戻せない操作(`error`) |
 | ListRow | `AppListRow` | リスト・履歴・材料を選ぶ |
 | PillTabs | `AppPillTabs` | 買うもの/購入済み |
