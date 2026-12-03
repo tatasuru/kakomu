@@ -1,13 +1,15 @@
 <script setup lang="ts">
 // 行き先のアイコン(ユーザーから受け取った kakomu-icons)。線は currentColor。
 // 選ばれているとき(親の Link の data-void-active。親に group を付ける)は、だんごの色で塗る。
-export type NavIconName = "list" | "dish" | "log" | "members" | "stores" | "box";
+export type NavIconName = "list" | "dish" | "log" | "members" | "stores" | "box" | "logout";
 
 defineProps<{ name: NavIconName }>();
 
 const PINK = "fill-none group-data-void-active:fill-pink";
 const WHITE = "fill-none group-data-void-active:fill-ink-inverse";
 const GREEN = "fill-none group-data-void-active:fill-[#8fbf5a]";
+// ログアウトはリンクではないので選ばれることがない。指を置いたときに玉を塗る。
+const PINK_ON_HOVER = "fill-none group-hover:fill-pink";
 </script>
 
 <template>
@@ -53,6 +55,11 @@ const GREEN = "fill-none group-data-void-active:fill-[#8fbf5a]";
       <path d="M14.67 9.5 A2.67 2.67 0 0 0 20.00 9.5 Z" :class="GREEN" />
       <path d="M5.5 12.6 V20 H18.5 V12.6" />
       <path d="M10 20 V15.6 H14 V20" />
+    </template>
+    <template v-else-if="name === 'logout'">
+      <path d="M9.5 4 H5.5 A1.5 1.5 0 0 0 4 5.5 V18.5 A1.5 1.5 0 0 0 5.5 20 H9.5" />
+      <circle cx="11.6" cy="12" r="2.4" :class="PINK_ON_HOVER" />
+      <path d="M14 12 H21 M17.6 8.6 L21 12 L17.6 15.4" />
     </template>
     <template v-else>
       <path d="M4.8 11 A2.6 2.6 0 0 1 10.0 11 Z" :class="PINK" />

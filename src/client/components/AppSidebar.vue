@@ -63,9 +63,10 @@ const { signingOut, signOut } = useSignOut();
         type="button"
         :disabled="signingOut"
         :aria-busy="signingOut || undefined"
-        class="flex min-h-touch w-full items-center rounded-card px-4 text-title text-ink-on-dark-muted hover:bg-ink-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse"
+        class="group flex min-h-touch w-full items-center gap-3 rounded-card px-4 text-title text-ink-on-dark-muted hover:bg-ink-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse"
         @click="signOut"
       >
+        <NavIcon name="logout" />
         {{ signingOut ? "ログアウトしています…" : "ログアウト" }}
       </button>
     </div>
