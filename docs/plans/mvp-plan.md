@@ -590,7 +590,7 @@ Google の資格情報がまだないので、2本の PR に分ける(2026-12-03
 - [x] 振り分け(設計 §8.1)。売り場はグループの名前の enum。8秒で打ち切る
 - [x] `resolvePlacement` の3番目に差し込み、結果を `item_memory`(`ai`)に保存
 - [x] 回数の数え方(設計 §8.4)。1つの `update ... where count < limit returning` で増やす。振り分けはグループの日次(50回)とアプリ全体の2行。どちらかで止まったら先に増やした行を戻す。戻すのは Anthropic の API のエラーのときだけ
-- [ ] 追加した本人にだけ「AIが判定」のトースト(F-5.4)。P2-3 の画面の上に足す(下の「残したこと」)
+- [x] 追加した本人にだけ「AIが判定」のトースト(F-5.4)。`model.ts` の `aiPlacementMessage` で出すかを決め、追加のトーストを置き換える(取り消しはそのまま使える)
 - [x] Anthropic の料金表で1回の料金を見積もり、`AI_APP_MONTHLY_LIMIT_DISH`・`AI_APP_MONTHLY_LIMIT_CLASSIFY` の値と式を [environments](../guidelines/environments.md#ai-の上限の値) に書く
 
 **確かめること:** 辞書に入れていない品目で AI が呼ばれ、2回目は呼ばれない。キーを外すと「その他」に入り、追加は止まらない。

@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
 import type { Item, ItemMemory } from "../../shared/items";
 import {
+  aiPlacementMessage,
   formatQuantity,
   groupToBuy,
   moveTargets,
@@ -138,5 +139,31 @@ describe("predictAdd", () => {
   it("購入済みの同じ品目にはまとめない", () => {
     const bought = item({ id: "milk", nameKey: "牛乳", unit: "本", status: "purchased" });
     expect(predictAdd({ id: "new", name: "牛乳" }, context([bought])).merged).toBe(false);
+  });
+});
+
+describe("aiPlacementMessage", () => {
+  it("AI が決めた新しい行なら、売り場の名前を出す", () => {
+    const saved = item({ id: "soap", name: "ハンドソープ", storeId: "drug", assignedBy: "ai" });
+    expect(aiPlacementMessage("soap", saved, STORES)).toBe(
+      "「ハンドソープ」はAIが判定:ドラッグストア",
+    );
+  });
+
+  it("AI が「その他」を選んだら「その他」と出す", () => {
+    const saved = item({ id: "spice", name: "謎のスパイス", assignedBy: "ai" });
+    expect(aiPlacementMessage("spice", saved, STORES)).toBe("「謎のスパイス」はAIが判定:その他");
+  });
+
+  it("まとめた行(返事の id が違う)には出さない", () => {
+    const saved = item({ id: "earlier", assignedBy: "ai" });
+    expect(aiPlacementMessage("new-id", saved, STORES)).toBeNull();
+  });
+
+  it("辞書・覚えた品目・その他で決めた行と、失敗には出さない", () => {
+    for (const assignedBy of ["dictionary", "memory", "fallback", "user"] as const) {
+      expect(aiPlacementMessage("x", item({ id: "x", assignedBy }), STORES)).toBeNull();
+    }
+    expect(aiPlacementMessage("x", undefined, STORES)).toBeNull();
   });
 });
