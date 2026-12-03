@@ -4,7 +4,7 @@
   "description": "家族で使う買い物リスト",
   "lang": "ja",
   "id": "/",
-  "start_url": "/launch.html",
+  "start_url": "/launch",
   "scope": "/",
   "display": "standalone",
   "background_color": "#f4f3ef",
