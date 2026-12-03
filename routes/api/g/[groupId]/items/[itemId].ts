@@ -1,6 +1,7 @@
 import { defineHandler } from "void";
 import { requireMember } from "../../../../../src/server/access";
 import { deleteItem, itemResponse, updateItem } from "../../../../../src/server/items";
+import { liveClientId } from "../../../../../src/server/live";
 import { updateItemRequestSchema } from "../../../../../src/shared/schemas";
 
 /** 品目の状態・売り場・数量のどれか1つを変える(設計 §6.6)。 */
@@ -13,7 +14,14 @@ export const PATCH = defineHandler.withValidator({ body: updateItemRequestSchema
   const itemId = c.req.param("itemId") ?? "";
   return itemResponse(
     c,
-    await updateItem({ groupId, userId: user.id, itemId, change: body, now: Date.now() }),
+    await updateItem({
+      groupId,
+      userId: user.id,
+      itemId,
+      change: body,
+      now: Date.now(),
+      clientId: liveClientId(c),
+    }),
   );
 });
 
@@ -21,5 +29,6 @@ export const PATCH = defineHandler.withValidator({ body: updateItemRequestSchema
 export const DELETE = defineHandler(async (c) => {
   const groupId = c.req.param("groupId") ?? "";
   await requireMember(c, groupId);
-  return itemResponse(c, await deleteItem(groupId, c.req.param("itemId") ?? "", Date.now()));
+  const itemId = c.req.param("itemId") ?? "";
+  return itemResponse(c, await deleteItem(groupId, itemId, Date.now(), liveClientId(c)));
 });

@@ -1,9 +1,11 @@
+import { organizationTable } from "@auth-schema";
 import { itemMemoryTable, itemTable, storeTable } from "@schema";
 import type { CloudContext } from "void";
 import { and, asc, db, desc, eq, exists, gte, inArray, isNull, sql } from "void/db";
 import type { Item, ItemMemory, PurchaseCount } from "../shared/items";
 import type { UpdateItemRequest } from "../shared/schemas";
 import { jstDayStart } from "../shared/time";
+import { publishToGroup } from "./live";
 
 /** API が返す品目の列。group_id は URL で決まるので返さない。 */
 export const ITEM_COLUMNS = {
@@ -23,6 +25,38 @@ export const ITEM_COLUMNS = {
   deletedAt: itemTable.deletedAt,
   updatedAt: itemTable.updatedAt,
 };
+
+/** 品目の列と、グループの今の liveEpoch。書いた文で読むので、メンバーを外した後の変更は新しいトピックにだけ流れる(設計 §7.1)。 */
+export const WRITTEN_COLUMNS = {
+  ...ITEM_COLUMNS,
+  liveEpoch: sql<number>`(select ${organizationTable.liveEpoch} from ${organizationTable} where ${organizationTable.id} = ${itemTable.groupId})`,
+};
+
+/**
+ * 書いた品目をグループのほかの画面に流し(設計 §7.2)、liveEpoch を外して返す。
+ * 品目を書く関数は、どれも保存の後にこれを呼ぶ。ハンドラから item 表を直接書かない。
+ */
+export async function publishItems(
+  groupId: string,
+  rows: Array<Item & { liveEpoch: number }>,
+  clientId: string | null,
+): Promise<Array<Item>> {
+  const items = rows.map(({ liveEpoch: _, ...item }) => item);
+  if (rows.length > 0) {
+    await publishToGroup(groupId, rows[0].liveEpoch, { type: "items", items, clientId });
+  }
+  return items;
+}
+
+/** 書いた1行を流して、API の結果にする。行が無ければ not_found。 */
+async function published(
+  groupId: string,
+  rows: Array<Item & { liveEpoch: number }>,
+  clientId: string | null,
+): Promise<ItemResult> {
+  const [item] = await publishItems(groupId, rows, clientId);
+  return item ? { ok: true, item } : { ok: false, reason: "not_found" };
+}
 
 /** そのグループの、その id の品目。どのクエリも id だけで引かない(設計 §6.6)。 */
 const ofGroup = (groupId: string, itemId: string) =>
@@ -131,6 +165,8 @@ export type UpdateItemInput = {
   itemId: string;
   change: UpdateItemRequest;
   now: number;
+  /** 操作した画面の id。その画面は自分の通知を無視する。 */
+  clientId?: string | null;
 };
 
 /**
@@ -144,12 +180,13 @@ export async function updateItem({
   itemId,
   change,
   now,
+  clientId = null,
 }: UpdateItemInput): Promise<ItemResult> {
   const target = and(ofGroup(groupId, itemId), isNull(itemTable.deletedAt));
 
   if ("status" in change) {
     const purchased = change.status === "purchased";
-    const [item] = await db
+    const rows = await db
       .update(itemTable)
       .set({
         status: change.status,
@@ -158,8 +195,8 @@ export async function updateItem({
         updatedAt: now,
       })
       .where(target)
-      .returning(ITEM_COLUMNS);
-    return item ? { ok: true, item } : { ok: false, reason: "not_found" };
+      .returning(WRITTEN_COLUMNS);
+    return published(groupId, rows, clientId);
   }
 
   let where = target;
@@ -184,7 +221,7 @@ export async function updateItem({
       .update(itemTable)
       .set({ ...remembered, ...("storeId" in change && { assignedBy: "user" }), updatedAt: now })
       .where(where)
-      .returning(ITEM_COLUMNS),
+      .returning(WRITTEN_COLUMNS),
     db
       .insert(itemMemoryTable)
       .select(
@@ -208,8 +245,7 @@ export async function updateItem({
         set: { ...remembered, source: "user" },
       }),
   ]);
-  const [item] = rows;
-  return item ? { ok: true, item } : { ok: false, reason: "not_found" };
+  return published(groupId, rows, clientId);
 }
 
 /** 品目を消す(F-3.9)。行は残して deleted_at を入れ、restoreItem で戻せるようにする。2回目も同じ行を返す。 */
@@ -217,13 +253,14 @@ export async function deleteItem(
   groupId: string,
   itemId: string,
   now: number,
+  clientId: string | null = null,
 ): Promise<ItemResult> {
-  const [item] = await db
+  const rows = await db
     .update(itemTable)
     .set({ deletedAt: sql`coalesce(${itemTable.deletedAt}, ${now})`, updatedAt: now })
     .where(ofGroup(groupId, itemId))
-    .returning(ITEM_COLUMNS);
-  return item ? { ok: true, item } : { ok: false, reason: "not_found" };
+    .returning(WRITTEN_COLUMNS);
+  return published(groupId, rows, clientId);
 }
 
 /** 消した品目を戻す(F-3.7 の取り消し)。 */
@@ -231,13 +268,14 @@ export async function restoreItem(
   groupId: string,
   itemId: string,
   now: number,
+  clientId: string | null = null,
 ): Promise<ItemResult> {
-  const [item] = await db
+  const rows = await db
     .update(itemTable)
     .set({ deletedAt: null, updatedAt: now })
     .where(ofGroup(groupId, itemId))
-    .returning(ITEM_COLUMNS);
-  return item ? { ok: true, item } : { ok: false, reason: "not_found" };
+    .returning(WRITTEN_COLUMNS);
+  return published(groupId, rows, clientId);
 }
 
 /**

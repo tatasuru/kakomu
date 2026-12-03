@@ -28,6 +28,8 @@ export type Added = { prediction: AddPrediction; undo: Undo; done: Promise<Item 
  * - 同じ品目の要求は、押した順に1つずつ送る(購入済み→取り消しの2つが逆の順に届かないように)。
  * - 返事や失敗で行を書き換えるのは、その行にあとから別の操作をしていないときだけ。あとの操作の結果を、
  *   前の操作の返事で巻き戻さないため。
+ * - サーバーの行(返事・ほかのメンバーの変更・読み直し)は、その行で受け取った中で updated_at が新しいほうを残す(設計 §7.3)。
+ *   失敗して戻すのも、その間にほかのメンバーの変更が届いていないときだけ。
  */
 export function createListState(
   initialItems: ReadonlyArray<Item>,
@@ -42,6 +44,20 @@ export function createListState(
   /** 行ごとの、送っている要求の列。 */
   const queues = new Map<string, Promise<unknown>>();
   let clock = 0;
+  /** 行ごとの、受け取ったサーバーの行の updated_at。 */
+  const serverTimes = new Map<string, number>();
+  const remember = (rows: ReadonlyArray<Item>) =>
+    rows.forEach((row) => serverTimes.set(row.id, row.updatedAt));
+  remember(initialItems);
+
+  /** 受け取ったサーバーの行が、その行で受け取った中でいちばん新しいか。新しければ覚える。 */
+  function fresh(row: Item): boolean {
+    if (row.updatedAt < (serverTimes.get(row.id) ?? -Infinity)) {
+      return false;
+    }
+    serverTimes.set(row.id, row.updatedAt);
+    return true;
+  }
 
   const find = (id: string) => items.value.find((item) => item.id === id);
 
@@ -92,13 +108,18 @@ export function createListState(
     saved: (item: Item) => Item | null = (item) => item,
   ): Promise<Item | undefined> {
     const before = find(id) ?? null;
+    const seen = serverTimes.get(id);
     const version = touch(id, row);
     try {
       const item = await enqueue(id, send);
-      settle(id, version, saved(item));
+      if (fresh(item)) {
+        settle(id, version, saved(item));
+      }
       return item;
     } catch (error) {
-      settle(id, version, before);
+      if (serverTimes.get(id) === seen) {
+        settle(id, version, before);
+      }
       onError(error);
       return undefined;
     }
@@ -154,17 +175,26 @@ export function createListState(
     const prediction = predictAdd(request, { ...context(), items: items.value, now: Date.now() });
     const { row, added } = prediction;
     const before = find(row.id) ?? null;
+    const seen = serverTimes.get(row.id);
     const version = touch(row.id, row);
+    /** 予想した行を元に戻す。その間にほかのメンバーの変更が届いていたら、そちらを残す。 */
+    const rollback = () => {
+      if (serverTimes.get(row.id) === seen) {
+        settle(row.id, version, before);
+      }
+    };
     const done = enqueue(row.id, () => api.add(request)).then(
       (saved) => {
         if (saved.id !== row.id) {
-          settle(row.id, version, before);
+          rollback();
         }
-        settle(saved.id, version, saved);
+        if (fresh(saved)) {
+          settle(saved.id, version, saved);
+        }
         return saved;
       },
       (error: unknown) => {
-        settle(row.id, version, before);
+        rollback();
         onError(error);
         return undefined;
       },
@@ -190,9 +220,20 @@ export function createListState(
   function reset(next: ReadonlyArray<Item>) {
     items.value = next;
     versions.clear();
+    serverTimes.clear();
+    remember(next);
   }
 
-  return { items, add, setStatus, move, setQuantity, remove, reset };
+  /** ほかのメンバーの変更(設計 §7.2)を当てる。受け取った中で古い行は捨て、消した行は外す。 */
+  function receive(rows: ReadonlyArray<Item>) {
+    for (const row of rows) {
+      if (fresh(row)) {
+        put(row.id, row.deletedAt === null ? row : null);
+      }
+    }
+  }
+
+  return { items, add, setStatus, move, setQuantity, remove, reset, receive };
 }
 
 export type ListState = ReturnType<typeof createListState>;

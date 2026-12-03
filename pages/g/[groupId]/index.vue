@@ -1,6 +1,15 @@
 <script setup lang="ts">
 import { useParams, useRouter } from "@void/vue";
-import { computed, nextTick, onBeforeUnmount, reactive, ref, useTemplateRef, watch } from "vue";
+import {
+  computed,
+  nextTick,
+  onBeforeUnmount,
+  onMounted,
+  reactive,
+  ref,
+  useTemplateRef,
+  watch,
+} from "vue";
 import AppBottomSheet from "../../../src/client/components/AppBottomSheet.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
 import AppIcon from "../../../src/client/components/AppIcon.vue";
@@ -13,6 +22,7 @@ import ItemEditor from "../../../src/client/list/ItemEditor.vue";
 import ItemMenu from "../../../src/client/list/ItemMenu.vue";
 import ToBuyRow from "../../../src/client/list/ToBuyRow.vue";
 import { itemsApi } from "../../../src/client/list/api";
+import { startGroupLive } from "../../../src/client/list/live";
 import {
   aiPlacementMessage,
   formatQuantity,
@@ -36,16 +46,39 @@ const props = defineProps<Props>();
 const params = useParams<"/g/[groupId]">();
 const router = useRouter();
 
+/** この画面の id。品目の API に付け、自分の操作の通知を見分ける(設計 §7.2)。 */
+const clientId = crypto.randomUUID();
 const list = createListState(
   props.items,
   () => ({ memory: props.memory, stores: props.stores }),
-  itemsApi(params.groupId),
+  itemsApi(params.groupId, clientId),
   (error) => void reportGroupError(error, router, "保存できませんでした"),
 );
-// 断られて画面を読み直したら(reportGroupError)、サーバーの今の品目に入れ替える。
+// 画面を読み直したら(reportGroupError・ほかのメンバーの変更)、サーバーの今の品目に入れ替える。
 watch(
   () => props.items,
   (items) => list.reset(items),
+);
+
+// ほかのメンバーの変更を、画面が前面にある間だけ受ける(F-3.10・設計 §7.1)。
+let live: ReturnType<typeof startGroupLive> | undefined;
+onMounted(() => {
+  live = startGroupLive({
+    groupId: params.groupId,
+    liveEpoch: props.liveEpoch,
+    clientId,
+    onItems: list.receive,
+    // 読み直した品目は watch で list に入る。その後に、読み直す間に届いた通知を当てる。
+    reload: async () => {
+      await router.refresh();
+      await nextTick();
+    },
+  });
+});
+onBeforeUnmount(() => live?.stop());
+watch(
+  () => props.liveEpoch,
+  (next) => live?.updateEpoch(next),
 );
 
 type Tab = "to-buy" | "purchased";
