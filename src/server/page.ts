@@ -4,11 +4,12 @@ import type { CloudContext } from "void";
 import { getSession, getUser, requireAuth } from "void/auth";
 import type { AuthUser } from "void/auth";
 import { routeUrl } from "void/routes";
+import { dishRequestSchema } from "../shared/dish";
 import { MAX_GROUPS_PER_USER } from "../shared/myGroups";
 import { loginPath, safeRedirect } from "../shared/redirect";
 import { findMember } from "./access";
 import { DISH_GROUP_MONTHLY_LIMIT, dishRemaining } from "./ai/usage";
-import { recentDishes, recentPurchases } from "./dish";
+import { cookedDishes, recentDishes, recentPurchases } from "./dish";
 import { countMyGroups, groupName, groupWithMembers, homeGroupId, myGroups } from "./groups";
 import { currentInvite } from "./invites";
 import { listItems, purchaseCounts } from "./items";
@@ -71,6 +72,8 @@ export const listPageLoader = defineHandler(pageHeaders, async (c) => {
 /**
  * 料理から(B2・B3・D2)の loader。AI に渡す表示中の売り場(並べる順)、最近つくった料理(F-6.7)、
  * 最近買った品目(F-6.3)、今月の残りの回数(F-6.8)を返す。
+ * 履歴の「また作る」(F-7.3)から来たときは、`?dish=` と `?servings=` を料理名と人数のはじめの値として返す。
+ * 形が合わなければ(手で書き換えたなど)、はじめの値は無しにする。
  */
 export const dishPageLoader = defineHandler(pageHeaders, async (c) => {
   const { user, groupId } = await loadGroupPage(c);
@@ -86,15 +89,27 @@ export const dishPageLoader = defineHandler(pageHeaders, async (c) => {
     recentDishes: dishes,
     recentPurchases: purchases,
     quota: { remaining, limit: DISH_GROUP_MONTHLY_LIMIT },
+    prefill:
+      dishRequestSchema.safeParse({
+        dishName: c.req.query("dish"),
+        servings: Number(c.req.query("servings")),
+      }).data ?? null,
   };
 });
 
-/** 履歴(B4・D3)の loader。買ったものの新しい14日分(設計 §5.2)。listPageLoader と同じく、メンバーかの確かめと並べて読む。 */
+/**
+ * 履歴(B4・D3)の loader。買ったものの新しい14日分と、作った料理の新しい20件(設計 §5.2)。
+ * listPageLoader と同じく、メンバーかの確かめと並べて読む。
+ */
 export const logPageLoader = defineHandler(pageHeaders, async (c) => {
   requirePageUser(c);
   const groupId = c.req.param("groupId") ?? "";
-  const [, log] = await Promise.all([loadGroupPage(c), purchaseLog(groupId, null)]);
-  return log;
+  const [, log, dishes] = await Promise.all([
+    loadGroupPage(c),
+    purchaseLog(groupId, null),
+    cookedDishes(groupId),
+  ]);
+  return { ...log, dishes };
 });
 
 /** 売り場の編集(C5・E5)の loader。グループの名前と、並べる順の売り場を返す。 */

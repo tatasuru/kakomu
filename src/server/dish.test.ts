@@ -3,7 +3,7 @@ import { db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import type { BulkAddRequest } from "../shared/dish";
 import { nameKey } from "../shared/normalize";
-import { addDishItems, recentDishes, recentPurchases } from "./dish";
+import { addDishItems, cookedDishes, recentDishes, recentPurchases } from "./dish";
 import { deleteGroup } from "./groups";
 import {
   HOUR,
@@ -206,6 +206,36 @@ describe("recentDishes", () => {
     expect(await recentDishes("home")).toEqual([
       { dishName: "カレー", servings: 4, createdAt: NOW + HOUR },
     ]);
+  });
+});
+
+describe("cookedDishes", () => {
+  it("同じ料理名もまとめず、新しい順に20件まで。入れた品目の数を返す", async () => {
+    for (let i = 0; i < 22; i += 1) {
+      const items = i === 21 ? [row("a"), row("b"), row("c")] : [row(`材料${i}`)];
+      await bulk(
+        request(items, { dishName: i % 2 ? "カレー" : "肉じゃが" }),
+        "home",
+        NOW + i * HOUR,
+      );
+    }
+
+    const dishes = await cookedDishes("home");
+    expect(dishes).toHaveLength(20);
+    expect(dishes.map((d) => d.createdAt)).toEqual(
+      Array.from({ length: 20 }, (_, n) => NOW + (21 - n) * HOUR),
+    );
+    expect(dishes.slice(0, 2)).toMatchObject([
+      { dishName: "カレー", servings: 2, itemCount: 3 },
+      { dishName: "肉じゃが", servings: 2, itemCount: 1 },
+    ]);
+  });
+
+  it("ほかのグループの料理は出ない", async () => {
+    await bulk(request([row("a")], { dishName: "カレー" }), "home");
+    await bulk(request([row("b", { storeId: null })], { dishName: "親子丼" }), "others");
+
+    expect((await cookedDishes("home")).map((d) => d.dishName)).toEqual(["カレー"]);
   });
 });
 

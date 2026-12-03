@@ -1,6 +1,6 @@
 import { dishLogTable, itemAddTable, itemMemoryTable, itemTable } from "@schema";
 import { and, db, desc, eq, gte, inArray, isNull, sql } from "void/db";
-import type { BulkAddRequest, RecentDish, RecentPurchase } from "../shared/dish";
+import type { BulkAddRequest, CookedDish, RecentDish, RecentPurchase } from "../shared/dish";
 import type { Item } from "../shared/items";
 import { nameKey } from "../shared/normalize";
 import { QUANTITY_MAX } from "../shared/units";
@@ -11,6 +11,9 @@ import { listStores } from "./stores";
 
 /** 最近つくった料理として出す数(設計 §8.2)。 */
 const RECENT_DISHES = 10;
+
+/** 履歴に出す作った料理の数(設計 §5.2)。 */
+const COOKED_DISHES = 20;
 
 /** 「最近買った」とみなす期間(設計 §8.2。仮決め)。 */
 export const RECENT_PURCHASE_MS = 14 * 24 * 60 * 60 * 1000;
@@ -28,6 +31,25 @@ export function recentDishes(groupId: string): Promise<Array<RecentDish>> {
     .groupBy(dishLogTable.dishKey)
     .orderBy(desc(createdAt))
     .limit(RECENT_DISHES);
+}
+
+/**
+ * 履歴の作った料理(F-7.3・設計 §5.2)。dish_log を新しい順に20件。同じ料理名もまとめずに1回ずつ出す。
+ * 索引 `dish_log_group_id_created_at_idx` の範囲で引く。
+ */
+export function cookedDishes(groupId: string): Promise<Array<CookedDish>> {
+  return db
+    .select({
+      id: dishLogTable.id,
+      dishName: dishLogTable.dishName,
+      servings: dishLogTable.servings,
+      itemCount: dishLogTable.itemCount,
+      createdAt: dishLogTable.createdAt,
+    })
+    .from(dishLogTable)
+    .where(eq(dishLogTable.groupId, groupId))
+    .orderBy(desc(dishLogTable.createdAt), desc(dishLogTable.id))
+    .limit(COOKED_DISHES);
 }
 
 /** 直近14日に買った品目と、nameKey ごとのいちばん新しい購入の時刻(F-6.3)。 */
