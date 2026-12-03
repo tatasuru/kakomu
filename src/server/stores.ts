@@ -105,3 +105,22 @@ function constraintReason(error: unknown): "store_limit" | "duplicate_name" | nu
   }
   return null;
 }
+
+type SaveStoresError = Extract<SaveStoresResult, { ok: false }>["reason"];
+
+/** 保存を断ったときの状態コードと文言。どれも、ほかの人が同時に変えたときに起きる。 */
+export const SAVE_STORES_ERRORS = {
+  unknown_store: {
+    status: 404,
+    message: "見つからない売り場があります。画面を読み込み直してください。",
+  },
+  store_limit: {
+    status: 409,
+    message: `売り場は${MAX_STORES}つまでです。ほかの人が売り場を足しました。画面を読み込み直してください。`,
+  },
+  duplicate_name: {
+    status: 409,
+    message:
+      "同じ名前の売り場があります。ほかの人が名前を付けました。画面を読み込み直してください。",
+  },
+} as const satisfies Record<SaveStoresError, { status: 404 | 409; message: string }>;

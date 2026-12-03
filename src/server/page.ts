@@ -6,8 +6,15 @@ import type { AuthUser } from "void/auth";
 import { routeUrl } from "void/routes";
 import { loginPath, safeRedirect } from "../shared/redirect";
 import { requireMember, requireOwner } from "./access";
-import { countMyGroups, groupWithMembers, homeGroupId, MAX_GROUPS_PER_USER } from "./groups";
+import {
+  countMyGroups,
+  groupName,
+  groupWithMembers,
+  homeGroupId,
+  MAX_GROUPS_PER_USER,
+} from "./groups";
 import { currentInvite } from "./invites";
+import { listStores } from "./stores";
 
 /**
  * ページの応答に付ける見出し。ほかのサイトの中に画面を埋め込ませない(mvp-design §10.1)。
@@ -24,10 +31,24 @@ export const pageHeaders = defineMiddleware(async (c, next) => {
  * メンバーでなければ 404(設計 §3)。どのページがこれを使っているかは page.test.ts が確かめる。
  */
 export const groupPageLoader = defineHandler(pageHeaders, async (c) => {
-  requirePageUser(c);
-  await requireMember(c, c.req.param("groupId") ?? "");
+  await requireGroupPage(c);
   return {};
 });
+
+/** 売り場の編集(C5・E5)の loader。グループの名前と、並べる順の売り場を返す。 */
+export const storesPageLoader = defineHandler(pageHeaders, async (c) => {
+  const groupId = await requireGroupPage(c);
+  const [name, stores] = await Promise.all([groupName(groupId), listStores(groupId)]);
+  return { groupName: name, stores };
+});
+
+/** グループの中のページの入口。ログインしていなければログインの画面へ、メンバーでなければ 404。 */
+async function requireGroupPage(c: CloudContext): Promise<string> {
+  requirePageUser(c);
+  const groupId = c.req.param("groupId") ?? "";
+  await requireMember(c, groupId);
+  return groupId;
+}
 
 /** `/` の loader。最後に開いたグループへ送る。グループが0なら、グループをつくる画面へ送る(設計 §3)。 */
 export const homePageLoader = defineHandler(pageHeaders, async (c) => {

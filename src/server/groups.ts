@@ -167,3 +167,13 @@ export async function homeGroupId(
     .limit(1);
   return row?.groupId ?? null;
 }
+
+/** グループの名前。groupId は requireMember を通したものを渡す。 */
+export async function groupName(groupId: string): Promise<string> {
+  const [row] = await db
+    .select({ name: organizationTable.name })
+    .from(organizationTable)
+    .where(eq(organizationTable.id, groupId))
+    .limit(1);
+  return row?.name ?? "";
+}
