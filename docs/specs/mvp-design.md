@@ -228,7 +228,7 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 
 - 削除した行は、30日後に定期処理(`crons/purge.ts`、1日1回)で物理削除する。
 - 購入済みの行は消さない。履歴(F-7.1)はこの行から出す。
-- 売り場を消すときは、その売り場の品目の `store_id` を、売り場を消すのと同じ `db.batch` で null(「その他」)にする。文は `src/server/items.ts` の `detachStore` が返す。外部キーの set null には頼らない。
+- 売り場を消すときは、その売り場の品目の `store_id` を、売り場を消すのと同じ `db.batch` で null(「その他」)にする。文は `src/server/items.ts` の `detachStores` が返す。外部キーの set null には頼らない。
 
 **item_add**(追加の要求。§6.6)
 
@@ -248,7 +248,7 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 | group_id | text FK(cascade) | 主キーの1つ目 |
 | name_key | text | 主キーの2つ目 |
 | display_name | text | 候補に出す名前(最後に使った入力どおりの名前) |
-| store_id | text null FK(set null) | 売り場を消すと、品目と同じ batch で null(「その他」)にする(`detachStore`)。行は消さず、数・単位・回数を残す |
+| store_id | text null FK(set null) | 売り場を消すと、品目と同じ batch で null(「その他」)にする(`detachStores`)。行は消さず、数・単位・回数を残す |
 | quantity | real | 既定の数 |
 | unit | text | 既定の単位 |
 | source | text | `ai` / `user`。`user` の行は AI の結果で上書きしない(F-5.5) |

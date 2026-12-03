@@ -1,6 +1,6 @@
 import { itemMemoryTable, itemTable, storeTable } from "@schema";
 import type { CloudContext } from "void";
-import { and, asc, db, desc, eq, exists, gte, isNull, sql } from "void/db";
+import { and, asc, db, desc, eq, exists, gte, inArray, isNull, sql } from "void/db";
 import type { Item, ItemMemory } from "../shared/items";
 import type { UpdateItemRequest } from "../shared/schemas";
 import { jstDayStart } from "../shared/time";
@@ -210,18 +210,18 @@ export async function restoreItem(
 }
 
 /**
- * 売り場を消す batch に入れる文。その売り場の品目と覚えた品目を「その他」(store_id = null)にする。
+ * 売り場を消す batch に入れる2つの文。消す売り場の品目と覚えた品目を「その他」(store_id = null)にする。
  * 売り場の行を消す文より前に置く。外部キーの set null に頼らない(database-rules)。
  */
-export function detachStore(groupId: string, storeId: string, now: number) {
+export function detachStores(groupId: string, storeIds: Array<string>, now: number) {
   return [
     db
       .update(itemTable)
       .set({ storeId: null, updatedAt: now })
-      .where(and(eq(itemTable.groupId, groupId), eq(itemTable.storeId, storeId))),
+      .where(and(eq(itemTable.groupId, groupId), inArray(itemTable.storeId, storeIds))),
     db
       .update(itemMemoryTable)
       .set({ storeId: null })
-      .where(and(eq(itemMemoryTable.groupId, groupId), eq(itemMemoryTable.storeId, storeId))),
+      .where(and(eq(itemMemoryTable.groupId, groupId), inArray(itemMemoryTable.storeId, storeIds))),
   ] as const;
 }

@@ -1,4 +1,4 @@
-import { storeTable } from "@schema";
+import { itemMemoryTable, itemTable, storeTable } from "@schema";
 import { and, db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MAX_STORES } from "../shared/stores";
@@ -144,6 +144,59 @@ describe("saveStores", () => {
     expect((await listStores("home")).map((store) => store.id).sort()).toEqual(
       [ids[c], added].sort(),
     );
+  });
+
+  it("品目のある売り場を消すと、品目と覚えた品目の売り場が null になり、batch が通る", async () => {
+    const item = (id: string, status: "to_buy" | "purchased", deletedAt: number | null) => ({
+      id,
+      groupId: "home",
+      name: "牛乳",
+      nameKey: "牛乳",
+      quantity: 1,
+      unit: "" as const,
+      storeId: ids[a] ?? "",
+      status,
+      assignedBy: "dictionary" as const,
+      addedAt: NOW,
+      deletedAt,
+      updatedAt: NOW,
+    });
+    await db
+      .insert(itemTable)
+      .values([
+        item("i1", "to_buy", null),
+        item("i2", "purchased", null),
+        item("i3", "to_buy", NOW),
+      ]);
+    await db.insert(itemMemoryTable).values({
+      groupId: "home",
+      nameKey: "牛乳",
+      displayName: "牛乳",
+      storeId: ids[a] ?? "",
+      quantity: 1,
+      unit: "",
+      source: "user",
+      useCount: 1,
+      lastUsedAt: NOW,
+    });
+
+    const result = await saveStores(
+      "home",
+      [
+        { id: ids[b], name: "ドラッグストア", visible: true },
+        { id: ids[c], name: "ネット通販", visible: true },
+      ],
+      NOW + 1,
+      [ids[a] ?? ""],
+    );
+
+    expect(result.ok).toBe(true);
+    const items = await db
+      .select({ storeId: itemTable.storeId, updatedAt: itemTable.updatedAt })
+      .from(itemTable);
+    expect(items).toEqual(Array.from({ length: 3 }, () => ({ storeId: null, updatedAt: NOW + 1 })));
+    const memory = await db.select({ storeId: itemMemoryTable.storeId }).from(itemMemoryTable);
+    expect(memory).toEqual([{ storeId: null }]);
   });
 
   it("消した数だけ、8つの中で足せる", async () => {

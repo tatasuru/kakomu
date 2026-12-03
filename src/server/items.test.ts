@@ -1,7 +1,7 @@
 import { itemTable } from "@schema";
 import { db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { deleteItem, detachStore, listItems, restoreItem } from "./items";
+import { deleteItem, detachStores, listItems, restoreItem } from "./items";
 import {
   HOUR,
   NOW,
@@ -149,14 +149,14 @@ describe("listItems", () => {
   });
 });
 
-describe("detachStore", () => {
+describe("detachStores", () => {
   it("消す売り場の品目と覚えた品目を「その他」にし、ほかの売り場とグループは変えない", async () => {
     const milk = itemOf(await add("牛乳"));
     const tissue = itemOf(await add("ティッシュ"));
     await update(milk.id, { quantity: 2, unit: "本" });
     const theirs = itemOf(await add("牛乳", {}, "others"));
 
-    await db.batch([...detachStore("home", supermarket, NOW + HOUR)]);
+    await db.batch([...detachStores("home", [supermarket], NOW + HOUR)]);
 
     const rows = await rowsOf("home");
     expect(rows.find((row) => row.id === milk.id)).toMatchObject({
