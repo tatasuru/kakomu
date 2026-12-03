@@ -2,8 +2,8 @@ import { describe, expect, it } from "vite-plus/test";
 import { nextTabBarScroll } from "./tabBarScroll";
 
 // 上の端から順にスクロールした位置を渡す。
-const run = (ys: Array<number>) =>
-  ys.reduce((state, y) => nextTabBarScroll(state, y), { hidden: false, anchorY: 0 });
+const run = (ys: Array<number>, maxY = 1000) =>
+  ys.reduce((state, y) => nextTabBarScroll(state, y, maxY), { hidden: false, anchorY: 0 });
 
 describe("nextTabBarScroll", () => {
   it("下へ 12px 動いたら隠す", () => {
@@ -23,5 +23,10 @@ describe("nextTabBarScroll", () => {
 
   it("上の端の近くでは、隠していても出す", () => {
     expect(run([40, 200, 47]).hidden).toBe(false);
+  });
+
+  it("下の端まで来たら、隠していても出す", () => {
+    expect(run([40, 200, 995], 1000).hidden).toBe(true);
+    expect(run([40, 200, 996], 1000).hidden).toBe(false);
   });
 });
