@@ -24,6 +24,7 @@ import { createListState } from "../../../src/client/list/state";
 import { suggestItems } from "../../../src/client/list/suggest";
 import type { Undo } from "../../../src/client/list/state";
 import { showToast } from "../../../src/client/toast";
+import { useKeyboardInset } from "../../../src/client/keyboardInset";
 import type { Item } from "../../../src/shared/items";
 import type { AddItemRequest } from "../../../src/shared/schemas";
 import { jstTime } from "../../../src/shared/time";
@@ -32,6 +33,7 @@ import type { Props } from "./index.server";
 
 const props = defineProps<Props>();
 const params = useParams<"/g/[groupId]">();
+useKeyboardInset();
 const router = useRouter();
 
 const list = createListState(
@@ -185,8 +187,10 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
     <!-- PC では入力欄(h-input)と同じ高さにし、タブを上下の中央にそろえる。 -->
     <AppPillTabs v-model="tab" :tabs="tabs" class="px-4 lg:h-input lg:items-center lg:px-0" />
 
-    <!-- タブバーの上端(タブバーの上の余白・押せる高さ・下の余白)に下端を合わせて貼り付ける。 -->
+    <!-- タブバーの上端(タブバーの上の余白・押せる高さ・下の余白)に下端を合わせて貼り付ける。
+         入力中は下の <style> で、キーボードの上端に固定する。 -->
     <div
+      data-composer-bar
       class="sticky bottom-[calc(var(--spacing)*3+var(--spacing-touch)+var(--spacing-safe-bottom))] z-10 order-last mt-auto rounded-t-sheet bg-surface px-4 py-3 lg:static lg:order-none lg:mt-0 lg:w-full lg:max-w-2xl lg:min-w-0 lg:rounded-none lg:bg-transparent lg:p-0"
     >
       <ItemComposer ref="composer" :suggest="suggest" @add="add" />
@@ -324,3 +328,20 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
     />
   </ItemMenu>
 </template>
+
+<style>
+/* スマホで品目を入力している間(F-3.1)。キーボードが下を覆うのでタブバーを隠し、入力欄をキーボードの上端に固定する。
+   sticky のままだと、キーボードで狭くなった画面では帯の下で止まり、タブバーの裏に隠れる(iOS の実機で起きた)。 */
+@media (width < 64rem) {
+  html:has(#item-input:focus) [data-tab-bar] {
+    display: none;
+  }
+
+  html:has(#item-input:focus) [data-composer-bar] {
+    position: fixed;
+    inset-inline: 0;
+    bottom: var(--keyboard-inset, 0px);
+    z-index: 30;
+  }
+}
+</style>

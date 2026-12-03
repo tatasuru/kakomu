@@ -10,6 +10,7 @@ defineProps<{ groupId: string }>();
 <template>
   <nav
     aria-label="メインタブ"
+    data-tab-bar
     class="grid min-h-tabbar grid-cols-3 bg-ink px-6 pt-3 pb-safe-bottom"
   >
     <Link
