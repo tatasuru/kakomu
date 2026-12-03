@@ -82,6 +82,17 @@ const belowSafeArea = (px: number) => `calc(env(safe-area-inset-top) + ${px}px)`
     class="sticky top-0 z-10"
     :class="[BAND_CLASS[band].text, { 'pointer-events-none': collapsed }]"
   >
+    <!-- ステータスバーの色を決める細い帯。ホーム画面から開いた iOS は theme-color を読まず、画面の上の端
+         (上から 4px・横の中央)にある幅いっぱいの fixed の要素の背景色を拾う。拾い直すのはその要素が
+         出入りしたときだけなので、帯の色が変わるたびに key で作り直す。10px より高くないと背景色で読まれない。
+         縮んだ帯の見出しは上から 12px に来るので、高さ 12px までなら重ならない。
+         WebKit は押下の判定と同じ方法で上の端の要素を探すので、pointer-events-none にはしない(上の 12px は押せる物が無い)。 -->
+    <div
+      :key="band"
+      aria-hidden="true"
+      :class="BAND_CLASS[band].band"
+      class="fixed inset-x-0 top-0 z-10 h-3 lg:hidden"
+    />
     <!-- 帯の地。縮んだ帯より下は透けるので、下の内容を押せるよう帯の地と戻るボタンだけが押下を受ける。 -->
     <div
       aria-hidden="true"
