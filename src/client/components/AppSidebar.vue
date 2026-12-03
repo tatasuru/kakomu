@@ -1,28 +1,13 @@
 <script setup lang="ts">
-import { Link, useRouter } from "@void/vue";
+import { Link } from "@void/vue";
 import { routeUrl } from "void/routes";
-import { ref } from "vue";
-import { authClient } from "../auth";
 import { BAND_DOT_CLASS, NAV_DESTINATIONS } from "../nav";
-import { showToast } from "../toast";
-import AppIcon from "./AppIcon.vue";
+import { useSignOut } from "../signOut";
+import GroupSwitcher from "./GroupSwitcher.vue";
 
 defineProps<{ groupId: string }>();
 
-const router = useRouter();
-const signingOut = ref(false);
-
-// ログアウト(F-1.5)。セッションを消してからログインの画面へ送る(mvp-design §4.1)。
-async function signOut() {
-  signingOut.value = true;
-  const { error } = await authClient.signOut();
-  if (error) {
-    signingOut.value = false;
-    showToast("ログアウトできませんでした。もう一度お試しください");
-    return;
-  }
-  await router.visit("/login");
-}
+const { signingOut, signOut } = useSignOut();
 </script>
 
 <!-- PC の左のサイドバー。デザインシステムに部品がないので、組み方はキャンバス D1、値はトークンから取る(screen-rules §0.5)。
@@ -31,13 +16,7 @@ async function signOut() {
   <aside
     class="sticky top-0 flex h-dvh w-62 shrink-0 flex-col gap-6 overflow-y-auto bg-ink px-4 py-6"
   >
-    <!-- グループの切り替え(P1-4)を置く場所。それまでは形だけ。 -->
-    <p
-      class="flex min-h-input items-center justify-between gap-2 rounded-pill bg-surface px-6 text-title text-ink"
-    >
-      グループ
-      <AppIcon name="chevron-down" :size="16" />
-    </p>
+    <GroupSwitcher :group-id="groupId" variant="sidebar" />
 
     <nav aria-label="メインメニュー">
       <ul class="flex flex-col gap-1">
@@ -65,9 +44,14 @@ async function signOut() {
       </ul>
     </nav>
 
-    <!-- キャンバス D1・E4・E5 のサイドバーの下端の区切り。設定のリンクとログアウト。
-         メンバー・グループの設定(E4)へのリンクは、そのページができる P1-4 で売り場の編集の上に足す。 -->
+    <!-- キャンバス D1・E4・E5 のサイドバーの下端の区切り。設定のリンクとログアウト。 -->
     <div class="mt-auto flex flex-col gap-1 border-t border-ink-raised pt-4">
+      <Link
+        :href="routeUrl('/g/[groupId]/members', { params: { groupId } })"
+        class="flex min-h-touch items-center rounded-card px-4 text-title text-ink-on-dark-muted hover:bg-ink-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse data-void-active:bg-ink-raised data-void-active:text-ink-inverse"
+      >
+        メンバー・グループの設定
+      </Link>
       <Link
         :href="routeUrl('/g/[groupId]/stores', { params: { groupId } })"
         class="flex min-h-touch items-center rounded-card px-4 text-title text-ink-on-dark-muted hover:bg-ink-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse data-void-active:bg-ink-raised data-void-active:text-ink-inverse"

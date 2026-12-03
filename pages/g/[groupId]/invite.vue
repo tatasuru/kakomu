@@ -1,17 +1,20 @@
 <script setup lang="ts">
-import { useParams } from "@void/vue";
+import { useParams, useRouter } from "@void/vue";
 import { FetchError, fetch } from "void/client";
 import { routeUrl } from "void/routes";
 import { computed, ref } from "vue";
 import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
+import { reportGroupError } from "../../../src/client/groupErrors";
 import { showToast } from "../../../src/client/toast";
 import { formatInviteCode } from "../../../src/shared/inviteCode";
 import type { InviteCode } from "../../../src/shared/inviteCode";
+import { jstDotDate } from "../../../src/shared/time";
 import type { Props } from "./invite.server";
 
 const props = defineProps<Props>();
 const params = useParams<"/g/[groupId]">();
+const router = useRouter();
 const listHref = routeUrl("/g/[groupId]", { params: { groupId: params.groupId } });
 
 // 再発行したら、画面の中だけで新しいコードに替える。
@@ -22,16 +25,7 @@ const spokenCode = computed(() => invite.value.code.split("").join(" "));
 const link = computed(
   () => props.origin + routeUrl("/join/[code]", { params: { code: shownCode.value } }),
 );
-const expiresOn = computed(() => {
-  const parts = new Intl.DateTimeFormat("ja-JP", {
-    timeZone: "Asia/Tokyo",
-    year: "numeric",
-    month: "numeric",
-    day: "numeric",
-  }).formatToParts(invite.value.expiresAt);
-  const part = (type: string) => parts.find((p) => p.type === type)?.value ?? "";
-  return `${part("year")}.${part("month")}.${part("day")}`;
-});
+const expiresOn = computed(() => jstDotDate(invite.value.expiresAt));
 
 const copied = ref(false);
 let copiedTimer: ReturnType<typeof setTimeout> | undefined;
@@ -85,11 +79,11 @@ async function reissue() {
     copied.value = false;
     showToast("新しいコードを発行しました。前のコードは使えません");
   } catch (error) {
-    showToast(
-      error instanceof FetchError && error.status === 403
-        ? "コードを出し直せるのはオーナーだけです"
-        : "コードを出し直せませんでした。もう一度お試しください",
-    );
+    if (error instanceof FetchError && error.status === 403) {
+      showToast("コードを出し直せるのはオーナーだけです");
+    } else {
+      await reportGroupError(error, router, "コードを出し直せませんでした。もう一度お試しください");
+    }
   } finally {
     reissuing.value = false;
   }

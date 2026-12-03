@@ -7,6 +7,10 @@ export const ICON_PATHS = {
   "chevron-up": "M6 15l6-6 6 6",
   // ドラッグのつまみ(6つの点)。キャンバスに無いので、半径1の円を 2px の線で描き、点を約4px にした。
   grip: "M9 5a1 1 0 1 0 0 2a1 1 0 1 0 0-2M15 5a1 1 0 1 0 0 2a1 1 0 1 0 0-2M9 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2M15 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2M9 17a1 1 0 1 0 0 2a1 1 0 1 0 0-2M15 17a1 1 0 1 0 0 2a1 1 0 1 0 0-2",
+  check: "M5 12.5l4.5 4.5L19 7.5",
+  // 半径1の円を 2px の線で描き、直径4の点にする。
+  more: "M5 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2M12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2M19 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2",
+  plus: "M12 5v14M5 12h14",
 } as const satisfies Record<string, string>;
 
 export type IconName = keyof typeof ICON_PATHS;

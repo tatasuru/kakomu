@@ -107,9 +107,11 @@ export const invitePageLoader = defineHandler(pageHeaders, async (c) => {
  */
 export const membersPageLoader = defineHandler(pageHeaders, async (c) => {
   const { user, member, groupId } = await loadGroupPage(c);
-  const group = await groupWithMembers(groupId);
+  const [group, stores] = await Promise.all([groupWithMembers(groupId), listStores(groupId)]);
   return {
     groupName: group.name,
+    // 売り場の編集(C5)への入り口に、表示している売り場の名前を出す(キャンバス C4)。
+    storeNames: stores.filter((store) => store.visible).map((store) => store.name),
     isOwner: member.role === "owner",
     myDisplayName: member.displayName,
     members: group.members.map(({ id, userId, displayName, role, createdAt }) => ({

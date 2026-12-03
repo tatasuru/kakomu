@@ -24,7 +24,11 @@ const snapshot = (list: ReadonlyArray<Row>) =>
   JSON.stringify(list.map(({ id, name, visible }) => [id, name.trim(), visible]));
 
 const title = `${props.groupName}の売り場`;
-const back = { href: routeUrl("/g/[groupId]", { params }), label: "リストに戻る" };
+// 売り場の編集の入り口はメンバーの画面(C4)とサイドバーなので、戻る先は C4 にする。
+const back = {
+  href: routeUrl("/g/[groupId]/members", { params }),
+  label: "メンバー・グループの設定に戻る",
+};
 
 const rows = ref<Array<Row>>(toRows(props.stores));
 const saved = ref(snapshot(rows.value));
