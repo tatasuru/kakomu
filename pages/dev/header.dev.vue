@@ -62,7 +62,7 @@ const rows = Array.from({ length: 40 }, (_, i) => `行 ${i + 1}`);
           </label>
         </div>
         <p class="text-caption text-ink-muted">
-          120px スクロールすると縮み、8px 未満まで戻すと広がる。
+          スクロールの量に合わせて縮み、縮んだ分だけスクロールすると縮み切る。途中で止めると途中のまま。
         </p>
       </section>
 

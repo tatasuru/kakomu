@@ -1,35 +1,20 @@
 import { describe, expect, it } from "vite-plus/test";
-import { COMPACT_SCALE, canCollapse, collapsedShift, nextCollapsed } from "./headerCollapse";
+import { COMPACT_SCALE, collapseProgress, collapsedShift } from "./headerCollapse";
 
-describe("nextCollapsed", () => {
-  it("広がっているとき、47px では縮まない", () => {
-    expect(nextCollapsed(false, 47)).toBe(false);
+describe("collapseProgress", () => {
+  it("上端では 0、縮む量の半分で 0.5、縮む量で 1", () => {
+    expect(collapseProgress(0, 200)).toBe(0);
+    expect(collapseProgress(100, 200)).toBe(0.5);
+    expect(collapseProgress(200, 200)).toBe(1);
   });
 
-  it("広がっているとき、48px で縮む", () => {
-    expect(nextCollapsed(false, 48)).toBe(true);
+  it("縮む量より先や、上へ引っ張った分は 0〜1 に収める", () => {
+    expect(collapseProgress(500, 200)).toBe(1);
+    expect(collapseProgress(-20, 200)).toBe(0);
   });
 
-  it("縮んだ後は、9px まで戻しても縮んだまま", () => {
-    expect(nextCollapsed(true, 9)).toBe(true);
-  });
-
-  it("縮んだ後は、8px でも縮んだまま(8px 未満で戻る)", () => {
-    expect(nextCollapsed(true, 8)).toBe(true);
-  });
-
-  it("縮んだ後に 7px まで戻すと広がる", () => {
-    expect(nextCollapsed(true, 7)).toBe(false);
-  });
-});
-
-describe("canCollapse", () => {
-  it("縮んだ分だけスクロールできるページは縮める", () => {
-    expect(canCollapse(234, 234)).toBe(true);
-  });
-
-  it("縮んだ分よりスクロールできない短いページは縮めない(縮んだ帯の下に空きが残るため)", () => {
-    expect(canCollapse(64, 234)).toBe(false);
+  it("寸法をまだ測っていない(縮む量が 0)ときは広がったまま", () => {
+    expect(collapseProgress(100, 0)).toBe(0);
   });
 });
 

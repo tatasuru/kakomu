@@ -1,21 +1,17 @@
-// 帯(AppHeader)が縮む・戻るの判定と、縮んだときの位置。
-// 少しスクロールしたら(48px)縮み、上端近く(8px 未満)まで戻すと広がる。デザインシステムの Header は 120px だが、
-// スマホでは帯が画面の上の多くを取るので、早めに縮めて品目を見せる。
-// 縮む所と戻る所を離して、境目でスクロールを止めても縮む・戻るを繰り返さないようにする。
-const COLLAPSE_AT = 48;
-const EXPAND_BELOW = 8;
+// 帯(AppHeader)をスクロールの量に合わせて縮める。0 から縮む量(collapsedShift の -band)までスクロールする間に、
+// 広がった帯から縮んだ帯へ動く。帯の地はスクロールと 1:1 で上がるので、縮んだ帯の下に空きはできない。
+// 動かすのは CSS の scroll-driven animations(app.css)。知らないブラウザでは JS がこの値を --collapse-p に書く。
 
-export function nextCollapsed(collapsed: boolean, scrollY: number): boolean {
-  return collapsed ? scrollY >= EXPAND_BELOW : scrollY >= COLLAPSE_AT;
-}
+// slot(説明文や右の操作)を消し切るスクロールの量。帯の下の余白(pb-8)と同じで、帯の下端が slot の下に届く所。
+// app.css の [data-collapse="slot"] と同じ値。
+export const SLOT_FADE = 32;
 
-/**
- * 縮めてよいページか。帯は縮んでも場所(広がった高さ)を取ったままなので、縮んだ帯の下に
- * 縮んだ分(shrink)の空きができる。ページがその分だけスクロールできれば、空きは中身で埋まる。
- * 足りない短いページ(PC の招待など)で縮めると、空きが残るので縮めない。
- */
-export function canCollapse(scrollable: number, shrink: number): boolean {
-  return scrollable >= shrink;
+/** 縮み具合。0 は広がった帯、1 は縮んだ帯。 */
+export function collapseProgress(scrollY: number, range: number): number {
+  if (range <= 0) {
+    return 0;
+  }
+  return Math.min(Math.max(scrollY / range, 0), 1);
 }
 
 // 英字の見出しは band-title(64px)から compact-title(28px)へ、transform の scale で縮める。

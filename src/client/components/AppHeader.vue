@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import type { Href } from "void/routes";
 import AppButton from "./AppButton.vue";
 import BrandLogo from "./BrandLogo.vue";
-import { COMPACT_SCALE, canCollapse, collapsedShift, nextCollapsed } from "./headerCollapse";
+import { COMPACT_SCALE, SLOT_FADE, collapseProgress, collapsedShift } from "./headerCollapse";
 import type { HeaderLayout } from "./headerCollapse";
 
 type Band = "pink" | "turquoise" | "orange" | "sky" | "navy";
@@ -32,14 +32,26 @@ const bandTitleEl = useTemplateRef<HTMLElement>("bandTitleEl");
 const titleEl = useTemplateRef<HTMLElement>("titleEl");
 const backEl = useTemplateRef<HTMLElement>("backEl");
 
-const collapsed = ref(false);
 const layout = ref<HeaderLayout | null>(null);
+// 縮んだときの位置。寸法を測るまでは null で、帯は広がったまま動かさない。
+const shift = computed(() => (layout.value ? collapsedShift(layout.value) : null));
+// 縮み終わるまでのスクロールの量(px)。帯の地が上がる量と同じ。
+const range = computed(() => (shift.value ? -shift.value.band : 0));
+
+// slot の中身が消えた後は、見えない操作を押したり Tab で移ったりできないよう inert にする。
+const faded = ref(false);
+// scroll-driven animations を知らないブラウザでは、縮み具合を JS で --collapse-p・--slot-p に書く(app.css)。
+const progress = ref(0);
+const slotProgress = ref(0);
+const scrollDriven = typeof CSS !== "undefined" && CSS.supports("animation-timeline: scroll()");
 
 function onScroll() {
-  const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-  const shrink = layout.value ? -collapsedShift(layout.value).band : 0;
-  collapsed.value =
-    canCollapse(scrollable, shrink) && nextCollapsed(collapsed.value, window.scrollY);
+  const slot = shift.value ? collapseProgress(window.scrollY, SLOT_FADE) : 0;
+  faded.value = slot >= 1;
+  if (!scrollDriven) {
+    progress.value = collapseProgress(window.scrollY, range.value);
+    slotProgress.value = slot;
+  }
 }
 
 const box = (el: HTMLElement) => ({ top: el.offsetTop, height: el.offsetHeight });
@@ -59,6 +71,7 @@ onMounted(() => {
       title: box(titleEl.value),
       back: backEl.value ? box(backEl.value) : null,
     };
+    onScroll();
   });
   if (root.value) {
     observer.observe(root.value);
@@ -73,19 +86,33 @@ onBeforeUnmount(() => {
 });
 
 // 縮むときに変えるのは transform(translate・scale)と opacity だけで、帯の高さは変えない(screen-rules §7)。
-const shift = computed(() =>
-  collapsed.value && layout.value ? collapsedShift(layout.value) : null,
-);
+// 縮んだ位置を CSS 変数で渡し、そこまでの動きは app.css の [data-collapse] がスクロールに合わせて付ける。
 // SP は上の端の黒い帯(--status-strip、app.css)の下から測る。
 const belowSafeArea = (px: number) =>
   `calc(env(safe-area-inset-top) + var(--status-strip, 0px) + ${px}px)`;
+const to = (y: number, x = 0, scale = 1) => ({
+  "--to-x": `${x}px`,
+  "--to-y": belowSafeArea(y),
+  "--to-scale": String(scale),
+});
+const rootStyle = computed(() =>
+  shift.value
+    ? {
+        "--collapse-range": `${range.value}px`,
+        "--collapse-p": String(progress.value),
+        "--slot-p": String(slotProgress.value),
+      }
+    : undefined,
+);
 </script>
 
 <template>
   <header
     ref="root"
-    class="sticky top-0 z-10"
-    :class="[BAND_CLASS[band].text, { 'pointer-events-none': collapsed }]"
+    :data-collapsible="shift ? '' : undefined"
+    :style="rootStyle"
+    :class="BAND_CLASS[band].text"
+    class="pointer-events-none sticky top-0 z-10"
   >
     <!-- ステータスバーの色を決める黒い帯(下のタブと同じ黒)。iOS 26 は theme-color を読まず、画面の上の端
          (上から 4px・横の中央)にある幅いっぱいの fixed の要素の背景色を拾う。拾うのはページを読み込んだときだけで、
@@ -98,16 +125,17 @@ const belowSafeArea = (px: number) =>
       aria-hidden="true"
       class="fixed inset-x-0 top-0 z-10 hidden h-3 bg-ink standalone:block lg:hidden"
     />
-    <!-- 帯の地。縮んだ帯より下は透けるので、下の内容を押せるよう帯の地と戻るボタンだけが押下を受ける。 -->
+    <!-- 帯の地。上がった帯より下は透けるので、下の内容を押せるよう、帯の地・戻るボタン・slot だけが押下を受ける。 -->
     <div
       aria-hidden="true"
+      data-collapse="shift"
       :class="BAND_CLASS[band].band"
-      :style="shift && { translate: `0 ${belowSafeArea(shift.band)}` }"
-      class="pointer-events-auto absolute inset-0 transition-transform duration-300 ease-out will-change-transform"
+      :style="shift && to(shift.band)"
+      class="pointer-events-auto absolute inset-0 will-change-transform"
     >
       <svg
-        :class="{ 'opacity-0': collapsed }"
-        class="absolute top-full left-1/2 -translate-x-1/2 overflow-visible transition-opacity duration-200 will-change-opacity"
+        data-collapse="fade-out"
+        class="absolute top-full left-1/2 -translate-x-1/2 overflow-visible will-change-opacity"
         width="32"
         height="16"
         viewBox="0 0 32 16"
@@ -120,9 +148,9 @@ const belowSafeArea = (px: number) =>
     <!-- SP のロゴ。広がった帯では見出しの上にロゴの全体、縮んだ帯では右端にだんごのマークだけを出す。PC はサイドバーに出す。 -->
     <div
       aria-hidden="true"
+      data-collapse="fade-in"
       :style="shift && { top: belowSafeArea(shift.middle) }"
-      :class="collapsed ? 'opacity-100' : 'opacity-0'"
-      class="absolute top-0 right-4 -translate-y-1/2 transition-opacity duration-200 will-change-opacity lg:hidden"
+      class="absolute top-0 right-4 -translate-y-1/2 opacity-0 will-change-opacity lg:hidden"
     >
       <BrandLogo size="sm" mark-only />
     </div>
@@ -134,16 +162,17 @@ const belowSafeArea = (px: number) =>
     >
       <div class="flex min-w-0 flex-col gap-1">
         <div
-          :class="{ 'opacity-0': collapsed }"
-          class="mb-4 pt-3 transition-opacity standalone:pt-6 duration-200 will-change-opacity lg:hidden"
+          data-collapse="fade-out"
+          class="mb-4 pt-3 will-change-opacity standalone:pt-6 lg:hidden"
         >
           <BrandLogo size="sm" />
         </div>
         <div
           v-if="back"
           ref="backEl"
-          :style="shift && { translate: `0 ${belowSafeArea(shift.back)}` }"
-          class="pointer-events-auto mb-3 self-start transition-transform duration-300 ease-out will-change-transform"
+          data-collapse="shift"
+          :style="shift && to(shift.back)"
+          class="pointer-events-auto mb-3 self-start will-change-transform"
         >
           <AppButton v-if="'href' in back" variant="back" :href="back.href" :label="back.label" />
           <AppButton v-else variant="back" :label="back.label" @click="back.onClick" />
@@ -151,38 +180,35 @@ const belowSafeArea = (px: number) =>
         <span
           ref="bandTitleEl"
           aria-hidden="true"
+          data-collapse="shift"
           :class="BAND_CLASS[band].bandTitle"
-          :style="
-            shift && {
-              translate: `${shift.x}px ${belowSafeArea(shift.bandTitle)}`,
-              scale: COMPACT_SCALE,
-            }
-          "
-          class="origin-top-left text-band-title whitespace-pre-line transition-transform duration-300 ease-out will-change-transform"
+          :style="shift && to(shift.bandTitle, shift.x, COMPACT_SCALE)"
+          class="origin-top-left text-band-title whitespace-pre-line will-change-transform"
         >
           {{ bandTitle }}
         </span>
         <h1
           ref="titleEl"
-          :style="shift && { translate: `${shift.x}px ${belowSafeArea(shift.title)}` }"
-          class="text-title transition-transform duration-300 ease-out will-change-transform"
+          data-collapse="shift"
+          :style="shift && to(shift.title, shift.x)"
+          class="text-title will-change-transform"
         >
           {{ title }}
         </h1>
         <div
           v-if="$slots.default"
-          :inert="collapsed"
-          :class="{ 'opacity-0': collapsed }"
-          class="mt-2 transition-opacity duration-200 will-change-opacity"
+          data-collapse="slot"
+          :inert="faded"
+          class="pointer-events-auto mt-2 will-change-opacity"
         >
           <slot />
         </div>
       </div>
       <div
         v-if="$slots.aside"
-        :inert="collapsed"
-        :class="{ 'opacity-0': collapsed }"
-        class="shrink-0 transition-opacity duration-200 will-change-opacity"
+        data-collapse="slot"
+        :inert="faded"
+        class="pointer-events-auto shrink-0 will-change-opacity"
       >
         <slot name="aside" />
       </div>
