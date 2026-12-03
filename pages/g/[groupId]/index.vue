@@ -22,6 +22,7 @@ import ItemComposer from "../../../src/client/list/ItemComposer.vue";
 import ItemActions from "../../../src/client/list/ItemActions.vue";
 import ItemEditor from "../../../src/client/list/ItemEditor.vue";
 import ItemMenu from "../../../src/client/list/ItemMenu.vue";
+import { keepBox, useLingeringItem } from "../../../src/client/list/leaving";
 import ToBuyRow from "../../../src/client/list/ToBuyRow.vue";
 import { trackKeyboardInset } from "../../../src/client/keyboardInset";
 import { itemsApi } from "../../../src/client/list/api";
@@ -218,7 +219,7 @@ function unbuy(item: Item) {
 // 「…」で開いている品目(F-4.5)。どちらもまず3行のメニュー(ItemActions)を出し、選んだ部分だけを編集する。
 // スマホはシートの中で切り替え、PC はメニューから中央のダイアログ(PC のシート)を開く。
 const editingId = ref<string | null>(null);
-const editing = computed(() => list.items.value.find((item) => item.id === editingId.value));
+const editing = useLingeringItem(list.items, editingId, () => closeEditor());
 const sheetOpen = ref(false);
 type SheetView = "actions" | ItemEditorSection;
 const sheetView = ref<SheetView>("actions");
@@ -331,9 +332,10 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
           <TransitionGroup
             enter-active-class="transition-[opacity,translate] duration-250 ease-out motion-reduce:transition-none"
             enter-from-class="translate-y-3 opacity-0"
-            leave-active-class="absolute inset-x-4 transition-opacity duration-250 motion-reduce:transition-none lg:inset-x-0"
+            leave-active-class="absolute transition-opacity duration-250 motion-reduce:transition-none"
             leave-to-class="opacity-0"
             move-class="transition-transform duration-250 motion-reduce:transition-none"
+            @before-leave="keepBox"
           >
             <!-- 上のまとまりを上の層に置く。ずれている間、下のまとまりの見出しが、品目の増えたカードの上に乗らないように。
              ずれる間は transform が付いて、まとまりごとに重なりの層ができるので、層はまとまりに持たせる。 -->
