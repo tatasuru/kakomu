@@ -4,6 +4,7 @@ import { routeUrl } from "void/routes";
 import { computed, ref, useId, useTemplateRef } from "vue";
 import { MAX_GROUPS_PER_USER } from "../../shared/myGroups";
 import { authClient } from "../auth";
+import { DROPDOWN_GAP_PX, DROPDOWN_MOTION_CLASS } from "../dropdownStyles";
 import AppBottomSheet from "./AppBottomSheet.vue";
 import AppIcon from "./AppIcon.vue";
 
@@ -31,7 +32,7 @@ function placeBelowChip(event: Event) {
   popoverOpen.value = newState === "open";
   const rect = chip.value?.getBoundingClientRect();
   if (newState === "open" && rect && popover.value) {
-    popover.value.style.top = `${rect.bottom + 8}px`;
+    popover.value.style.top = `${rect.bottom + DROPDOWN_GAP_PX}px`;
     popover.value.style.left = `${rect.left}px`;
   }
 }
@@ -63,9 +64,10 @@ const container = computed(() =>
           id: popoverId,
           popover: "auto",
           onBeforetoggle: placeBelowChip,
-          // 開くと上から少し降りてくる。閉じるときは逆に動いてから消える(display と overlay も待たせる)。
-          class:
-            "fixed inset-auto m-0 flex w-84 -translate-y-2 flex-col gap-3 rounded-card border-control border-ink bg-surface p-4 text-ink opacity-0 transition-[opacity,translate,display,overlay] transition-discrete duration-200 ease-out not-open:hidden open:translate-y-0 open:opacity-100 starting:open:-translate-y-2 starting:open:opacity-0",
+          class: [
+            "fixed inset-auto m-0 flex w-84 flex-col gap-3 rounded-card border-control border-ink bg-surface p-4 text-ink not-open:hidden",
+            DROPDOWN_MOTION_CLASS,
+          ],
         },
       }
     : {
