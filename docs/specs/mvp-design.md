@@ -602,7 +602,7 @@ z.object({
 アイコンを押してから最初の描画までの間、何も出ていないと、起動したのか分からない(2026-12-04 ユーザー)。`/` はログインを確かめ、DB を読んでからグループへ転送するので、最初の描画まで 1〜2 秒かかる。この間に2段階で KAKOMU のアイコンを出す。
 
 1. **iOS の起動画像**: iOS は manifest からスプラッシュ画面を作らない。端末の画面の大きさと完全に合う `apple-touch-startup-image` の画像だけを出す。端末の一覧は `src/shared/startupImages.ts` にまとめ、`void.config.ts` の `<link>` と、`scripts/generate-startup-images.ts` が作る画像(`public/splash/`)はどちらもこの一覧から作る。新しい端末が出たら一覧に足し、`mise exec -- node scripts/generate-startup-images.ts` で画像を作り直す。Android は manifest の `background_color`・アイコン・名前から自分で作るので、何も足さない。
-2. **起動用のページ**: manifest の `start_url` を、静的なファイルの `public/launch.html` にする。DB を読まないのですぐに届き、起動画像と同じ大きさ・同じ位置にアイコンを出したまま、`location.replace("/")` でいつもの画面へ移る。`start_url` を変えてもアプリとして別物にならないよう、manifest の `id` を元の `/` に固定する。
+2. **起動用のページ**: manifest の `start_url` を、静的なファイルの `public/launch.html` にする。URL は `.html` を付けない `/launch` と書く。Cloudflare は静的な HTML を拡張子なしの URL で配り、`/launch.html` へのリクエストは `/launch` へ転送する(307)ので、付けると往復が1回増える。DB を読まないのですぐに届き、起動画像と同じ大きさ・同じ位置にアイコンを出したまま、`location.replace("/")` でいつもの画面へ移る。`start_url` を変えてもアプリとして別物にならないよう、manifest の `id` を元の `/` に固定する。
 
 - 起動画像と `start_url` は、ホーム画面に置いたときに取り込まれる。今ホーム画面にある KAKOMU は、置き直すまでこれまでどおり開く。
 - `launch.html` には §10.1 の `frame-ancestors` が付かない(静的なファイルは loader を通らない)。押せるものが無いので、埋め込まれても困らない。
