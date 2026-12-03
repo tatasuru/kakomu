@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
 import type { Href } from "void/routes";
 import AppButton from "./AppButton.vue";
 import BrandLogo from "./BrandLogo.vue";
@@ -8,7 +8,7 @@ import type { HeaderLayout } from "./headerCollapse";
 
 type Band = "pink" | "turquoise" | "orange" | "sky" | "navy";
 
-defineProps<{
+const props = defineProps<{
   band: Band;
   /** 英字の大見出し。和文の見出しの対訳なので、読み上げには出さない。`\n` の所で改行する。 */
   bandTitle: string;
@@ -25,6 +25,20 @@ const BAND_CLASS = {
   sky: { band: "bg-sky fill-sky", text: "text-ink", bandTitle: "" },
   navy: { band: "bg-navy fill-navy", text: "text-ink-inverse", bandTitle: "" },
 } satisfies Record<Band, { band: string; text: string; bandTitle: string }>;
+
+// 端末の上の端(iPhone のステータスバーやアイランドの周り、ブラウザの上の枠)の色を、帯の色にそろえる。
+// void.config.ts の head に置くと、Void が画面を移るたびに設定の値へ戻すので、自分で足した meta を書き換える。
+function syncThemeColor(band: Band) {
+  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
+  if (!meta) {
+    meta = document.createElement("meta");
+    meta.name = "theme-color";
+    document.head.insertAdjacentElement("beforeend", meta);
+  }
+  meta.content = getComputedStyle(document.documentElement)
+    .getPropertyValue(`--color-${band}`)
+    .trim();
+}
 
 const root = useTemplateRef<HTMLElement>("root");
 const bandTitleEl = useTemplateRef<HTMLElement>("bandTitleEl");
@@ -44,7 +58,10 @@ const box = (el: HTMLElement) => ({ top: el.offsetTop, height: el.offsetHeight }
 // ResizeObserver はレイアウトの後に呼ばれるので、ここで寸法を読んでもレイアウトのやり直しは起きない。
 let observer: ResizeObserver | undefined;
 
+watch(() => props.band, syncThemeColor);
+
 onMounted(() => {
+  syncThemeColor(props.band);
   observer = new ResizeObserver(() => {
     if (!root.value || !bandTitleEl.value || !titleEl.value) {
       return;

@@ -99,7 +99,10 @@ function highlight(itemId: string) {
   void nextTick(() =>
     document.querySelector(`[data-item-id="${CSS.escape(itemId)}"]`)?.scrollIntoView({
       block: "nearest",
-      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+      // SP は一度に送る。なめらかに送ると、端で画面が跳ねることがある。
+      behavior: matchMedia("(width >= 64rem) and (prefers-reduced-motion: no-preference)").matches
+        ? "smooth"
+        : "auto",
     }),
   );
 }

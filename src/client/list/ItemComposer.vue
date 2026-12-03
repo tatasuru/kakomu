@@ -72,6 +72,10 @@ function pick(index: number) {
   const option = options.value[index];
   if (option) {
     send({ name: option.name });
+    // SP は＋を押したときと同じく、入力を終えてキーボードを閉じる。PC は続けて打てるよう、入力欄に残す。
+    if (matchMedia("(width < 64rem)").matches) {
+      input.value?.blur();
+    }
   }
 }
 
