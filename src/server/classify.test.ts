@@ -58,9 +58,9 @@ async function classifyCounts(): Promise<[number, number]> {
   return [count("home"), app];
 }
 
-/** モデルに送った文(instructions と prompt)をつなげたもの。 */
+/** モデルに送ったもの(instructions・prompt・返事の形)をつなげた文字列。 */
 function sentText(model: MockLanguageModelV4): string {
-  return JSON.stringify(model.doGenerateCalls.map((call) => call.prompt));
+  return JSON.stringify(model.doGenerateCalls.map((call) => [call.prompt, call.responseFormat]));
 }
 
 let supermarket: string;
@@ -108,6 +108,9 @@ describe("resolvePlacement: AI で振り分ける", () => {
     expect(sent).toContain("drugstore-1");
     expect(sent).not.toContain("supermarket-0");
     expect(sent).not.toContain("tatsu");
+    expect(model.doGenerateCalls[0]?.providerOptions).toEqual({
+      anthropic: { thinking: { type: "disabled" }, effort: "low" },
+    });
   });
 
   it("AI が「その他」を選んだら、売り場なしで ai として覚える", async () => {

@@ -1,3 +1,4 @@
+import type { AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 import { APICallError, Output, generateText } from "ai";
 import { env } from "void/env";
 import { z } from "zod";
@@ -65,6 +66,14 @@ export async function classifyWithAi({
           unit: z.enum(UNITS),
         }),
       }),
+      // 一覧から1つ選ぶだけなので考えさせない。Haiku 5.5 は既定で考える(adaptive)ため、出力の
+      // トークン(料金)と待ち時間が増える。考えるのを切れるのは effort が high 以下のときだけ。
+      providerOptions: {
+        anthropic: {
+          thinking: { type: "disabled" },
+          effort: "low",
+        } satisfies AnthropicLanguageModelOptions,
+      },
     });
     return {
       storeId: stores.find((s) => s.name === output.store)?.id ?? null,
