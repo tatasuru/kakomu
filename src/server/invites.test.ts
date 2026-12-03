@@ -1,4 +1,4 @@
-import { memberTable, organizationTable, userTable } from "@auth-schema";
+import { memberTable } from "@auth-schema";
 import { groupInviteTable, joinAttemptTable } from "@schema";
 import { and, db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
@@ -13,7 +13,7 @@ import {
   USER_ATTEMPT_LIMIT,
   USER_ATTEMPT_WINDOW_MS,
 } from "./invites";
-import { insertGroup, insertUser } from "./testing/groupRows";
+import { insertGroup, resetGroupRows } from "./testing/groupRows";
 
 vi.mock("void/db", async (importOriginal) =>
   (await import("./testing/sqliteD1")).withSqliteDb(importOriginal),
@@ -22,14 +22,7 @@ vi.mock("void/db", async (importOriginal) =>
 const NOW = Date.parse("2026-12-03T03:00:00Z");
 
 beforeEach(async () => {
-  await db.delete(joinAttemptTable);
-  await db.delete(groupInviteTable);
-  await db.delete(memberTable);
-  await db.delete(organizationTable);
-  await db.delete(userTable);
-  for (const id of ["owner", "joiner", "other"]) {
-    await insertUser(id);
-  }
+  await resetGroupRows(["owner", "joiner", "other"]);
   await insertGroup("home", "owner", new Date(NOW - 1000));
   await db.update(memberTable).set({ displayName: "たつ" }).where(eq(memberTable.userId, "owner"));
 });

@@ -1,9 +1,10 @@
 import { memberTable, organizationTable } from "@auth-schema";
-import { storeTable } from "@schema";
+import { groupInviteTable, storeTable } from "@schema";
 import { APIError } from "better-auth/api";
 import { asc, db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { createGroup, homeGroupId } from "./groups";
+import { createGroup, deleteGroup, homeGroupId, myGroups } from "./groups";
+import { currentInvite } from "./invites";
 import type { CreateGroupInput } from "./groups";
 import { insertGroup, insertMember, insertUser, resetGroupRows } from "./testing/groupRows";
 
@@ -100,6 +101,41 @@ describe("createGroup", () => {
     await expect(createGroup(input, createOrganization)).rejects.toThrow("D1 が落ちた");
     expect(await groupIds()).toEqual(["kept"]);
     expect(await db.select().from(storeTable)).toEqual([]);
+  });
+});
+
+describe("deleteGroup", () => {
+  it("グループにぶら下がるアプリの表の行も消し、ほかのグループの行は残す", async () => {
+    await createGroup(input, createOrganization);
+    await insertGroup("kept", "other");
+    await currentInvite("new-1", "tatsu", NOW);
+    await currentInvite("kept", "other", NOW);
+
+    await deleteGroup("new-1");
+
+    expect(await groupIds()).toEqual(["kept"]);
+    expect(await db.select().from(storeTable)).toEqual([]);
+    const invites = await db.select({ groupId: groupInviteTable.groupId }).from(groupInviteTable);
+    expect(invites).toEqual([{ groupId: "kept" }]);
+    expect(
+      await db.select().from(memberTable).where(eq(memberTable.organizationId, "new-1")),
+    ).toEqual([]);
+  });
+});
+
+describe("myGroups", () => {
+  it("入った順に、役割と人数を返す。ほかの人だけのグループは出さない", async () => {
+    await insertUser("third");
+    await insertGroup("mine", "tatsu", new Date(NOW));
+    await insertGroup("theirs", "other", new Date(NOW));
+    await insertMember("theirs", "tatsu", "member", new Date(NOW + 1000));
+    await insertMember("theirs", "third", "member", new Date(NOW + 2000));
+    await insertGroup("others-only", "other");
+
+    expect(await myGroups("tatsu")).toEqual([
+      { id: "mine", name: "mine", role: "owner", memberCount: 1 },
+      { id: "theirs", name: "theirs", role: "member", memberCount: 3 },
+    ]);
   });
 });
 

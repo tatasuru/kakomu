@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { jstDay, jstDayStart, jstMonth } from "./time";
+import { jstDay, jstDayStart, jstDotDate, jstMonth } from "./time";
 
 const utc = (iso: string) => Date.parse(`${iso}Z`);
 
@@ -35,6 +35,13 @@ describe("jstDay", () => {
   it("年の境目で年も変わる", () => {
     expect(jstDay(utc("2026-12-31T14:59:59.999"))).toBe("2026-12-31");
     expect(jstDay(utc("2026-12-31T15:00:00.000"))).toBe("2027-01-01");
+  });
+});
+
+describe("jstDotDate", () => {
+  it("JST の日を、0で埋めずに点で区切る", () => {
+    expect(jstDotDate(utc("2026-12-02T23:30:00.000"))).toBe("2026.12.3");
+    expect(jstDotDate(utc("2027-01-08T14:59:59.999"))).toBe("2027.1.8");
   });
 });
 

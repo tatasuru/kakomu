@@ -1,12 +1,11 @@
 import { memberTable, organizationTable } from "@auth-schema";
-import { storeTable } from "@schema";
+import { groupInviteTable, storeTable } from "@schema";
 import { APIError } from "better-auth/api";
 import { and, asc, count, db, desc, eq, sql } from "void/db";
+import { MAX_GROUPS_PER_USER } from "../shared/myGroups";
+import type { MyGroup } from "../shared/myGroups";
 import { STORE_KIND_NAMES, STORE_KINDS } from "../shared/stores";
 import type { StoreKind } from "../shared/stores";
-
-/** 1人が入れるグループの数(F-2.3)。つくったものと参加したものを合わせて数える。 */
-export const MAX_GROUPS_PER_USER = 3;
 
 /** その人が入っているグループの数。つくるとき(auth.ts の organizationLimit)と参加するときの両方で使う。 */
 export async function countMyGroups(userId: string): Promise<number> {
@@ -115,19 +114,46 @@ function isGroupLimitError(error: unknown): boolean {
   );
 }
 
-/** グループとアプリの表の行を消す。外部キーの cascade に頼らず、子の表から消す(設計 §5.4)。 */
+/**
+ * グループとアプリの表の行を消す。外部キーの cascade に頼らず、子の表から消す(設計 §5.4)。
+ * グループにぶら下がる表を足したら、ここにも足す。join_attempt はグループを持たないので消さない。
+ */
 export async function deleteGroup(groupId: string): Promise<void> {
   await db.batch([
     db.delete(storeTable).where(eq(storeTable.groupId, groupId)),
+    db.delete(groupInviteTable).where(eq(groupInviteTable.groupId, groupId)),
     db.delete(memberTable).where(eq(memberTable.organizationId, groupId)),
     db.delete(organizationTable).where(eq(organizationTable.id, groupId)),
   ]);
 }
 
+/** その人が入っているグループを、入った順に返す。グループの切り替え(F-2.7)に出す。 */
+export function myGroups(userId: string): Promise<Array<MyGroup>> {
+  const m = memberTable;
+  const o = organizationTable;
+  return db
+    .select({
+      id: o.id,
+      name: o.name,
+      role: sql<MyGroup["role"]>`${m.role}`,
+      memberCount: db.$count(m, eq(m.organizationId, o.id)),
+    })
+    .from(m)
+    .innerJoin(o, eq(o.id, m.organizationId))
+    .where(eq(m.userId, userId))
+    .orderBy(asc(m.createdAt), asc(m.id));
+}
+
 /** グループの名前と、メンバー(入った順)。メンバーかは呼ぶ側が requireMember で確かめておく。 */
 export async function groupWithMembers(groupId: string): Promise<{
   name: string;
-  members: Array<{ userId: string; displayName: string | null; role: string }>;
+  members: Array<{
+    id: string;
+    userId: string;
+    displayName: string | null;
+    role: string;
+    createdAt: Date;
+  }>;
 }> {
   const [group] = await db
     .select({ name: organizationTable.name })
@@ -138,9 +164,11 @@ export async function groupWithMembers(groupId: string): Promise<{
   }
   const members = await db
     .select({
+      id: memberTable.id,
       userId: memberTable.userId,
       displayName: memberTable.displayName,
       role: memberTable.role,
+      createdAt: memberTable.createdAt,
     })
     .from(memberTable)
     .where(eq(memberTable.organizationId, groupId))

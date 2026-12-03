@@ -17,15 +17,24 @@ export async function requireMember(
   groupId: string,
 ): Promise<{ user: AuthUser; member: Member }> {
   const user = requireAuth(c);
-  const [member] = await db
-    .select()
-    .from(memberTable)
-    .where(and(eq(memberTable.organizationId, groupId), eq(memberTable.userId, user.id)))
-    .limit(1);
+  const member = await findMember(groupId, user.id);
   if (!member) {
     throw new HTTPException(404);
   }
   return { user, member };
+}
+
+/**
+ * その人の、そのグループの member の行。メンバーでなければ undefined。
+ * ページの loader(src/server/page.ts)は、404 にせず `/` へ送るためにこれを直接使う。
+ */
+export async function findMember(groupId: string, userId: string): Promise<Member | undefined> {
+  const [member] = await db
+    .select()
+    .from(memberTable)
+    .where(and(eq(memberTable.organizationId, groupId), eq(memberTable.userId, userId)))
+    .limit(1);
+  return member;
 }
 
 /** オーナーだけの操作の入口。メンバーでなければ 404、オーナーでなければ 403。 */

@@ -75,7 +75,7 @@ flowchart LR
 | `/g/:groupId/stores` | C5 / E5 | `navy` | F-5.2 | 要・メンバー |
 
 - グループは URL に持つ。セッションの「アクティブなグループ」(`activeOrganizationId`)は `/` の行き先を決めるためだけに使い、権限の判定には使わない。タブごとに別のグループを開けるようにするため。
-- `/g/:groupId` 以下は、各ページの loader でメンバーかを確かめる(§4.3)。メンバーでなければ 404 を返す。グループがあることを、メンバーでない人に知らせないため。
+- `/g/:groupId` 以下は、各ページの loader でメンバーかを確かめる(§4.3)。メンバーでなければ `/` へ送る。外された人や、グループを消された人の画面を、次の操作で `/` に戻すため(P1-4)。グループが無いときも同じく `/` へ送るので、グループがあることはメンバーでない人に知られない。API(`routes/api/g/[groupId]/`)は 404 を返し、画面がそれを受けて `/` へ移る(`src/client/groupErrors.ts`)。
 - PC かスマホかは画面の幅で切り替える(CSS)。URL は分けない。境目は Tailwind の `lg`(1024px)。
 
 ## 4. 認証とグループ
@@ -140,11 +140,12 @@ Better Auth の organization の表を使う。グループに足す列は `sche
   - 断る場所は `auth.ts` の `hooks.before`。HTTP で届いた呼び出し(`ctx.request` がある)のうち、エンドポイントのパス(`ctx.path`)が許可リスト(`src/server/authAllowlist.ts`)にないものを 404 にする。サーバーの `getAuth(c).api` からの呼び出しは `ctx.request` を持たないので断られない。`middleware/` でも断れて D1 の文の数も同じだが、`middleware/` にファイルを置くと Void が静的ファイルも Worker に通すので使わない(P0-2a で確かめた。[ADR 0001](../adr/0001-use-void-auth.md))。`routes/api/auth/...` にファイルを置いて上書きする方法は効かない(P0 の試作で確かめた)。
 - 1人3つまで(F-2.3): つくる・参加するを合わせた `member` の行数で数える。`organizationLimit` に関数を渡して、つくるときに数える。`organizationLimit` は数えてから作るので、同時に送られると4つ目ができる。作った後に、そのグループがその人の何番目か(`member.createdAt`、同じなら `id` の順)を数え、4番目以降なら消す。参加は自前の処理(§4.4)で、数えることと入れることを1つの文にし、入れた後にも同じ順番で数える。関数は `src/server/groups.ts` の `countMyGroups(userId)` と `membershipRank(userId, groupId)` にまとめる。
 - グループをつくる(F-2.1・F-2.2): `routes/api/groups.ts` の POST が、名前・自分の表示名・使う売り場(初期の5つから1つ以上)を受け取り、`getAuth(c).api.createOrganization` の後に `member.displayName` と `store` の行を入れる。D1 はトランザクションを使えないので、`db.batch` で表示名と `store` をまとめて入れ、失敗したらグループを消す。売り場の行は選んだものだけを入れる。
-- オーナーの操作(F-2.8): 外す=`removeMember`、グループの削除=`deleteOrganization`。最後のオーナーは外せず、抜けられない(引き継いでから抜ける)。
-- 引き継ぎ(F-2.8): 1回の更新ではできないので、必ず「相手を `owner` にする」→「自分を `member` にする」の順で2回更新する。途中で失敗しても、オーナーが2人になるだけで0人にはならない。2人のまま残ったら、画面からもう一度引き継ぎを押せば直る。
+- オーナーの操作(F-2.8): 外す・引き継ぐ・グループの削除。最後のオーナーは外せず、抜けられない(引き継いでから抜ける)。どれも Better Auth の `removeMember`・`updateMemberRole`・`leaveOrganization`・`deleteOrganization` を使わず、`src/server/members.ts` と `groups.ts` の `deleteGroup` が drizzle で行う(P1-4)。`liveEpoch` を上げることと `member` を消すことを、1つの `db.batch` にまとめるため。D1 の `batch` は全部が通るか何も残らないかなので、途中で止まった状態が残らない。
+- 引き継ぎ(F-2.8): 「相手を `owner` にする」→「自分を `member` にする」の順で、1つの `db.batch` で2回更新する。2回目は、相手が `owner` になっているときだけ行う(相手が先に抜けていたら、自分は `owner` のまま)。2回目が失敗すると1回目も戻り、オーナーは元の1人のまま。batch でなかったとしても、この順ならオーナーが2人になるだけで0人にはならない。
 - メンバーを外す・抜けるときは、`liveEpoch` を1つ上げる(§7.1)。順番は「`liveEpoch` を上げる → `member` の行を消す」。逆にすると、その間に流れた通知が外された人に届く。
 - メンバーを外すときは、そのグループの有効な招待コードに `revoked_at` を入れる(§4.4)。コードは7日有効で何人でも使えるので、そのままだと外された人が手元のリンクからすぐ戻れる。オーナーは C3 で新しいコードを出して、残るメンバーに送り直す。自分から抜けたときはコードを取り消さない(戻るのを止める理由がないため)。
-- メンバーは自分から抜けられる(自前の API から `leaveOrganization` を呼び、`liveEpoch` を上げる)。要件の F-2.8 にないが、1人3つの上限があるので抜け道として要る。
+- メンバーは自分から抜けられる(自前の API。`liveEpoch` を上げる)。要件の F-2.8 にないが、1人3つの上限があるので抜け道として要る。「最後のオーナーでないか」の確かめは、消す文の条件に入れる。オーナー2人が同時に抜けても、1人は残る。
+- 切り替え(F-2.7): PC はサイドバーのチップ、スマホはリストの帯のチップから、自分のグループの一覧を開く。選んだら `/organization/set-active` を呼び、`/` の行き先にする。一覧(名前・役割・人数)は、`/g/:groupId` の下のページの loader が Void の shared に入れる(`src/server/page.ts` の `loadGroupPage`)。Void のレイアウトは loader を持てないため。
 
 ### 4.3 グループの中の権限の確かめ方
 
@@ -153,7 +154,7 @@ Better Auth の organization の表を使う。グループに足す列は `sche
 - 判定は `src/server/access.ts` の `requireMember(c, groupId)` 1つにまとめる。`requireAuth(c)` で人を取り、`member` 表を `groupId` と `userId` で引く。無ければ 404。戻り値は `{ user, member }`。
 - オーナーだけの操作は `requireOwner(c, groupId)`。`member.role !== "owner"` なら 403。
 - グループにぶら下がる表を読み書きするクエリには、必ず `where group_id = ?` を付ける。品目の id だけで引かない(ほかのグループの id を渡されても触れないように)。
-- `/g/:groupId` の下の各ページの loader と、`routes/api/g/[groupId]/` 以下の各ハンドラの最初で `requireMember` を呼ぶ。Void のレイアウトは loader を持てないので、ページの loader は `src/server/page.ts` の `groupPageLoader` にまとめる(P1-1a で確かめた)。Void にディレクトリ単位でミドルウェアを掛ける仕組みは無い(`node_modules/void/docs/guide/server-routing.md` の Middleware は、全体とハンドラごとの2つだけ。P1-2 で読んだ)。置き忘れは `src/server/page.test.ts` で捕まえる。どちらの場合も、クエリには `group_id` の条件を付ける(二重にする)。
+- `/g/:groupId` の下の各ページの loader と、`routes/api/g/[groupId]/` 以下の各ハンドラの最初で `requireMember` を呼ぶ。Void のレイアウトは loader を持てないので、ページの loader は `src/server/page.ts` の `loadGroupPage` を通す(P1-1a で確かめた)。ページは 404 にせず `/` へ送るので(§3)、`requireMember` ではなく同じ引き方の `findMember` を使う。Void にディレクトリ単位でミドルウェアを掛ける仕組みは無い(`node_modules/void/docs/guide/server-routing.md` の Middleware は、全体とハンドラごとの2つだけ。P1-2 で読んだ)。置き忘れは `src/server/page.test.ts` で捕まえる。どちらの場合も、クエリには `group_id` の条件を付ける(二重にする)。
 
 ### 4.4 招待コード(F-2.4〜F-2.6)
 
@@ -335,7 +336,7 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 ### 5.4 抜けた人・消したグループ
 
 - メンバーを外す・抜けるとき: `member` の行だけを消す。`item.added_by` などの記録は残す。画面は、`added_by` の人がもう `member` にいなければ「抜けたメンバー」と出す。
-- グループを消すとき: Better Auth の `deleteOrganization` の後に、アプリの表を `group_id` で消す。外部キーの cascade だけに頼らない(D1 で `PRAGMA foreign_keys` が効くかを、計画の P0 で確かめる)。
+- グループを消すとき: `src/server/groups.ts` の `deleteGroup` が、アプリの表(`store`・`group_invite`)→ `member` → `organization` の順に、1つの `db.batch` で消す。外部キーの cascade だけに頼らない。グループにぶら下がる表を足したら、`deleteGroup` にも足す。`join_attempt` はグループを持たないので残す。
 - アカウントの削除は MVP で作らない(要件にない)。
 
 ## 6. 買い物リスト
