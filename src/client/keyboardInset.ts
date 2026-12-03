@@ -40,7 +40,6 @@ export function trackKeyboardInset(): () => void {
     inset = next;
     root.style.setProperty("--keyboard-inset", `${next}px`);
   };
-  let nudges = 0;
   const sync = () => {
     syncInner();
     showKeyboardDebug({
@@ -54,7 +53,7 @@ export function trackKeyboardInset(): () => void {
         document.querySelector("[data-composer]")?.getBoundingClientRect().bottom ?? -1,
       vvBottom: viewport.offsetTop + viewport.height,
       typing,
-      nudges,
+      fixed: root.hasAttribute("data-keyboard-fixed"),
     });
   };
   const syncInner = () => {
@@ -68,7 +67,6 @@ export function trackKeyboardInset(): () => void {
     if (keyboardOpen && composer && !typing) {
       typing = true;
       settle();
-      nudgeScroll();
       scrollBeforeTyping = scrollAtTouch;
     }
     if (!keyboardOpen && typing) {
@@ -81,10 +79,23 @@ export function trackKeyboardInset(): () => void {
     }
     if (!keyboardOpen || !composer) {
       root.removeAttribute("data-keyboard-open");
+      root.removeAttribute("data-keyboard-fixed");
       apply(0);
       return;
     }
     root.setAttribute("data-keyboard-open", "");
+    // ホーム画面から開いた iOS では、ページの途中でキーボードを出すと、貼り付き(sticky)の入力欄の測った位置と
+    // 描かれる位置が食い違い、入力欄がキーボードの上のバーの裏に入る(ページの下の端では起きない)。
+    // fixed で、見えている範囲の下端から入力欄の高さだけ上に置く。fixed の位置は見えている範囲の上端(offsetTop)と合う。
+    if (matchMedia("(display-mode: standalone)").matches) {
+      root.setAttribute("data-keyboard-fixed", "");
+      root.style.setProperty("--composer-height", `${composer.offsetHeight}px`);
+      root.style.setProperty(
+        "--keyboard-top",
+        `${viewport.offsetTop + viewport.height - composer.offsetHeight}px`,
+      );
+      return;
+    }
     // 貼り付き(sticky)が効き始めるまでは量を変えても動かないので、数回まで測り直す。
     for (let i = 0; i < 3; i++) {
       const next = nextKeyboardInset(
@@ -102,24 +113,6 @@ export function trackKeyboardInset(): () => void {
   const rememberScroll = () => {
     if (!typing) {
       scrollAtTouch = window.scrollY;
-    }
-  };
-  // ホーム画面から開いた iOS では、キーボードの上のバーの分が、指でスクロールするまで見えている範囲に入らない。
-  // 指でスクロールしたのと同じように、1px だけ動かして戻す。出始めと、出きった頃の2回。
-  const nudgeScroll = () => {
-    if (!matchMedia("(display-mode: standalone)").matches) {
-      return;
-    }
-    for (const delay of [0, 400]) {
-      setTimeout(() => {
-        const y = window.scrollY;
-        window.scrollTo({ top: y > 0 ? y - 1 : y + 1, behavior: "instant" });
-        requestAnimationFrame(() => {
-          window.scrollTo({ top: y, behavior: "instant" });
-          nudges++;
-          sync();
-        });
-      }, delay);
     }
   };
   // ホーム画面から開いた iOS では、キーボードとその上のバーが出きった後に、見えている範囲が変わったという知らせが
@@ -178,7 +171,10 @@ export function trackKeyboardInset(): () => void {
     document.removeEventListener("touchmove", onTouchMove);
     cancelAnimationFrame(settleFrame);
     root.removeAttribute("data-keyboard-open");
+    root.removeAttribute("data-keyboard-fixed");
     root.style.removeProperty("--keyboard-inset");
+    root.style.removeProperty("--keyboard-top");
+    root.style.removeProperty("--composer-height");
   };
 }
 

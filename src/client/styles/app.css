@@ -196,6 +196,16 @@
     translate: none;
     transition: none;
   }
+  /* ホーム画面から開いた iOS では、貼り付きをやめて fixed で置く(keyboardInset.ts)。抜けた高さは親の下に空けて、ページの長さを変えない。 */
+  [data-keyboard-fixed] [data-composer] {
+    position: fixed;
+    inset-inline: 0;
+    top: var(--keyboard-top, auto);
+    bottom: auto;
+  }
+  [data-keyboard-fixed] :has(> [data-composer]) {
+    padding-bottom: var(--composer-height, 0px);
+  }
 }
 
 /* ページの切り替え(vite.config.ts の viewTransitions)。ネイティブのタブのように、すぐに替わったと感じる短さにする。
