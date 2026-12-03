@@ -1,3 +1,3 @@
 <template>
-  <main></main>
+  <main class="min-h-dvh"></main>
 </template>
