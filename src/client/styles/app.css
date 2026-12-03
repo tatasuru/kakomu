@@ -175,6 +175,9 @@
      見えている範囲の下端との差(--keyboard-inset、keyboardInset.ts)だけ上げる。ブラウザでは 0 になる。 */
   body:has([data-composer]:focus-within) [data-composer] {
     bottom: var(--keyboard-inset, 0px);
+    /* タブを隠して下げていた入力欄は、bottom が一度に変わるのに translate だけが動くと、画面の外から上がってくる。
+       入力を始めるときは動かさずに置く。入力を終えるときは、タブに合わせて下げる動きを残す。 */
     translate: none;
+    transition: none;
   }
 }
