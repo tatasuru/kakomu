@@ -17,6 +17,14 @@ const props = defineProps<{
 }>();
 const emit = defineEmits<{ pick: [index: number] }>();
 
+/**
+ * 中身が変わったら、見出しと候補の要素を作り直す。同じ要素の中身だけを替えると、幅の変わったチップの後ろが
+ * 横にずれ、ブラウザはそれをレイアウトシフトに数える(P2-4 で測った)。新しく入れた要素はずれに数えない。
+ */
+const contentKey = computed(
+  () => `${props.query}\n${props.options.map((o) => `${o.key}:${o.inList}`).join("\n")}`,
+);
+
 const label = computed(() => (props.query ? `「${props.query}」の候補` : "よく買うもの"));
 
 /** 押すと足す数(「×N」を掛けた後)。決まっていなければ出さない(AI が決める)。 */
@@ -50,6 +58,7 @@ function optionClass(option: Suggestion, active: boolean): string {
     class="absolute -inset-x-4 bottom-[calc(100%+var(--spacing)*3-var(--radius-sheet))] -z-10 flex h-[calc(var(--spacing)*8+var(--spacing-touch)+var(--spacing)*4+var(--radius-sheet))] flex-col rounded-t-sheet bg-surface pb-(--radius-sheet) transition-[translate,opacity,visibility] duration-200 will-change-opacity lg:inset-x-0 lg:top-full lg:bottom-auto lg:z-20 lg:mt-2 lg:h-auto lg:rounded-card lg:border-control lg:border-border-control lg:p-2"
   >
     <div
+      :key="`head-${contentKey}`"
       class="flex h-8 shrink-0 items-baseline gap-2 px-4 pt-3 lg:h-auto lg:px-3 lg:pt-1.5 lg:pb-2"
     >
       <span aria-hidden="true" class="text-label-en">{{ query ? "SEARCH" : "OFTEN" }}</span>
@@ -59,6 +68,7 @@ function optionClass(option: Suggestion, active: boolean): string {
       >
     </div>
     <div
+      :key="`list-${contentKey}`"
       class="flex min-h-0 flex-1 items-center px-4 lg:block lg:min-h-[calc(var(--spacing-touch)*6)] lg:px-0"
     >
       <ul
