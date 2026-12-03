@@ -23,7 +23,21 @@
         display: grid;
         place-items: center;
       }
+      img {
+        transform: translateY(calc(-1 * var(--shift, 0px)));
+      }
     </style>
+    <script>
+      // 起動画像は、ステータスバーも含めた画面全体の真ん中にアイコンを置く。ホーム画面から開いたこのページは
+      // ステータスバーの下から始まるので、そのまま真ん中に置くと、ステータスバーの高さの半分だけ下にずれる。
+      // 画面の高さとの差をステータスバーの高さとみなし、その半分だけ上へずらす。Safari のタブでは差がツールバーなので、ずらさない。
+      if (navigator.standalone) {
+        const statusBar = screen.height - innerHeight;
+        if (statusBar > 0 && statusBar < 120) {
+          document.documentElement.style.setProperty("--shift", `${statusBar / 2}px`);
+        }
+      }
+    </script>
   </head>
   <body>
     <img
