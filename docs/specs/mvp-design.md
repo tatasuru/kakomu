@@ -68,7 +68,7 @@ flowchart LR
 | `/join/:code` | C2(参加のタブ) | `turquoise` | F-2.5。`/groups/new?code=` へ送り、コードを入れた状態で参加のタブを開く(§4.4) | 不要(未ログインならログイン後に戻す) |
 | `/g/:groupId` | B1 / D1 | `pink` | F-3、F-4、F-5 | 要・メンバー |
 | `/g/:groupId/dish` | B2 / D2 | `turquoise` | F-6.1、F-6.7、F-6.8 | 要・メンバー |
-| `/g/:groupId/dish/result` | B3 / D2 | `orange` | F-6.2〜F-6.6 | 要・メンバー |
+| `/g/:groupId/dish#pick` | B3 / D2 | `orange` | F-6.2〜F-6.6。`/dish` と同じページで、材料を選ぶ段だけを履歴に積む。PC は D2 の右側に並べる(P3-2) | 要・メンバー |
 | `/g/:groupId/log` | B4 / D3 | `sky` | F-7 | 要・メンバー |
 | `/g/:groupId/invite` | C3 / E3 | `orange` | F-2.5、F-2.6 | 要・オーナー |
 | `/g/:groupId/members` | C4 / E4 | `navy` | F-2.8、F-1.5 | 要・メンバー(操作はオーナーだけ) |
@@ -349,7 +349,7 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 ### 5.4 抜けた人・消したグループ
 
 - メンバーを外す・抜けるとき: `member` の行だけを消す。`item.added_by` などの記録は残す。画面は、`added_by` の人がもう `member` にいなければ「抜けたメンバー」と出す。
-- グループを消すとき: `src/server/groups.ts` の `deleteGroup` が、アプリの表(`item_add`・`item_memory`・`item`・`store`・`group_invite`)→ `member` → `organization` の順に、1つの `db.batch` で消す。外部キーの cascade だけに頼らない。グループにぶら下がる表を足したら、`deleteGroup` にも足す。`join_attempt` はグループを持たないので残す。
+- グループを消すとき: `src/server/groups.ts` の `deleteGroup` が、アプリの表(`dish_log`・`item_add`・`item_memory`・`item`・`store`・`group_invite`・`ai_usage`)→ `member` → `organization` の順に、1つの `db.batch` で消す。外部キーの cascade だけに頼らない。グループにぶら下がる表を足したら、`deleteGroup` にも足す。`join_attempt` はグループを持たないので残す。
 - アカウントの削除は MVP で作らない(要件にない)。
 
 ## 6. 買い物リスト
@@ -514,7 +514,7 @@ z.object({
 
 - 入力: 料理名(1〜30文字)、人数(1〜8)、グループの表示中の売り場名。
 - モデル: Claude Haiku 5.5。結果が物足りなければ Sonnet 5.5 に替える(料金を見て決める)。
-- 返事は `streamText` + `Output.object` で流し、画面は `@ai-sdk/vue` の `useObject` で、届いた順に行を出す。
+- 返事は `streamText` + `Output.object` で流し、画面は `@ai-sdk/vue` の `useObject` で、届いた順に行を出す。途中の形を読むのは画面だけで、サーバーは最後に1回だけ検証する(Workers の CPU 時間のため。P3-2)。
 
 ```ts
 z.object({
@@ -553,7 +553,7 @@ z.object({
 - 数えるのは AI を呼ぶ前。D1 で `update ... set dish_count = dish_count + 1 where ... and dish_count < 30 returning` を使い、増やせたときだけ呼ぶ(同時に押しても上限を超えないように)。料理からはグループ・人・アプリ全体の3行を、振り分けはグループの日次とアプリ全体の2行を、それぞれこの形で増やす。途中の行で増やせなかったら、先に増やした行を戻して呼ばない。
 - 振り分けの日次は、日が替わったときの数え直しも同じ1文に入れる(`set classify_day_count = case when classify_day = :today then classify_day_count + 1 else 1 end, classify_day = :today where ... and (classify_day != :today or classify_day_count < 50)`)。
 - **回数を戻すのは、Anthropic の API がエラーを返したとき(返事の最初の部分が届く前)だけ。** 利用者がページを閉じた・接続が切れたときは戻さない。接続を切るたびに戻すと、回数を使わずに AI を何度でも呼べてしまうため。返事が届いた後に検証で落ちたときも戻さない(AI の料金はもう掛かっているため)。
-- 残りの回数は B2 のボタンの近くに「今月あと12回」と出す(F-6.8)。残り5回以下で色を変える。
+- 残りの回数は B2 のボタンの近くに「今月あと12回」と出す(F-6.8)。残り5回以下で色を変える。出すのはグループと本人の残りの少ないほう。アプリ全体の残りは出さない。
 - `AI_APP_MONTHLY_LIMIT_DISH` と `AI_APP_MONTHLY_LIMIT_CLASSIFY` の値は、月100クレジットと1回あたりの料金から決める。料金は導入時に Anthropic の料金表で確かめ、[environments](../guidelines/environments.md) に式と値を書く。
 
 ### 8.5 失敗したとき
