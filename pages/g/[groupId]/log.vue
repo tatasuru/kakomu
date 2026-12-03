@@ -6,6 +6,7 @@ import { computed, ref, shallowRef, watch } from "vue";
 import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
 import AppPillTabs from "../../../src/client/components/AppPillTabs.vue";
+import EmptyState from "../../../src/client/components/EmptyState.vue";
 import { reportGroupError } from "../../../src/client/groupErrors";
 import AddAgainButton from "../../../src/client/list/AddAgainButton.vue";
 import { itemsApi } from "../../../src/client/list/api";
@@ -172,14 +173,13 @@ const cookAgainHref = (dish: CookedDish) =>
         </ul>
       </section>
 
-      <div
+      <EmptyState
         v-if="days.length === 0"
-        class="flex flex-col items-center gap-3 py-8 text-center lg:items-start lg:text-left"
+        message="まだ買ったものはありません。"
+        hint="購入済みにした品目が、日付ごとに残ります。"
       >
-        <p class="text-item">まだ買ったものはありません。</p>
-        <p class="text-body text-ink-muted">購入済みにした品目が、日付ごとに残ります。</p>
         <AppButton variant="secondary" :href="listHref" label="リストを開く" />
-      </div>
+      </EmptyState>
 
       <div v-if="nextBefore !== null" class="flex flex-col items-center gap-3">
         <p v-if="loadFailed" role="alert" class="text-body text-error">読み込めませんでした。</p>
@@ -232,16 +232,13 @@ const cookAgainHref = (dish: CookedDish) =>
         </li>
       </ul>
 
-      <div
+      <EmptyState
         v-else
-        class="flex flex-col items-center gap-3 py-8 text-center lg:items-start lg:text-left"
+        message="まだ作った料理はありません。"
+        hint="料理・食材で材料をリストに追加すると、ここに残ります。"
       >
-        <p class="text-item">まだ作った料理はありません。</p>
-        <p class="text-body text-ink-muted">
-          料理・食材で材料をリストに追加すると、ここに残ります。
-        </p>
         <AppButton variant="secondary" :href="dishHref" label="料理・食材を開く" />
-      </div>
+      </EmptyState>
     </section>
   </main>
 </template>
