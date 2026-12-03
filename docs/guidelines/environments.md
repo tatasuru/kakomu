@@ -22,9 +22,10 @@
 | `BETTER_AUTH_SECRET` | セッションの署名。本番は Void がデプロイ時に作る | ○ |
 | `RESEND_API_KEY` | ログインのコードの送信 | ○ |
 | `EMAIL_FROM` | 送信元(例: `KAKOMU <noreply@<ドメイン>>`) | |
-| `EMAIL_MODE` | `log`(ローカル)/ `resend` | |
+| `EMAIL_MODE` | `log`(ローカル)/ `resend`。本番では `resend` 以外を受け付けない([mvp-design §4.1](../specs/mvp-design.md#41-ログインf-1)) | |
 | `ANTHROPIC_API_KEY` | Claude API | ○ |
-| `AI_APP_MONTHLY_LIMIT` | アプリ全体の月の AI の上限([mvp-design §8.4](../specs/mvp-design.md#84-上限)) | |
+| `AI_APP_MONTHLY_LIMIT_DISH` | アプリ全体の月の「料理から」の上限([mvp-design §8.4](../specs/mvp-design.md#84-上限)) | |
+| `AI_APP_MONTHLY_LIMIT_CLASSIFY` | アプリ全体の月の振り分けの上限(同上) | |
 
 - 秘密値は `.env`・`.dev.vars` に置き、Claude Code からは読まない(`.claude/settings.json` の deny)。
 - `void secret`・`void deploy`・`void db ... --remote` は実行前に確認が出る設定にしてある。

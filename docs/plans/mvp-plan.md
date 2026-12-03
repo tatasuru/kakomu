@@ -35,8 +35,12 @@
 4. **招待コードの総当たり**: 10分に11回目の参加が止まる。期限切れ・取り消し済みのコードで入れない(P1-3)。
 5. **最後のオーナー**: オーナーが1人のグループで、オーナーが抜けられない・外せない(P1-4)。
 6. **秘密値の漏れ**: `dist/client` に API キーの名前とサーバー専用のコードが無い(P0-1 で CI に入れる)。
-7. **ログイン後の戻り先**: `/login?redirect=//evil.example` で外に飛ばない(P1-1)。
-8. **Better Auth のエンドポイントの直叩き**: ブラウザから `/api/auth/organization/create`・`add-member`・`update-member-role` などを呼んでも断られる(P0-2・P1-2)。
+7. **ログイン後の戻り先**: `/login?redirect=//evil.example`・`/\evil.example`・`/\t/evil.example` で外に飛ばない(P1-1)。
+8. **Better Auth のエンドポイントの直叩き**: 許可リストにないパス(`/api/auth/organization/create`・`get-full-organization`・`/api/auth/forget-password/email-otp` など)をブラウザから呼ぶと 404 になる(P0-2・P1-2)。
+9. **外したメンバーの再参加**: 外された人が、手元に残った招待リンクで戻れない(P1-4)。
+10. **メールの送りすぎ**: 同じアドレスへの60秒以内の再送と、1日81通目が送られない。パスワード再設定の経路からも送れない(P0-2・P1-1)。
+11. **AI の枠の使い切り**: 振り分けの日次の上限で止まる。「料理から」の途中で接続を切っても回数が戻らない(P3-1・P3-2)。
+12. **画面から渡す id**: ほかのグループの品目と同じ id での追加、ほかのグループの `storeId` での移動が断られる(P2-2)。
 
 ## 全体の順序
 
@@ -91,8 +95,11 @@ flowchart TB
 
 - [ ] `auth.ts` に `defineAuth` で `emailOTP`(設計 §4.1 の設定)と `organization`(`creatorRole: "owner"`、`member.displayName`、`organization.liveEpoch`)を足す。`void.config.ts` の `auth.providers` を `["google"]` にして、メールとパスワードのログインを入れない
 - [ ] `better-auth` を直接の依存に足す必要があるかを確かめる。足すなら `1.7.29` に固定する
-- [ ] organization プラグインがブラウザに開くエンドポイントを一覧にし、自前で包むもの(create・add-member・update-member-role・remove-member・invite-member・accept-invitation・update・delete・leave)を `disabledPaths` で閉じる。ブラウザからは 404 になり、サーバーの `getAuth(c).api` からは呼べることを確かめる。`disabledPaths` が使えなければ `hooks.before` で断る
-- [ ] メールのコードを、同じアドレスに60秒以内に送り直せないようにする(設計 §4.1)。差し込む場所(`sendVerificationOTP` の中か `hooks.before` か)を決める
+- [ ] `/api/auth/*` を許可リストで開ける(設計 §4.2)。画面の `authClient` が呼ぶパスを見てリストを決め、ほかは 404 にする。organization の書き込み系・`get-full-organization`・`list-members`、パスワード再設定の3つ(`/email-otp/request-password-reset`・`/forget-password/email-otp`・`/email-otp/reset-password`)がブラウザから 404 になり、サーバーの `getAuth(c).api` からは呼べることを確かめる。開けたパスの一覧を ADR 0001 に書く
+- [ ] `additionalFields`(`liveEpoch`・`displayName`)に `input: false` を付け、サーバーから値を入れられることを確かめる
+- [ ] `sendVerificationOTP` の中で、同じアドレスへの60秒以内の再送と、1日80通を超える送信を断る(設計 §4.1。`email_quota` の表と migration)
+- [ ] `rateLimit.storage` を `"database"` にし、`customRules` で `/email-otp/send-verification-otp` を IP ごとに60秒1回にする。migration を作り、D1 の書き込みの増え方を見る
+- [ ] `env.ts` で、本番では `EMAIL_MODE` に `resend` 以外を受け付けないようにする
 - [ ] `src/client/auth.ts` で `createAuthClient` に `emailOTPClient()`・`organizationClient()` を渡し、型が付くかを確かめる
 - [ ] `src/server/email.ts`: `EMAIL_MODE=log` ならログに出し、`resend` なら Resend の API を呼ぶ
 - [ ] `pnpm void db generate` で Better Auth の表の migration を作り、`member` に `display_name` があるかを見る
@@ -134,9 +141,10 @@ flowchart TB
 - [ ] C1/E1: Google のボタンと「メールでログイン」
 - [ ] C1-2/E1-2: メールアドレス → コードの入力(`inputmode="numeric"`・`autocomplete="one-time-code"`)。再送は60秒止める(F-1.3)。期限切れ・打ち間違いの上限の文言
 - [ ] `void.config.ts` の `auth.providers` に `google`。ローカルのリダイレクト URI で通す
-- [ ] 要ログインのページは `requireAuth(c, { throwRedirect })`。戻り先は `safeRedirect(path)` で `/` 始まり・`//` 始まりでないものだけ(単体テスト)
+- [ ] 要ログインのページは `requireAuth(c, { throwRedirect })`。戻り先は `safeRedirect(path)` で、`new URL` で解釈してオリジンが同じものだけ([architecture](../guidelines/architecture.md#認証と権限)。単体テストは [testing-strategy](../guidelines/testing-strategy.md#必ず書くテスト) の表)
 - [ ] ログアウト(F-1.5)
-- [ ] 送信の間隔をサーバーでも絞る(設計 §4.1 の `rateLimit.customRules`)
+- [ ] 送信の上限(アドレスごと・1日・IP ごと。P0-2 で入れたもの)に当たったときの文言を画面に出す
+- [ ] `middleware/` で全ページの応答に `Content-Security-Policy: frame-ancestors 'none'` を付ける(設計 §10.1)
 
 **確かめること:** 新しいアドレスでログインすると登録される(F-1.4)。10分を過ぎたコードが通らない。Google で入れる。
 
@@ -159,9 +167,9 @@ flowchart TB
 **Files:** `db/schema.ts`(`group_invite`・`join_attempt`)、`src/shared/inviteCode.ts`、`routes/api/join.ts`、`routes/api/g/[groupId]/invite.ts`、`pages/join/[code].vue`、`pages/g/[groupId]/invite.vue`
 
 - [ ] 表と migration
-- [ ] コードの生成(32文字から6文字。単体テスト)
-- [ ] C3/E3: コードとリンクを出す。Web Share API(無ければコピー)。オーナーは再発行できる(F-2.6)
-- [ ] `POST /api/join`(コードと表示名): 期限・取り消し・3つの上限・すでにメンバー・10分に10回、をそれぞれの文言で返す
+- [ ] コードの生成(32文字から8文字。偏りのない作り方。入力のハイフン・空白・小文字をそろえる。単体テスト)
+- [ ] C3/E3: コードとリンクを出す(`ABCD-EFGH` の形)。Web Share API(無ければコピー)。オーナーは再発行できる(F-2.6)
+- [ ] `POST /api/join`(コードと表示名): 期限・取り消し・3つの上限・すでにメンバー・試行の上限(人ごと10分に10回、アプリ全体で1時間に300回)、をそれぞれの文言で返す。試行はコードを引く前に `join_attempt` に入れる
 - [ ] `/join/:code`: 未ログインならログインしてから戻る。コードを入れた状態で C2 の参加を出す(F-2.5)
 
 **確かめること:** 2つのブラウザで、リンクから参加できる。再発行した後、古いコードで入れない。
@@ -173,7 +181,8 @@ flowchart TB
 - [ ] C4/E4: メンバーの一覧(表示名・役割)。オーナーは外す・引き継ぐ・グループの削除(確認のボトムシート)
 - [ ] メンバーは自分で抜けられる。最後のオーナーは抜けられない
 - [ ] 引き継ぎは「相手を owner」→「自分を member」の順(設計 §4.2)。2回目を失敗させてもオーナーが0人にならないことを確かめる
-- [ ] 外す・抜けるときに `liveEpoch` を上げる(live は P3-3。ここでは値を上げるところまで)
+- [ ] 外す・抜けるときに `liveEpoch` を上げる。順番は「`liveEpoch` を上げる → `member` を消す」(設計 §4.2。live は P3-3。ここでは値を上げるところまで)
+- [ ] 外すときに、そのグループの有効な招待コードを取り消す(設計 §4.2)。外された人が古いリンクで入れないことを確かめる
 - [ ] グループの削除で、アプリの表の行も消す(設計 §5.4)
 - [ ] グループの切り替え(F-2.7)。`setActiveOrganization` で `/` の行き先を覚える
 - [ ] 自分の表示名を変えられる
@@ -213,8 +222,9 @@ flowchart TB
 - [ ] 表・索引と migration
 - [ ] 覚えた品目と辞書の判定を `src/shared/placement.ts` に純関数で置く(画面とサーバーで共有。設計 §6.5)
 - [ ] `resolvePlacement`(覚えた品目 → 辞書 → 「その他」。AI は P3-1 で足す。差し込む場所だけ作る)
-- [ ] `POST items`(画面のつくった id で二重にしない・同じ品目はまとめる F-4.4)
+- [ ] `POST items`(画面のつくった id で二重にしない・同じ品目はまとめる F-4.4)。既にあるかは `id` と `group_id` で引き、ほかのグループの id と衝突したら 409。`onConflictDoUpdate` を使わない(設計 §6.6)
 - [ ] `PATCH items/:id`(状態・売り場・数量)。売り場・数量を変えたら `item_memory` を `user` で上書き(F-5.5)
+- [ ] 入力の Zod は `.strict()`。作った人・買った人・時刻はサーバーが入れる。`storeId` は同じグループの売り場かを確かめる(設計 §6.6)
 - [ ] `DELETE items/:id` と `POST items/:id/restore`
 - [ ] `GET items`(買うもの全部と、今日の購入済み)と `item_memory`
 - [ ] どのクエリにも `group_id` の条件があることを、ほかのグループの id を使ったテストで確かめる
@@ -257,20 +267,21 @@ flowchart TB
 - [ ] `ai`・`@ai-sdk/anthropic`・`@ai-sdk/vue` を入れ、版を固定する。`generateText` + `Output.object` の書き方を公式で確かめる
 - [ ] 振り分け(設計 §8.1)。売り場はグループの名前の enum。8秒で打ち切る
 - [ ] `resolvePlacement` の3番目に差し込み、結果を `item_memory`(`ai`)に保存
-- [ ] 回数の数え方(設計 §8.4)。1つの `update ... where count < limit returning` で増やし、失敗で戻す
+- [ ] 回数の数え方(設計 §8.4)。1つの `update ... where count < limit returning` で増やす。振り分けはグループの日次(50回)とアプリ全体の2行。どちらかで止まったら先に増やした行を戻す。戻すのは Anthropic の API のエラーのときだけ
 - [ ] 追加した本人にだけ「AIが判定」のトースト(F-5.4)
-- [ ] Anthropic の料金表で1回の料金を見積もり、`AI_APP_MONTHLY_LIMIT` の値と式を [environments](../guidelines/environments.md) に書く
+- [ ] Anthropic の料金表で1回の料金を見積もり、`AI_APP_MONTHLY_LIMIT_DISH`・`AI_APP_MONTHLY_LIMIT_CLASSIFY` の値と式を [environments](../guidelines/environments.md) に書く
 
 **確かめること:** 辞書に入れていない品目で AI が呼ばれ、2回目は呼ばれない。キーを外すと「その他」に入り、追加は止まらない。
 
 ### P3-2 料理から(F-6.1〜F-6.8)
 
-**Files:** `db/schema.ts`(`dish_log`・`dish_cache`)、`src/server/ai/dish.ts`、`routes/api/g/[groupId]/dish.ts`、`routes/api/g/[groupId]/items/bulk.ts`、`pages/g/[groupId]/dish/`
+**Files:** `db/schema.ts`(`dish_log`・`dish_cache`・`ai_user_usage`)、`src/server/ai/dish.ts`、`routes/api/g/[groupId]/dish.ts`、`routes/api/g/[groupId]/items/bulk.ts`、`pages/g/[groupId]/dish/`
 
 - [ ] B2: 料理名・人数(1〜8)・最近つくった料理(F-6.7)・今月の残り回数(F-6.8)
-- [ ] `POST dish`: キャッシュ → 上限 → `streamText` + `Output.object`(設計 §8.2)。キャッシュに当たれば一度に返す
+- [ ] `POST dish`: キャッシュ → 上限(グループ・1人・アプリ全体の3つ) → `streamText` + `Output.object`(設計 §8.2・§8.4)。キャッシュに当たれば一度に返す。キャッシュのキーは `JSON.stringify` した配列の sha256(設計 §5.1)
+- [ ] 回数を戻すのは Anthropic の API のエラーのときだけ。返事の途中で接続を切っても戻らないことを確かめる
 - [ ] B3: `useObject` で届いた順に出す。材料と調味料に分ける(F-6.2)。調味料ははじめ外す。最近買ったものは外して日付を添える(F-6.3)。「なくても作れます」(F-6.4)。買う数・単位を出す(F-6.5)
-- [ ] `POST items/bulk`: `dish_name` 付きで追加(F-6.6)・`dish_log` に1行
+- [ ] `POST items/bulk`: `dish_name` 付きで追加(F-6.6)・`dish_log` に1行。件数・各行・売り場・料理名をサーバーで確かめ直す(設計 §8.2)
 - [ ] リストの行に「肉じゃが用」を出す(F-6.6)
 - [ ] 失敗したときの文言と再試行(設計 §8.5)
 
@@ -281,7 +292,7 @@ flowchart TB
 **Files:** `src/server/live.ts`、`routes/live.ts`、`src/client/list/live.ts`
 
 - [ ] `defineLiveStream` と `onSubscribe`。トピックは `group:<groupId>:<liveEpoch>` で、メンバーかと `liveEpoch` が今の値かを確かめる(設計 §7.1)
-- [ ] メンバーを外したら、古いトピックに最後の通知を流してから `liveEpoch` を上げる。残るメンバーの画面は購読し直す
+- [ ] メンバーを外したら、`liveEpoch` を上げて `member` を消した後に、古いトピックに最後の通知(新しい `liveEpoch`)を流す(設計 §7.2)。残るメンバーの画面は購読し直す
 - [ ] 品目の API が保存の後に publish する。publish は `src/server/items.ts` の書き込み関数の中で呼ぶ(ハンドラから `item` 表を直接書かない)。`mutationId` で自分の操作を無視する
 - [ ] 売り場・メンバーの変更の通知
 - [ ] 画面が前面にある間だけつなぐ。`hidden` で SSE を閉じ、`visible` で読み直してからつなぎ直す(設計 §7.1)。`updated_at` の新しいほうを残す
@@ -318,7 +329,7 @@ flowchart TB
 **Files:** `public/manifest.webmanifest`、`public/sw.js`、`public/icons/`、`crons/purge.ts`
 
 - [ ] manifest と Service Worker(ビルドしたファイルだけをキャッシュ。設計 §10)
-- [ ] `crons/purge.ts`: 30日を過ぎた削除済みの品目・`dish_cache`、1日を過ぎた `join_attempt` を消す
+- [ ] `crons/purge.ts`: 30日を過ぎた削除済みの品目・`dish_cache`、1日を過ぎた `join_attempt`、前日以前の `email_quota` を消す
 - [ ] 本番の環境変数とシークレットを入れる(ユーザーと一緒に)
 - [ ] iOS Safari・Android Chrome でホーム画面に追加して、ログイン → グループ → 追加 → 購入済み → 料理から → 履歴、を通す
 - [ ] 要件の未決事項のうち、商標・ロゴ・規約が決まっているかをユーザーに確かめる

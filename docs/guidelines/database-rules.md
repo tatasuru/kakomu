@@ -19,7 +19,9 @@
 - `group` は SQL の予約語(`GROUP BY`)なので、表の名前にしない。`group_id`・`group_invite` のように、列名や接頭辞として使う。
 - グループにぶら下がる表は、すべて `group_id`(`organization.id` への外部キー)を持つ。
 - 読み書きのクエリには必ず `eq(table.groupId, groupId)` を付ける。`groupId` は `requireMember` を通した値だけを使う。
-- グループをまたぐ表は `dish_cache` と、`ai_usage` のアプリ全体の行(`__app__`)だけ。どちらも個人の情報を持たない。
+- グループをまたぐ表は `dish_cache`、`ai_usage` のアプリ全体の行(`__app__`)、`ai_user_usage`、`email_quota`、`join_attempt` だけ。どれもグループのデータを持たない。
+- 画面がつくった id で insert するときは、`onConflictDoUpdate({ target: id })` や `INSERT OR REPLACE` を使わない。主キーはグループをまたいで1つなので、ほかのグループの行を上書きしてしまう。先に `id` と `group_id` で引き、無ければ insert し、衝突したらエラーにする。
+- ほかの表を指す id(`store_id` など)を画面から受け取ったら、同じグループの行かを確かめる。外部キーは行があるかしか見ない。
 
 ## 型と値
 
