@@ -203,6 +203,7 @@ const listHref = computed(() => routeUrl("/g/[groupId]", { params: { groupId: pa
         :quota="quota"
         :busy="isLoading ?? false"
         :initial="prefill"
+        :submit-variant="wide && asked ? 'secondary' : 'primary'"
         @submit="search"
       />
     </div>
