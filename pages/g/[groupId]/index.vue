@@ -164,7 +164,8 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
   <main
     class="flex flex-1 flex-col gap-6 pt-8 lg:flex-row lg:flex-wrap lg:content-start lg:items-start lg:px-8 lg:pb-8"
   >
-    <AppPillTabs v-model="tab" :tabs="tabs" class="px-4 lg:px-0" />
+    <!-- PC では入力欄(h-input)と同じ高さにし、タブを上下の中央にそろえる。 -->
+    <AppPillTabs v-model="tab" :tabs="tabs" class="px-4 lg:h-input lg:items-center lg:px-0" />
 
     <!-- タブバーの上端(タブバーの上の余白・押せる高さ・下の余白)に下端を合わせて貼り付ける。 -->
     <div
