@@ -2,6 +2,14 @@
 import { defineConfig } from "void/config";
 
 export default defineConfig({
+  head: {
+    title: "KAKOMU",
+    htmlAttrs: { lang: "ja" },
+    meta: [
+      // viewport-fit=cover がないと、iOS で env(safe-area-inset-*) が 0 になる(screen-rules §0.2)。
+      { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+    ],
+  },
   routing: {
     typedRoutes: true,
   },
