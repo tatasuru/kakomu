@@ -84,6 +84,19 @@ describe("saveStoresRequestSchema", () => {
   it("8つまでは受け付ける", () => {
     expect(parse(Array.from({ length: 8 }, (_, i) => store(`売り場${i}`))).success).toBe(true);
   });
+
+  it("deletedIds を省くと、消す売り場は無い", () => {
+    expect(parse([store("A")]).data?.deletedIds).toEqual([]);
+  });
+
+  it.each([
+    ["送る売り場と同じ id", ["x"]],
+    ["同じ id が2つ", ["y", "y"]],
+    ["空の id", [""]],
+  ])("deletedIds に%sがあれば断る", (_, deletedIds) => {
+    const stores = [{ id: "x", ...store("A") }];
+    expect(saveStoresRequestSchema.safeParse({ stores, deletedIds }).success).toBe(false);
+  });
 });
 
 const itemId = "6f1c2c1e-7d3b-4f43-9d55-2a4f2b0c9e11";
