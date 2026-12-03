@@ -215,8 +215,8 @@ async function rename() {
     :back="{ href: listHref, label: 'リストに戻る' }"
   />
 
-  <main class="flex flex-col gap-8 px-4 pt-8 pb-8 lg:px-12 lg:pt-12">
-    <div class="flex w-full max-w-xl flex-col gap-8">
+  <main class="flex flex-col gap-8 px-4 pt-8 pb-8 lg:max-w-3xl lg:px-8">
+    <div class="flex w-full max-w-xl flex-col gap-8 lg:max-w-none">
       <section aria-labelledby="members-title" class="flex flex-col gap-3">
         <div class="flex flex-col items-center">
           <h2 id="members-title" class="text-section-title">MEMBERS</h2>
