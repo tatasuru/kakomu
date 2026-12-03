@@ -4,6 +4,9 @@
 @import "@fontsource-variable/noto-sans-jp/wght.css";
 @source not "../../../docs";
 
+/* ホーム画面から開いたとき(PWA)だけ。ブラウザのタブでは、ブラウザが上の枠を自分で描く。 */
+@custom-variant standalone (@media (display-mode: standalone));
+
 /* 値はデザインシステムの tokens.json から取る(docs/guidelines/screen-rules.md §0.2)。 */
 @theme {
   --color-*: initial;
@@ -152,9 +155,11 @@
    入力欄の「×N」の操作に移っても入力の続きなので、入力欄の枠(data-composer)の中にフォーカスがあるかで見る。
    Tailwind の bottom-[…] より強くするため、レイヤーの外に置く。 */
 @media (width < 64rem) {
-  /* AppHeader の上の端の黒い帯の高さ(h-3)。縮んだ帯の見出しやマークを、この下から置く。 */
-  :root {
-    --status-strip: 12px;
+  /* AppHeader の上の端の黒い帯の高さ(h-3)。縮んだ帯の見出しやマークを、この下から置く。帯はホーム画面のアプリだけに出す。 */
+  @media (display-mode: standalone) {
+    :root {
+      --status-strip: 12px;
+    }
   }
 
   /* 下へスクロールしたら下のタブを隠し、上へスクロールしたら出す(AppTabBar.vue)。
