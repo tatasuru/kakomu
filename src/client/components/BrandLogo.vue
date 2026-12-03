@@ -1,7 +1,22 @@
+<script setup lang="ts">
+// md はサイドバー、sm は SP の帯の上。markOnly はだんごのマークだけ(縮んだ帯)。
+withDefaults(defineProps<{ size?: "md" | "sm"; markOnly?: boolean }>(), { size: "md" });
+</script>
+
 <!-- だんごのマークと、O をだんごにした KAKOMU の文字。線は currentColor なので、地の色に合わせて文字の色で変える。 -->
 <template>
-  <span role="img" aria-label="KAKOMU" class="inline-flex items-center gap-2.5">
-    <svg viewBox="48 90 544 456" class="h-10 w-12 shrink-0" aria-hidden="true">
+  <span
+    role="img"
+    aria-label="KAKOMU"
+    :class="size === 'md' ? 'gap-2.5' : 'gap-2'"
+    class="inline-flex items-center"
+  >
+    <svg
+      viewBox="48 90 544 456"
+      :class="size === 'md' ? 'h-10 w-12' : 'h-8 w-9.5'"
+      class="shrink-0"
+      aria-hidden="true"
+    >
       <g stroke="currentColor" stroke-linecap="round">
         <path d="M63 530 575 105" stroke-width="26" />
         <circle cx="448" cy="212" r="85" stroke-width="20" class="fill-pink" />
@@ -26,8 +41,10 @@
       </g>
     </svg>
     <span
+      v-if="!markOnly"
       aria-hidden="true"
-      class="inline-flex items-center font-display text-[26px] leading-none font-extrabold"
+      :class="size === 'md' ? 'text-[26px]' : 'text-[20px]'"
+      class="inline-flex items-center font-display leading-none font-extrabold"
     >
       KAK<svg viewBox="0 0 40 40" class="mx-px size-[0.82em]">
         <circle cx="20" cy="20" r="16.5" stroke="currentColor" stroke-width="5" class="fill-pink" />

@@ -2,6 +2,7 @@
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import type { Href } from "void/routes";
 import AppButton from "./AppButton.vue";
+import BrandLogo from "./BrandLogo.vue";
 import { COMPACT_SCALE, collapsedShift, nextCollapsed } from "./headerCollapse";
 import type { HeaderLayout } from "./headerCollapse";
 
@@ -99,8 +100,27 @@ const belowSafeArea = (px: number) => `calc(env(safe-area-inset-top) + ${px}px)`
       </svg>
     </div>
 
-    <div class="relative flex items-end justify-between gap-4 px-4 pt-safe-top pb-8">
+    <!-- SP のロゴ。広がった帯では見出しの上にロゴの全体、縮んだ帯では右端にだんごのマークだけを出す。PC はサイドバーに出す。 -->
+    <div
+      aria-hidden="true"
+      :style="shift && { top: belowSafeArea(shift.middle) }"
+      :class="collapsed ? 'opacity-100' : 'opacity-0'"
+      class="absolute top-0 right-4 -translate-y-1/2 transition-opacity duration-200 will-change-opacity lg:hidden"
+    >
+      <BrandLogo size="sm" mark-only />
+    </div>
+
+    <!-- SP はロゴの行が上の余白を兼ねるので、上はセーフエリアだけ空ける。PC は今までどおり。 -->
+    <div
+      class="relative flex items-end justify-between gap-4 px-4 pt-[env(safe-area-inset-top)] pb-8 lg:pt-safe-top"
+    >
       <div class="flex min-w-0 flex-col gap-1">
+        <div
+          :class="{ 'opacity-0': collapsed }"
+          class="mb-4 pt-3 transition-opacity duration-200 will-change-opacity lg:hidden"
+        >
+          <BrandLogo size="sm" />
+        </div>
         <div
           v-if="back"
           ref="backEl"

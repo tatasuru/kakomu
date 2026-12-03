@@ -41,6 +41,13 @@ describe("collapsedShift", () => {
     expect(220 + shift.band).toBeCloseTo(title.top + shift.title + title.height + 12);
   });
 
+  it("だんごのマークをそろえる高さは、縮んだ見出しの2行の縦の中央", () => {
+    const shift = collapsedShift({ height: 220, bandTitle, title, back: null });
+    const top = bandTitle.top + shift.bandTitle;
+    const bottom = title.top + shift.title + title.height;
+    expect(shift.middle).toBeCloseTo((top + bottom) / 2);
+  });
+
   it("戻るボタンがあると、見出しは右へずれ、戻るボタンは見出しの2行の縦の中央に来る", () => {
     const back = { top: 56, height: 44 };
     const shifted = { top: 116, height: 60.8 };
