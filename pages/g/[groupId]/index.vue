@@ -169,7 +169,7 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
 
     <!-- タブバーの上端(タブバーの上の余白・押せる高さ・下の余白)に下端を合わせて貼り付ける。 -->
     <div
-      class="sticky bottom-[calc(var(--spacing)*3+var(--spacing-touch)+var(--spacing-safe-bottom))] z-10 order-last mt-auto rounded-t-sheet bg-surface px-4 py-3 lg:static lg:order-none lg:mt-0 lg:min-w-0 lg:flex-1 lg:rounded-none lg:bg-transparent lg:p-0"
+      class="sticky bottom-[calc(var(--spacing)*3+var(--spacing-touch)+var(--spacing-safe-bottom))] z-10 order-last mt-auto rounded-t-sheet bg-surface px-4 py-3 lg:static lg:order-none lg:mt-0 lg:w-full lg:max-w-2xl lg:min-w-0 lg:rounded-none lg:bg-transparent lg:p-0"
     >
       <ItemComposer ref="composer" @add="add" />
     </div>
