@@ -2,6 +2,7 @@
 import type { Href } from "void/routes";
 import AppButton from "./AppButton.vue";
 import AppHeader from "./AppHeader.vue";
+import BrandLogo from "./BrandLogo.vue";
 
 type Band = "pink" | "turquoise";
 
@@ -69,6 +70,11 @@ const BAND_CLASS = {
 
     <main class="flex flex-1 justify-center px-4 pt-8 pb-8 lg:items-center lg:px-8">
       <div class="flex w-full max-w-md flex-col gap-6">
+        <!-- PC のこの3画面にはサイドバーが無く、左の面にもロゴが無いので、右の列の頭に置く。
+             SP は AppHeader が帯の中に出すので、ここでは出さない。 -->
+        <div class="max-lg:hidden">
+          <BrandLogo />
+        </div>
         <slot />
       </div>
     </main>
