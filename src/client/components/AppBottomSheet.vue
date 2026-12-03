@@ -47,7 +47,10 @@ onMounted(() => {
 onBeforeUnmount(() =>
   document.removeEventListener("pointerdown", rememberPressed, { capture: true }),
 );
-watch(open, sync);
+// showModal() は「中の最初の操作」にフォーカスを移す(screen-rules §9)。既定の watch は描画の前に走るので、
+// 開くのと同じ描画で中身を出すシート(品目の「…」など)では、まだ中身が無いまま開き、末尾の「キャンセル」へ移ってしまう。
+// post にして、中身が出てから開く。
+watch(open, sync, { flush: "post" });
 
 // 背面(::backdrop)を押したときだけ target が <dialog> になる。中身は内側の div が覆っている。
 function closeOnBackdrop(event: MouseEvent) {

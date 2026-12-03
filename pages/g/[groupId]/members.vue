@@ -399,12 +399,6 @@ async function rename() {
         @click="runConfirm"
       />
     </template>
-    <button
-      type="button"
-      class="min-h-touch text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-      @click="sheetOpen = false"
-    >
-      キャンセル
-    </button>
+    <AppButton variant="secondary" label="キャンセル" @click="sheetOpen = false" />
   </AppBottomSheet>
 </template>

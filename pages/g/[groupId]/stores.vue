@@ -457,12 +457,6 @@ const arrowClass =
       }}」に移ります。「保存する」を押すと削除されます。
     </p>
     <AppButton variant="danger" label="削除する" @click="confirmDelete" />
-    <button
-      type="button"
-      class="min-h-touch text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-      @click="sheetOpen = false"
-    >
-      キャンセル
-    </button>
+    <AppButton variant="secondary" label="キャンセル" @click="sheetOpen = false" />
   </AppBottomSheet>
 </template>
