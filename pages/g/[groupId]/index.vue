@@ -11,6 +11,7 @@ import {
   watch,
 } from "vue";
 import AppBottomSheet from "../../../src/client/components/AppBottomSheet.vue";
+import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
 import AppIcon from "../../../src/client/components/AppIcon.vue";
 import AppPillTabs from "../../../src/client/components/AppPillTabs.vue";
@@ -400,13 +401,11 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
         />
       </template>
     </template>
-    <button
-      type="button"
-      class="min-h-touch text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+    <AppButton
+      variant="secondary"
+      :label="sheetView === 'quantity' ? '閉じる' : 'キャンセル'"
       @click="sheetOpen = false"
-    >
-      {{ sheetView === "quantity" ? "閉じる" : "キャンセル" }}
-    </button>
+    />
   </AppBottomSheet>
 
   <ItemMenu ref="menu" @closed="editingId = sheetOpen ? editingId : null">

@@ -122,9 +122,12 @@ const container = computed(() =>
     </p>
     <ul class="rounded-card" :class="{ 'bg-surface px-4': variant === 'band' }">
       <li v-for="group in groups" :key="group.id" class="border-line not-last:border-b">
+        <!-- スマホは <ul> が白いカードで、左右に px-4 を持つ。行を -mx-4 px-4 でカードの幅まで広げ、
+             フォーカスの枠がカードの形(rounded-card)に重なるようにする。中に寄った枠にしない。 -->
         <Link
           :href="routeUrl('/g/[groupId]', { params: { groupId: group.id } })"
           class="flex min-h-row items-center gap-3 rounded-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          :class="{ '-mx-4 px-4': variant === 'band' }"
           @click="pick(group.id)"
         >
           <span class="flex min-w-0 flex-1 flex-col">

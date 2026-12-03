@@ -27,11 +27,12 @@ const rowClass =
       <span class="text-caption text-ink-muted">{{ shownStoreName(item, stores) }}</span>
       <AppIcon name="arrow-right" :size="16" />
     </button>
-    <!-- 消すのは編集とは別の操作なので、行ではなく真ん中のボタンにする。 -->
-    <div class="mt-2 flex justify-center border-t border-line pt-3">
+    <!-- 消すのは編集とは別の操作なので、行ではなくボタンにする。形と高さはデザインシステムの Button の
+         「戻せない操作」に合わせ、下に並ぶ「キャンセル」と同じ幅のピルにする。 -->
+    <div class="mt-2 flex border-t border-line pt-3">
       <button
         type="button"
-        class="inline-flex min-h-touch items-center gap-2 rounded-pill border-control border-error px-6 text-title text-error hover:bg-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error"
+        class="inline-flex min-h-input w-full items-center justify-center gap-2 rounded-pill border-control border-error px-6 text-title text-error hover:bg-cream focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-error"
         @click="emit('remove')"
       >
         <AppIcon name="trash" :size="20" />
