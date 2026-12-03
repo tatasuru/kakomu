@@ -122,6 +122,12 @@
     overscroll-behavior: none;
   }
 
+  /* シートを開くと html の overflow が hidden になり、スクロールバーが消える(AppBottomSheet.vue)。いつもスクロールバーの幅を
+     空けておき、背面のページが横にずれないようにする。重ねて出すスクロールバー(Mac の既定、スマホ)では何も変わらない。 */
+  html {
+    scrollbar-gutter: stable;
+  }
+
   /* 0 ではなく 0.01ms にして、transitionend と animationend を発火させる。 */
   @media (prefers-reduced-motion: reduce) {
     *,

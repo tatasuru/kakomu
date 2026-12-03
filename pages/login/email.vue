@@ -7,6 +7,7 @@ import { loginCodeRequestSchema } from "../../src/shared/schemas";
 import { authClient } from "../../src/client/auth";
 import AppButton from "../../src/client/components/AppButton.vue";
 import BandFrame from "../../src/client/components/BandFrame.vue";
+import { TEXT_FIELD_CLASS } from "../../src/client/formStyles";
 import { SEND_FAILED_MESSAGE, verifyErrorMessage } from "../../src/client/loginMessages";
 import type { Props } from "./email.server";
 
@@ -190,7 +191,7 @@ const resendLabel = computed(() =>
           placeholder="name@example.com"
           :aria-invalid="emailError ? 'true' : undefined"
           :aria-describedby="emailError ? 'email-error' : undefined"
-          class="h-input rounded-pill border-control border-ink bg-surface px-6 text-item text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          :class="TEXT_FIELD_CLASS"
           @blur="email && checkEmail()"
           @input="onEmailInput"
         />
@@ -227,7 +228,7 @@ const resendLabel = computed(() =>
           placeholder="000000"
           :aria-invalid="codeError ? 'true' : undefined"
           :aria-describedby="codeError ? 'code-error' : undefined"
-          class="h-row rounded-card border-control border-ink bg-surface px-6 text-center text-numeral text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          class="h-row rounded-card border-control border-ink bg-surface px-6 text-center text-numeral text-ink placeholder:text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           @input="onCodeInput"
         />
         <p v-if="codeError" id="code-error" role="alert" class="text-body text-error">

@@ -8,6 +8,7 @@ import AppBottomSheet from "../../../src/client/components/AppBottomSheet.vue";
 import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
 import AppIcon from "../../../src/client/components/AppIcon.vue";
+import { TEXT_FIELD_CLASS } from "../../../src/client/formStyles";
 import { showToast } from "../../../src/client/toast";
 import { storeNameSchema } from "../../../src/shared/schemas";
 import { MAX_STORES, OTHER_STORE_NAME } from "../../../src/shared/stores";
@@ -435,7 +436,8 @@ const arrowClass =
           :disabled="full"
           :aria-invalid="draftError ? 'true' : undefined"
           :aria-describedby="draftError ? 'new-store-error' : undefined"
-          class="h-input min-w-0 flex-1 rounded-pill border-control border-ink bg-surface px-6 text-item text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:border-disabled disabled:bg-line disabled:text-ink-muted"
+          class="min-w-0 flex-1"
+          :class="TEXT_FIELD_CLASS"
           @input="draftError = ''"
         />
         <AppButton variant="secondary" type="submit" label="追加" :disabled="full" />

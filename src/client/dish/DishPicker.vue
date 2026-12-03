@@ -95,7 +95,6 @@ const summary = computed(() =>
             <button
               type="button"
               :aria-pressed="picked.has(row.index)"
-              :aria-label="`${row.name}${row.buy ? ` ${row.buy}` : ''}(${picked.has(row.index) ? 'リストに入れる' : '入れない'})`"
               class="flex min-h-row w-full items-center gap-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               @click="emit('toggle', row.index)"
             >
