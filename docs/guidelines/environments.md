@@ -20,13 +20,16 @@
 |---|---|---|
 | `AUTH_GOOGLE_CLIENT_ID` / `AUTH_GOOGLE_CLIENT_SECRET` | Google でログイン | ○ |
 | `BETTER_AUTH_SECRET` | セッションの署名。本番は Void がデプロイ時に作る | ○ |
-| `RESEND_API_KEY` | ログインのコードの送信 | ○ |
-| `EMAIL_FROM` | 送信元(例: `KAKOMU <noreply@<ドメイン>>`) | |
+| `RESEND_API_KEY` | ログインのコードの送信。`log` のときは使わない | ○ |
+| `EMAIL_FROM` | 送信元(例: `KAKOMU <noreply@<ドメイン>>`)。`log` のときは使わない | |
 | `EMAIL_MODE` | `log`(ローカル)/ `resend`。本番では `resend` 以外を受け付けない([mvp-design §4.1](../specs/mvp-design.md#41-ログインf-1)) | |
 | `ANTHROPIC_API_KEY` | Claude API | ○ |
 | `AI_APP_MONTHLY_LIMIT_DISH` | アプリ全体の月の「料理から」の上限([mvp-design §8.4](../specs/mvp-design.md#84-上限)) | |
 | `AI_APP_MONTHLY_LIMIT_CLASSIFY` | アプリ全体の月の振り分けの上限(同上) | |
 
+- `EMAIL_MODE`・`EMAIL_FROM`・`RESEND_API_KEY` は `env.ts` で必須にしてある。ローカルの `.env` にも3つとも要る。`EMAIL_MODE=log` なら Resend を呼ばないので、`EMAIL_FROM` と `RESEND_API_KEY` は形だけの値でよい(例: `EMAIL_FROM=dev@example.com`、`RESEND_API_KEY=unused`)。1つでも無いと、Worker が起動時の env の確認で止まり、`pnpm dev` ではすべてのリクエストが 500 になる(2026-12-03 に確かめた)。
+- `EMAIL_FROM` と `RESEND_API_KEY` を「`resend` のときだけ必須」にはしない。`void deploy` の前の確認は `env.ts` を Node で読むので、`import.meta.env.PROD` が true にならない形で必須のキーを決める。条件付きにすると、本番に値が無くても deploy が通り、コードを送れなくなる。
+- `vp preview` では、シェルで渡した `BETTER_AUTH_SECRET` が Worker に届かず、すべてのリクエストが 500 になる。ビルドが Worker の設定の `secrets.required` に `env.ts` の必須のキーだけを書き、`BETTER_AUTH_SECRET` は `void deploy` のビルドでだけ足すため(`node_modules/void/dist/index.mjs`)。P0-2b の確認では、`env.ts` に `BETTER_AUTH_SECRET: string()` を一時的に足してビルドし直し、Worker に届くようにした。
 - 秘密値は `.env`・`.dev.vars` に置き、Claude Code からは読まない(`.claude/settings.json` の deny)。
 - `void secret`・`void deploy`・`void db ... --remote` は実行前に確認が出る設定にしてある。
 

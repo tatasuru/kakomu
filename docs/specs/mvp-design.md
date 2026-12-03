@@ -99,8 +99,10 @@ flowchart LR
 - **メールの送りすぎを防ぐ。** Resend の無料枠は1日100通で、使い切るとメールでのログインが全員止まる。また、知らない人のアドレスにコードを送りつける道具にされないようにする。
   - コードのメールを送る経路は `/api/login/code` 1つにする。emailOTP が持つ送信の経路(`/email-otp/send-verification-otp`、パスワード再設定の `/email-otp/request-password-reset` と `/forget-password/email-otp`)は、どれも許可リストに入れない(§4.2)。
   - アドレスごと: 同じアドレスに60秒以内に送らない。`login_code_send`(§5.1)でそのアドレスの最後の送信時刻を見る。
-  - アプリ全体: 1日(JST)に80通まで(仮決め。Resend の100通に余裕を残す)。D1 の `email_quota`(§5.1)で、`update ... where sent_count < 80 returning` の1文で数え、増やせたときだけ送る。超えたら「いまはコードを送れません。時間をおいてもう一度」と出す。
+  - アプリ全体: 1日(JST)に80通まで(仮決め。Resend の100通に余裕を残す)。D1 の `email_quota`(§5.1)で、`insert ... on conflict(day) do update set sent_count = sent_count + 1 where sent_count < 80 returning` の1文で数え、増やせたときだけ送る。超えたら「いまはコードを送れません。時間をおいてもう一度」と出す。
   - IP ごと: 同じ IP(`cf-connecting-ip`)から60秒に1回まで。`login_code_send` で数える。Better Auth の `rateLimit` は自前の API に効かない。`rateLimit.storage: "database"` にもしない。ブラウザから届くすべての `/api/auth/*` に D1 の読み1・書き1が足されるため(P0 の試作で確かめた)。家族が同じ Wi-Fi から続けてログインすると2人目が60秒待つので、P1-1 で文言を見て回数を決め直す。
+  - 確かめる順は IP → アドレス → 1日。IP とアドレスは、確かめと `login_code_send` への記録を1つの `insert ... select ... where` にする。読んでから入れると、同時に届いた要求がどちらも通るため。断ったときだけ記録を読んで、理由ごとの文言を選ぶ。通ったら1日の数を増やし、`createVerificationOTP` でコードを作って送る(`src/server/loginCode.ts`)。
+  - Resend が失敗したら、1日の数を1つ戻して 502 を返す。`login_code_send` の行は戻さないので、同じアドレスと同じ IP からは、1分たつまで送り直せない。1日の上限で断ったときも、`login_code_send` の行は残る。
   - 送信のボタンの前に Cloudflare Turnstile を置くかは、リリース前に上の上限で足りるかを見て決める。
 - `EMAIL_MODE=log` はローカル専用。本番で `log` になっていると、コードが Workers のログに出る。`env.ts` で `import.meta.env?.PROD === true ? oneOf(["resend"]) : oneOf(["log", "resend"])` とし、本番のビルドでは Worker の起動時に `log` を断る(P0 の試作で、`log` なら 500、`resend` なら 200 を確かめた)。`resend` のときは、コードをログに出さない。
 - `allowedAttempts` は Better Auth の既定が3。家族が打ち間違えることを考えて5にする(出典のある数値ではない)。
