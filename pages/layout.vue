@@ -1,7 +1,13 @@
 <script setup lang="ts">
 import "../src/client/styles/app.css";
+import { useRouter } from "@void/vue";
 import { onMounted } from "vue";
 import AppToast from "../src/client/components/AppToast.vue";
+import { registerNavRouter } from "../src/client/navCache";
+
+// データを変えたら先読みを捨てられるよう、router を渡しておく(src/client/navCache.ts)。
+const router = useRouter();
+onMounted(() => registerNavRouter(router));
 
 // Koeha のフィードバック窓は開発サーバー(vp dev)の時だけ出す。本番のバンドルからはこの分岐ごと消える。
 if (import.meta.env.DEV) {

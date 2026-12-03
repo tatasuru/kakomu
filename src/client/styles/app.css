@@ -181,3 +181,18 @@
     transition: none;
   }
 }
+
+/* ページの切り替え(vite.config.ts の viewTransitions)。ネイティブのタブのように、すぐに替わったと感じる短さにする。
+   下のタブと PC のサイドバーは切り替えの間も動かさず、中身だけを替える。 */
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 120ms;
+}
+
+[data-tabbar] {
+  view-transition-name: tabbar;
+}
+
+[data-sidebar] {
+  view-transition-name: sidebar;
+}

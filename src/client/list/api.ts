@@ -1,4 +1,4 @@
-import { fetch } from "void/client";
+import { fetch } from "../navCache";
 import { LIVE_CLIENT_HEADER } from "../../shared/live";
 import type { ListApi } from "./state";
 

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { useObject } from "@ai-sdk/vue";
 import { useParams, useRouter } from "@void/vue";
-import { fetch as typedFetch } from "void/client";
+import { fetch as typedFetch } from "../../../../src/client/navCache";
 import { routeUrl } from "void/routes";
 import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from "vue";
 import { z } from "zod";

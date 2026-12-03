@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { FetchError, fetch } from "void/client";
+import { FetchError } from "void/client";
+import { fetch } from "../../src/client/navCache";
 import { routeUrl } from "void/routes";
 import { ref } from "vue";
 import AppButton from "../../src/client/components/AppButton.vue";

@@ -26,6 +26,7 @@ import ToBuyRow from "../../../src/client/list/ToBuyRow.vue";
 import { trackKeyboardInset } from "../../../src/client/keyboardInset";
 import { itemsApi } from "../../../src/client/list/api";
 import { startGroupLive } from "../../../src/client/list/live";
+import { forgetPages } from "../../../src/client/navCache";
 import {
   aiPlacementMessage,
   formatQuantity,
@@ -66,17 +67,24 @@ watch(
 
 // ほかのメンバーの変更を、画面が前面にある間だけ受ける(F-3.10・設計 §7.1)。
 let live: ReturnType<typeof startGroupLive> | undefined;
+/** これより前に読んだデータ(先読み)で出した画面は、購読した後に読み直す。端末とサーバーの時計のずれも見込む。 */
+const STALE_AFTER_MS = 2000;
 onMounted(() => {
   live = startGroupLive({
     groupId: params.groupId,
     liveEpoch: props.liveEpoch,
     clientId,
-    onItems: list.receive,
+    // ほかのメンバーの変更は、先読みした履歴などにも入っていないので、先読みを捨てる。
+    onItems: (items) => {
+      list.receive(items);
+      forgetPages();
+    },
     // 読み直した品目は watch で list に入る。その後に、読み直す間に届いた通知を当てる。
     reload: async () => {
       await router.refresh();
       await nextTick();
     },
+    stale: Date.now() - props.loadedAt > STALE_AFTER_MS,
   });
 });
 onBeforeUnmount(() => live?.stop());
