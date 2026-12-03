@@ -2,17 +2,14 @@ import { memberTable, organizationTable, userTable } from "@auth-schema";
 import { storeTable } from "@schema";
 import { APIError } from "better-auth/api";
 import { asc, db, eq } from "void/db";
-import type { createDb } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createGroup, homeGroupId } from "./groups";
 import type { CreateGroupInput } from "./groups";
 import { insertGroup, insertMember, insertUser } from "./testing/groupRows";
 
-vi.mock("void/db", async (importOriginal) => {
-  const actual = await importOriginal<{ createDb: typeof createDb }>();
-  const { createSqliteDb } = await import("./testing/sqliteD1");
-  return { ...actual, db: createSqliteDb(actual.createDb) };
-});
+vi.mock("void/db", async (importOriginal) =>
+  (await import("./testing/sqliteD1")).withSqliteDb(importOriginal),
+);
 
 const NOW = Date.parse("2026-12-03T03:00:00Z");
 

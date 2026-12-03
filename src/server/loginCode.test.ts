@@ -1,6 +1,5 @@
 import { emailQuotaTable, loginCodeSendTable } from "@schema";
 import { db } from "void/db";
-import type { createDb } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   DAILY_SEND_LIMIT,
@@ -17,11 +16,9 @@ const { sendLoginCodeEmail } = vi.hoisted(() => ({
 }));
 
 // db だけを、migration を当てたメモリ上の SQLite に差し替える。上限の SQL は本物の SQLite で動く。
-vi.mock("void/db", async (importOriginal) => {
-  const actual = await importOriginal<{ createDb: typeof createDb }>();
-  const { createSqliteDb } = await import("./testing/sqliteD1");
-  return { ...actual, db: createSqliteDb(actual.createDb) };
-});
+vi.mock("void/db", async (importOriginal) =>
+  (await import("./testing/sqliteD1")).withSqliteDb(importOriginal),
+);
 vi.mock("./email", () => ({ sendLoginCodeEmail }));
 
 const NOW = Date.parse("2026-12-03T03:00:00Z"); // JST 12:00

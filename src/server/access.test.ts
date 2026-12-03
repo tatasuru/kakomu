@@ -2,18 +2,15 @@ import { memberTable, organizationTable, userTable } from "@auth-schema";
 import { HTTPException } from "hono/http-exception";
 import type { CloudContext } from "void";
 import { db } from "void/db";
-import type { createDb } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { requireMember, requireOwner } from "./access";
 import { insertGroup, insertMember, insertUser } from "./testing/groupRows";
 
 const { signedIn } = vi.hoisted(() => ({ signedIn: { id: "" } }));
 
-vi.mock("void/db", async (importOriginal) => {
-  const actual = await importOriginal<{ createDb: typeof createDb }>();
-  const { createSqliteDb } = await import("./testing/sqliteD1");
-  return { ...actual, db: createSqliteDb(actual.createDb) };
-});
+vi.mock("void/db", async (importOriginal) =>
+  (await import("./testing/sqliteD1")).withSqliteDb(importOriginal),
+);
 // ログインしている人を signedIn.id にする。ログインしていないときの 401 は Void の requireAuth が返す。
 vi.mock("void/auth", () => ({ requireAuth: () => signedIn }));
 

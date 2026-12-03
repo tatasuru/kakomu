@@ -70,3 +70,14 @@ export function createSqliteDb(create: typeof createDb): ReturnType<typeof creat
   // oxlint-disable-next-line typescript/no-unsafe-type-assertion, quality/no-chained-type-assertions
   return create(d1 as unknown as Parameters<typeof createDb>[0]);
 }
+
+/**
+ * `vi.mock("void/db", ...)` の中身。void/db のほかの関数はそのまま使い、db だけを createSqliteDb に替える。
+ * vi.mock はファイルの先頭に巻き上げられ、import した名前を使えないので、テストからは動的な import で呼ぶ。
+ */
+export async function withSqliteDb<T extends { createDb: typeof createDb }>(
+  importOriginal: () => Promise<T>,
+): Promise<T & { db: ReturnType<typeof createDb> }> {
+  const actual = await importOriginal();
+  return { ...actual, db: createSqliteDb(actual.createDb) };
+}
