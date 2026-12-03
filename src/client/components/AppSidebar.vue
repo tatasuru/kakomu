@@ -3,6 +3,7 @@ import { Link } from "@void/vue";
 import { routeUrl } from "void/routes";
 import { BAND_DOT_CLASS, NAV_DESTINATIONS } from "../nav";
 import { useSignOut } from "../signOut";
+import BrandLogo from "./BrandLogo.vue";
 import GroupSwitcher from "./GroupSwitcher.vue";
 
 defineProps<{ groupId: string }>();
@@ -16,6 +17,13 @@ const { signingOut, signOut } = useSignOut();
   <aside
     class="sticky top-0 flex h-dvh w-62 shrink-0 flex-col gap-6 overflow-y-auto bg-ink px-4 py-6"
   >
+    <Link
+      :href="routeUrl('/g/[groupId]', { params: { groupId } })"
+      class="self-start rounded-card px-2 py-1 text-ink-inverse focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse"
+    >
+      <BrandLogo />
+    </Link>
+
     <GroupSwitcher :group-id="groupId" variant="sidebar" />
 
     <nav aria-label="メインメニュー">
