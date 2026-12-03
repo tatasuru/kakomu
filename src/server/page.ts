@@ -16,6 +16,7 @@ import { listItems, purchaseCounts } from "./items";
 import { groupLiveEpoch } from "./live";
 import { purchaseLog, recentlyBought } from "./log";
 import { listStores } from "./stores";
+import { timed, withServerTiming } from "./timing";
 
 /**
  * ページの応答に付ける見出し。ほかのサイトの中に画面を埋め込ませない(mvp-design §10.1)。
@@ -24,7 +25,9 @@ import { listStores } from "./stores";
  */
 export const pageHeaders = defineMiddleware(async (c, next) => {
   c.header("Content-Security-Policy", "frame-ancestors 'none'");
-  await next();
+  // かかった時間を Server-Timing で返す。読み方は docs/guidelines/performance.md。
+  // total はこの loader の入口から返すまで。ログインの確認(void/auth)は loader より前なので入らない。
+  await withServerTiming(c, next);
   // 画面の中の遷移(Void の X-VoidPages の要求)の返事は、先読みして使い回せるようにする。
   // void/auth はログイン中の返事に no-store を付け、Void の router は no-store の返事を先読みのキャッシュに入れない。
   // private, no-cache なら void/auth はそのまま通し(Void の auth のドキュメント)、共有のキャッシュにも残らない。
@@ -43,8 +46,12 @@ export const pageHeaders = defineMiddleware(async (c, next) => {
 async function loadGroupPage(c: CloudContext) {
   const user = requirePageUser(c);
   const groupId = c.req.param("groupId") ?? "";
-  // D1 は北米東部にあり、日本からはクエリ1つごとに往復の時間が掛かる(Issue #43)。待つ回数を減らすため、並べて読む。
-  const [member, groups] = await Promise.all([findMember(groupId, user.id), myGroups(user.id)]);
+  // D1 はクエリ1つごとに往復の時間が掛かる(Issue #43)。待つ回数を減らすため、並べて読む。
+  const [member, groups] = await timed(
+    c,
+    "member",
+    Promise.all([findMember(groupId, user.id), myGroups(user.id)]),
+  );
   if (!member) {
     throw new HTTPException(302, { res: c.redirect(routeUrl("/")) });
   }
@@ -69,14 +76,22 @@ export const listPageLoader = defineHandler(pageHeaders, async (c) => {
   requirePageUser(c);
   const groupId = c.req.param("groupId") ?? "";
   const now = Date.now();
-  const [{ member }, stores, { items, memory }, purchases, liveEpoch, recent] = await Promise.all([
-    loadGroupPage(c),
-    listStores(groupId),
-    listItems(groupId, now),
-    purchaseCounts(groupId, now),
-    groupLiveEpoch(groupId),
-    recentlyBought(groupId),
-  ]);
+  const [{ member }, [stores, { items, memory }, purchases, liveEpoch, recent]] = await Promise.all(
+    [
+      loadGroupPage(c),
+      timed(
+        c,
+        "data",
+        Promise.all([
+          listStores(groupId),
+          listItems(groupId, now),
+          purchaseCounts(groupId, now),
+          groupLiveEpoch(groupId),
+          recentlyBought(groupId),
+        ]),
+      ),
+    ],
+  );
   return {
     stores,
     items,
@@ -99,12 +114,16 @@ export const listPageLoader = defineHandler(pageHeaders, async (c) => {
 export const dishPageLoader = defineHandler(pageHeaders, async (c) => {
   const { user, groupId } = await loadGroupPage(c);
   const now = Date.now();
-  const [stores, dishes, purchases, remaining] = await Promise.all([
-    listStores(groupId),
-    recentDishes(groupId),
-    recentPurchases(groupId, now),
-    dishRemaining(groupId, user.id, now),
-  ]);
+  const [stores, dishes, purchases, remaining] = await timed(
+    c,
+    "data",
+    Promise.all([
+      listStores(groupId),
+      recentDishes(groupId),
+      recentPurchases(groupId, now),
+      dishRemaining(groupId, user.id, now),
+    ]),
+  );
   return {
     stores: stores.filter((store) => store.visible).map(({ id, name }) => ({ id, name })),
     recentDishes: dishes,
@@ -125,10 +144,9 @@ export const dishPageLoader = defineHandler(pageHeaders, async (c) => {
 export const logPageLoader = defineHandler(pageHeaders, async (c) => {
   requirePageUser(c);
   const groupId = c.req.param("groupId") ?? "";
-  const [, log, dishes] = await Promise.all([
+  const [, [log, dishes]] = await Promise.all([
     loadGroupPage(c),
-    purchaseLog(groupId, null),
-    cookedDishes(groupId),
+    timed(c, "data", Promise.all([purchaseLog(groupId, null), cookedDishes(groupId)])),
   ]);
   return { ...log, dishes };
 });
@@ -136,7 +154,11 @@ export const logPageLoader = defineHandler(pageHeaders, async (c) => {
 /** 売り場の編集(C5・E5)の loader。グループの名前と、並べる順の売り場を返す。 */
 export const storesPageLoader = defineHandler(pageHeaders, async (c) => {
   const { groupId } = await loadGroupPage(c);
-  const [name, stores] = await Promise.all([groupName(groupId), listStores(groupId)]);
+  const [name, stores] = await timed(
+    c,
+    "data",
+    Promise.all([groupName(groupId), listStores(groupId)]),
+  );
   return { groupName: name, stores };
 });
 
