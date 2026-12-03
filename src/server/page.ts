@@ -9,7 +9,7 @@ import { loginPath, safeRedirect } from "../shared/redirect";
 import { findMember } from "./access";
 import { countMyGroups, groupName, groupWithMembers, homeGroupId, myGroups } from "./groups";
 import { currentInvite } from "./invites";
-import { listItems } from "./items";
+import { listItems, purchaseCounts } from "./items";
 import { listStores } from "./stores";
 
 /**
@@ -51,11 +51,13 @@ export const groupPageLoader = defineHandler(pageHeaders, async (c) => {
  */
 export const listPageLoader = defineHandler(pageHeaders, async (c) => {
   const { groupId } = await loadGroupPage(c);
-  const [stores, { items, memory }] = await Promise.all([
+  const now = Date.now();
+  const [stores, { items, memory }, purchases] = await Promise.all([
     listStores(groupId),
-    listItems(groupId, Date.now()),
+    listItems(groupId, now),
+    purchaseCounts(groupId, now),
   ]);
-  return { stores, items, memory };
+  return { stores, items, memory, purchases };
 });
 
 /** 売り場の編集(C5・E5)の loader。グループの名前と、並べる順の売り場を返す。 */

@@ -1,7 +1,7 @@
 import { itemMemoryTable, itemTable, storeTable } from "@schema";
 import type { CloudContext } from "void";
 import { and, asc, db, desc, eq, exists, gte, inArray, isNull, sql } from "void/db";
-import type { Item, ItemMemory } from "../shared/items";
+import type { Item, ItemMemory, PurchaseCount } from "../shared/items";
 import type { UpdateItemRequest } from "../shared/schemas";
 import { jstDayStart } from "../shared/time";
 
@@ -69,6 +69,34 @@ export async function listItems(
       .where(eq(itemMemoryTable.groupId, groupId)),
   ]);
   return { items: [...toBuy, ...purchased], memory };
+}
+
+/** 「よく買うもの」に数える期間と、返す品目の数(設計 §6.7)。 */
+const PURCHASE_WINDOW_MS = 60 * 24 * 60 * 60 * 1000;
+const PURCHASE_COUNT_LIMIT = 100;
+
+/**
+ * 直近60日に買った品目を、nameKey ごとに数える(設計 §6.7 の「よく買うもの」)。回数の多い順・最近の順。
+ * 追加では item_memory の行をつくらないので、覚えた品目だけでは、人が直した品目しか並ばない。
+ * name は bare column で、SQLite は max() の行(いちばん最近買った行)の値を返す。
+ */
+export async function purchaseCounts(groupId: string, now: number): Promise<Array<PurchaseCount>> {
+  const count = sql<number>`count(*)`;
+  const lastPurchasedAt = sql<number>`max(${itemTable.purchasedAt})`;
+  return db
+    .select({ nameKey: itemTable.nameKey, name: itemTable.name, count, lastPurchasedAt })
+    .from(itemTable)
+    .where(
+      and(
+        eq(itemTable.groupId, groupId),
+        gte(itemTable.purchasedAt, now - PURCHASE_WINDOW_MS),
+        eq(itemTable.status, "purchased"),
+        isNull(itemTable.deletedAt),
+      ),
+    )
+    .groupBy(itemTable.nameKey)
+    .orderBy(desc(count), desc(lastPurchasedAt))
+    .limit(PURCHASE_COUNT_LIMIT);
 }
 
 export type ItemResult = { ok: true; item: Item } | { ok: false; reason: ItemError };

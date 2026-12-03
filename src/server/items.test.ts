@@ -1,7 +1,7 @@
 import { itemTable } from "@schema";
 import { db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { deleteItem, detachStores, listItems, restoreItem } from "./items";
+import { deleteItem, detachStores, listItems, purchaseCounts, restoreItem } from "./items";
 import {
   HOUR,
   NOW,
@@ -146,6 +146,34 @@ describe("listItems", () => {
     const { items } = await listItems("home", NOW);
 
     expect(items.map((item) => item.id)).toEqual([toBuy.id, today]);
+  });
+});
+
+describe("purchaseCounts", () => {
+  const DAY = 24 * HOUR;
+
+  it("直近60日に買った品目を nameKey ごとに数え、回数の多い順・最近の順に並べる", async () => {
+    await purchase("牛乳", NOW - DAY);
+    await purchase("ぎゅうにゅう", NOW - 2 * DAY);
+    await purchase("卵", NOW - DAY);
+    await purchase("トマト", NOW);
+
+    expect(await purchaseCounts("home", NOW)).toEqual([
+      { nameKey: "牛乳", name: "牛乳", count: 2, lastPurchasedAt: NOW - DAY },
+      { nameKey: "とまと", name: "トマト", count: 1, lastPurchasedAt: NOW },
+      { nameKey: "卵", name: "卵", count: 1, lastPurchasedAt: NOW - DAY },
+    ]);
+  });
+
+  it("61日前より古い購入・消した品目・買うもの・ほかのグループは数えない", async () => {
+    await purchase("牛乳", NOW - 61 * DAY);
+    const deleted = await purchase("卵", NOW);
+    await deleteItem("home", deleted, NOW);
+    await add("トマト");
+    const theirs = itemOf(await add("バナナ", {}, "others"));
+    await update(theirs.id, { status: "purchased" }, NOW, "others");
+
+    expect(await purchaseCounts("home", NOW)).toEqual([]);
   });
 });
 
