@@ -65,6 +65,14 @@ function submit() {
   const parsed = parseItemInput(text.value);
   if (parsed.name) {
     send(parsed);
+    endInputOnPhone();
+  }
+}
+
+/** SP は足したら入力を終えてキーボードを閉じる。PC は続けて打てるよう、入力欄に残す。 */
+function endInputOnPhone() {
+  if (matchMedia("(width < 64rem)").matches) {
+    input.value?.blur();
   }
 }
 
@@ -72,10 +80,7 @@ function pick(index: number) {
   const option = options.value[index];
   if (option) {
     send({ name: option.name });
-    // SP は＋を押したときと同じく、入力を終えてキーボードを閉じる。PC は続けて打てるよう、入力欄に残す。
-    if (matchMedia("(width < 64rem)").matches) {
-      input.value?.blur();
-    }
+    endInputOnPhone();
   }
 }
 
@@ -227,9 +232,12 @@ const roundButton =
         </div>
       </div>
       <!-- スマホは幅が足りないので丸い「＋」だけにし、文字は読み上げにだけ渡す。PC は文字も見せる。 -->
+      <!-- 押した瞬間に入力欄からフォーカスが外れると、SP ではキーボードと一緒に入力欄の位置が動き、
+           指を離した所にボタンが無くなって追加されない。押し始めではフォーカスを動かさない。 -->
       <button
         type="submit"
         :disabled="!text.trim()"
+        @pointerdown.prevent
         class="inline-flex size-input shrink-0 items-center justify-center gap-2 rounded-full bg-ink text-title lg:w-auto lg:rounded-pill lg:px-6 text-ink-inverse focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:border-control disabled:border-disabled disabled:bg-surface disabled:text-ink-muted"
       >
         <AppIcon name="plus" :size="20" />

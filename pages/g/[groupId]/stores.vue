@@ -72,6 +72,12 @@ function checkRow(key: string) {
   checkedKeys.value = new Set(checkedKeys.value).add(key);
 }
 
+// v-model は日本語の変換中に値を渡さないので、変換前の文字の分だけ欄の幅が広がらない。打つたびに受け取る。
+function onNameInput(row: Row, event: Event) {
+  row.name = (event.target as HTMLInputElement).value;
+  checkedKeys.value.delete(row.key);
+}
+
 /** 表示中の最後の1つを非表示にする・消すときは、文言を出して断る。 */
 function keepsVisible(row: Row): boolean {
   if (row.visible && rows.value.filter((other) => other.visible).length <= 1) {
@@ -336,7 +342,7 @@ const arrowClass =
                 >
                 <input
                   :id="`name-${row.key}`"
-                  v-model="row.name"
+                  :value="row.name"
                   type="text"
                   size="1"
                   maxlength="12"
@@ -346,7 +352,7 @@ const arrowClass =
                   :class="row.visible ? 'text-ink' : 'text-ink-muted'"
                   class="col-start-1 row-start-1 h-8 w-full min-w-0 border-b border-dashed border-ink-muted bg-transparent text-item focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
                   @blur="checkRow(row.key)"
-                  @input="checkedKeys.delete(row.key)"
+                  @input="onNameInput(row, $event)"
                 />
               </label>
               <!-- 左の 8px は名前の欄と重なるが、どちらを押しても名前の欄に入るので困らない。 -->

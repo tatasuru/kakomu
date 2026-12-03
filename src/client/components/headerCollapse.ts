@@ -1,7 +1,8 @@
 // 帯(AppHeader)が縮む・戻るの判定と、縮んだときの位置。
-// デザインシステムの Header: 120px のスクロールで縮み、上端近く(8px 未満)まで戻すと広がる。
+// 少しスクロールしたら(48px)縮み、上端近く(8px 未満)まで戻すと広がる。デザインシステムの Header は 120px だが、
+// スマホでは帯が画面の上の多くを取るので、早めに縮めて品目を見せる。
 // 縮む所と戻る所を離して、境目でスクロールを止めても縮む・戻るを繰り返さないようにする。
-const COLLAPSE_AT = 120;
+const COLLAPSE_AT = 48;
 const EXPAND_BELOW = 8;
 
 export function nextCollapsed(collapsed: boolean, scrollY: number): boolean {

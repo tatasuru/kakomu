@@ -2,12 +2,12 @@ import { describe, expect, it } from "vite-plus/test";
 import { COMPACT_SCALE, collapsedShift, nextCollapsed } from "./headerCollapse";
 
 describe("nextCollapsed", () => {
-  it("広がっているとき、119px では縮まない", () => {
-    expect(nextCollapsed(false, 119)).toBe(false);
+  it("広がっているとき、47px では縮まない", () => {
+    expect(nextCollapsed(false, 47)).toBe(false);
   });
 
-  it("広がっているとき、120px で縮む", () => {
-    expect(nextCollapsed(false, 120)).toBe(true);
+  it("広がっているとき、48px で縮む", () => {
+    expect(nextCollapsed(false, 48)).toBe(true);
   });
 
   it("縮んだ後は、9px まで戻しても縮んだまま", () => {
