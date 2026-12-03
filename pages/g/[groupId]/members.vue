@@ -264,14 +264,14 @@ async function rename() {
       <section aria-labelledby="stores-title" class="flex flex-col gap-3">
         <div class="flex flex-col items-center">
           <h2 id="stores-title" class="text-section-title">STORES</h2>
-          <span class="text-title">売り場</span>
+          <span class="text-title">お店</span>
         </div>
         <Link
           :href="storesHref"
           class="flex min-h-row items-center gap-3 rounded-card bg-surface px-4 py-3 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
           <span class="flex min-w-0 flex-1 flex-col">
-            <span class="text-item">売り場の編集</span>
+            <span class="text-item">お店の編集</span>
             <span class="text-caption text-ink-muted">{{ storesSummary }}</span>
           </span>
           <span

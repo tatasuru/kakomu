@@ -57,7 +57,7 @@ const { signingOut, signOut } = useSignOut();
         class="group flex min-h-touch items-center gap-3 rounded-card px-4 text-ink-on-dark-muted hover:bg-ink-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse data-void-active:bg-ink-raised data-void-active:text-ink-inverse"
       >
         <NavIcon name="stores" />
-        <span class="text-title">売り場の編集</span>
+        <span class="text-title">お店の編集</span>
       </Link>
       <button
         type="button"

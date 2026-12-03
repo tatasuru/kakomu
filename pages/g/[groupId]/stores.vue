@@ -24,7 +24,7 @@ const toRows = (stores: ReadonlyArray<SavedStore>): Array<Row> =>
 const snapshot = (list: ReadonlyArray<Row>) =>
   JSON.stringify(list.map(({ id, name, visible }) => [id, name.trim(), visible]));
 
-const title = `${props.groupName}の売り場`;
+const title = `${props.groupName}のお店`;
 // 売り場の編集の入り口はメンバーの画面(C4)とサイドバーなので、戻る先は C4 にする。
 const back = {
   href: routeUrl("/g/[groupId]/members", { params }),
@@ -49,9 +49,9 @@ const saving = ref(false);
 /** 並べ替えの結果を読み上げる文。 */
 const announcement = ref("");
 
-const NAME_EMPTY = "売り場の名前を入力してください。";
-const NAME_RESERVED = `「${OTHER_STORE_NAME}」は売り場の名前に使えません。`;
-const NAME_DUPLICATE = "同じ名前の売り場があります。";
+const NAME_EMPTY = "お店の名前を入力してください。";
+const NAME_RESERVED = `「${OTHER_STORE_NAME}」はお店の名前に使えません。`;
+const NAME_DUPLICATE = "同じ名前のお店があります。";
 
 /** 名前のエラーの文。ほかの行(exceptKey 以外)と同じ名前も断る。 */
 function nameError(name: string, exceptKey?: string): string {
@@ -75,7 +75,7 @@ function checkRow(key: string) {
 /** 表示中の最後の1つを非表示にする・消すときは、文言を出して断る。 */
 function keepsVisible(row: Row): boolean {
   if (row.visible && rows.value.filter((other) => other.visible).length <= 1) {
-    visibleError.value = "表示する売り場は1つ以上必要です。";
+    visibleError.value = "表示するお店は1つ以上必要です。";
     return false;
   }
   visibleError.value = "";
@@ -201,7 +201,7 @@ onBeforeUnmount(endDrag);
 
 function addStore() {
   if (full.value) {
-    draftError.value = `売り場は${MAX_STORES}つまでです。`;
+    draftError.value = `お店は${MAX_STORES}つまでです。`;
     return;
   }
   draftError.value = nameError(draft.value);
@@ -237,7 +237,7 @@ async function requestSave(): Promise<{ stores: Array<SavedStore> } | { message:
       message:
         typeof message === "string"
           ? message
-          : "売り場を保存できませんでした。もう一度お試しください。",
+          : "お店を保存できませんでした。もう一度お試しください。",
     };
   }
 }
@@ -264,7 +264,7 @@ async function save() {
   savedStores.value = result.stores;
   saved.value = snapshot(rows.value);
   checkedKeys.value = new Set();
-  showToast("売り場を保存しました");
+  showToast("お店を保存しました");
 }
 
 const arrowClass =
@@ -275,14 +275,14 @@ const arrowClass =
 <template>
   <AppHeader band="navy" band-title="STORES" :title="title" :back="back">
     <p class="text-body">
-      リストはここの順番で並びます。品目の振り分けも、表示中の売り場の中からAIが選びます。
+      リストはここの順番で並びます。品目の振り分けも、表示中のお店の中からAIが選びます。
     </p>
   </AppHeader>
 
   <main class="flex flex-col gap-8 px-4 py-8 lg:max-w-3xl lg:px-8">
     <section aria-labelledby="stores-title" class="flex flex-col gap-3">
       <div class="flex items-baseline justify-between">
-        <h2 id="stores-title" class="text-heading">売り場</h2>
+        <h2 id="stores-title" class="text-heading">お店</h2>
         <span class="text-label-en">{{ rows.length }} / {{ MAX_STORES }}</span>
       </div>
 
@@ -328,7 +328,7 @@ const arrowClass =
                  欄の既定の幅(size)が列を広げないよう、size は 1 にする。 -->
             <div class="flex min-w-0 flex-1 items-center">
               <label class="grid h-touch min-w-0 cursor-text items-center">
-                <span class="sr-only">売り場の名前</span>
+                <span class="sr-only">お店の名前</span>
                 <span
                   aria-hidden="true"
                   class="invisible col-start-1 row-start-1 overflow-hidden pr-1 text-item whitespace-pre"
@@ -403,7 +403,7 @@ const arrowClass =
       </ul>
       <p v-if="visibleError" role="alert" class="text-body text-error">{{ visibleError }}</p>
       <p class="text-caption text-ink-muted">
-        非表示にした売り場と消した売り場の品目は、リストの「{{
+        非表示にしたお店と消したお店の品目は、リストの「{{
           OTHER_STORE_NAME
         }}」に出ます。名前はタップして直せます。
       </p>
@@ -413,7 +413,7 @@ const arrowClass =
     <form novalidate class="flex flex-col gap-2" @submit.prevent="addStore">
       <label for="new-store" class="flex items-baseline gap-2">
         <span class="text-label-en">ADD STORE</span>
-        <span class="text-caption text-ink-muted">売り場を追加</span>
+        <span class="text-caption text-ink-muted">お店を追加</span>
       </label>
       <div class="flex items-center gap-2">
         <input
@@ -434,9 +434,7 @@ const arrowClass =
       <p v-if="draftError" id="new-store-error" role="alert" class="text-body text-error">
         {{ draftError }}
       </p>
-      <p v-else-if="full" class="text-caption text-ink-muted">
-        売り場は{{ MAX_STORES }}つまでです。
-      </p>
+      <p v-else-if="full" class="text-caption text-ink-muted">お店は{{ MAX_STORES }}つまでです。</p>
     </form>
 
     <div class="flex flex-col gap-2">
@@ -452,7 +450,7 @@ const arrowClass =
     </div>
   </main>
 
-  <AppBottomSheet v-model:open="sheetOpen" title-en="DELETE" title="売り場を削除しますか?">
+  <AppBottomSheet v-model:open="sheetOpen" title-en="DELETE" title="お店を削除しますか?">
     <p class="text-body">
       「{{ deleting?.name.trim() }}」の品目は、リストの「{{
         OTHER_STORE_NAME
