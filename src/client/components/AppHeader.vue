@@ -99,6 +99,13 @@ const belowSafeArea = (px: number) => `calc(env(safe-area-inset-top) + ${px}px)`
     class="sticky top-0 z-10"
     :class="[BAND_CLASS[band].text, { 'pointer-events-none': collapsed }]"
   >
+    <!-- ステータスバーの下に、帯と同じ色の固定の地を敷く。iOS は画面の上の端にある固定の要素の色で上の端を塗り、
+         見つからないとぼかしをかける。帯の地は縮むときに動くので、色はこの固定の地に持たせる。 -->
+    <div
+      aria-hidden="true"
+      :class="BAND_CLASS[band].band"
+      class="fixed inset-x-0 top-0 h-[env(safe-area-inset-top)] lg:hidden"
+    />
     <!-- 帯の地。縮んだ帯より下は透けるので、下の内容を押せるよう帯の地と戻るボタンだけが押下を受ける。 -->
     <div
       aria-hidden="true"
