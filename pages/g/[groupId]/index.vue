@@ -22,6 +22,7 @@ import ItemActions from "../../../src/client/list/ItemActions.vue";
 import ItemEditor from "../../../src/client/list/ItemEditor.vue";
 import ItemMenu from "../../../src/client/list/ItemMenu.vue";
 import ToBuyRow from "../../../src/client/list/ToBuyRow.vue";
+import { trackKeyboardInset } from "../../../src/client/keyboardInset";
 import { itemsApi } from "../../../src/client/list/api";
 import { startGroupLive } from "../../../src/client/list/live";
 import {
@@ -77,6 +78,13 @@ onMounted(() => {
   });
 });
 onBeforeUnmount(() => live?.stop());
+
+// 入力中にスクロールしても、入力欄をキーボードの上に留める(app.css の --keyboard-inset)。
+let stopKeyboardInset: (() => void) | undefined;
+onMounted(() => {
+  stopKeyboardInset = trackKeyboardInset();
+});
+onBeforeUnmount(() => stopKeyboardInset?.());
 watch(
   () => props.liveEpoch,
   (next) => live?.updateEpoch(next),

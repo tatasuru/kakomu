@@ -149,7 +149,9 @@
   body:has([data-composer]:focus-within) [data-tabbar] {
     display: none;
   }
+  /* ホーム画面から開いた iOS では、キーボードを出したままスクロールすると、下の端がキーボードの裏になる。
+     見えている範囲の下端との差(--keyboard-inset、keyboardInset.ts)だけ上げる。ブラウザでは 0 になる。 */
   body:has([data-composer]:focus-within) [data-composer] {
-    bottom: 0;
+    bottom: var(--keyboard-inset, 0px);
   }
 }
