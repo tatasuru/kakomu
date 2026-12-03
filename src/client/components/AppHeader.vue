@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import type { Href } from "void/routes";
 import AppButton from "./AppButton.vue";
 import BrandLogo from "./BrandLogo.vue";
+import { afterViewTransition } from "./afterViewTransition";
 import { COMPACT_SCALE, collapsedShift, nextCollapsed } from "./headerCollapse";
 import type { HeaderLayout } from "./headerCollapse";
 
@@ -45,7 +46,12 @@ const box = (el: HTMLElement) => ({ top: el.offsetTop, height: el.offsetHeight }
 // ResizeObserver はレイアウトの後に呼ばれるので、ここで寸法を読んでもレイアウトのやり直しは起きない。
 let observer: ResizeObserver | undefined;
 
+// ステータスバーの色を決める細い帯(テンプレートの先頭)は、画面の切り替えが終わってから出す。
+// 切り替えの間は描画が止まり、その間に出し入れしても iOS が色を拾い直さず、前の画面の色が残る。
+const stripShown = ref(false);
+
 onMounted(() => {
+  void afterViewTransition().then(() => (stripShown.value = true));
   observer = new ResizeObserver(() => {
     if (!root.value || !bandTitleEl.value || !titleEl.value) {
       return;
@@ -88,6 +94,7 @@ const belowSafeArea = (px: number) => `calc(env(safe-area-inset-top) + ${px}px)`
          縮んだ帯の見出しは上から 12px に来るので、高さ 12px までなら重ならない。
          WebKit は押下の判定と同じ方法で上の端の要素を探すので、pointer-events-none にはしない(上の 12px は押せる物が無い)。 -->
     <div
+      v-if="stripShown"
       :key="band"
       aria-hidden="true"
       :class="BAND_CLASS[band].band"
