@@ -23,6 +23,7 @@ import {
 } from "../../../src/client/list/model";
 import type { ItemEditorSection } from "../../../src/client/list/model";
 import { createListState } from "../../../src/client/list/state";
+import { suggestItems } from "../../../src/client/list/suggest";
 import type { Undo } from "../../../src/client/list/state";
 import { showToast } from "../../../src/client/toast";
 import type { Item } from "../../../src/shared/items";
@@ -184,6 +185,15 @@ function remove(item: Item) {
   toast(`「${item.name}」を消しました`, list.remove(item.id));
 }
 
+/** 候補(F-3.2)。いまの品目を見て「リストにあり」を決める。 */
+const suggest = (query: string) =>
+  suggestItems(query, {
+    memory: props.memory,
+    purchases: props.purchases,
+    items: list.items.value,
+    stores: props.stores,
+  });
+
 const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
 </script>
 
@@ -205,7 +215,7 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
     <div
       class="sticky bottom-[calc(var(--spacing)*3+var(--spacing-touch)+var(--spacing-safe-bottom))] z-10 order-last mt-auto rounded-t-sheet bg-surface px-4 py-3 lg:static lg:order-none lg:mt-0 lg:w-full lg:max-w-2xl lg:min-w-0 lg:rounded-none lg:bg-transparent lg:p-0"
     >
-      <ItemComposer ref="composer" @add="add" />
+      <ItemComposer ref="composer" :suggest="suggest" @add="add" />
     </div>
 
     <section

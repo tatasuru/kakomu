@@ -45,3 +45,14 @@ export type ItemMemory = {
   useCount: number;
   lastUsedAt: number;
 };
+
+/**
+ * 直近に買った品目を、nameKey ごとに数えたもの(設計 §6.7)。「よく買うもの」の並びに、覚えた品目と合わせて使う。
+ * name はいちばん最近買った行の名前。
+ */
+export type PurchaseCount = {
+  nameKey: string;
+  name: string;
+  count: number;
+  lastPurchasedAt: number;
+};
