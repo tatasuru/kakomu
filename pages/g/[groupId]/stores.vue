@@ -468,6 +468,7 @@ const arrowClass =
       }}」に移ります。「保存する」を押すと削除されます。
     </p>
     <AppButton variant="danger" label="削除する" @click="confirmDelete" />
-    <AppButton variant="secondary" label="キャンセル" @click="sheetOpen = false" />
+    <!-- 戻せない操作の確かめは、押し間違えないよう「キャンセル」にフォーカスを置いて開く(screen-rules §9)。 -->
+    <AppButton variant="secondary" label="キャンセル" autofocus @click="sheetOpen = false" />
   </AppBottomSheet>
 </template>

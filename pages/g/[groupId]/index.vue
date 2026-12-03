@@ -22,7 +22,8 @@ import ItemComposer from "../../../src/client/list/ItemComposer.vue";
 import ItemActions from "../../../src/client/list/ItemActions.vue";
 import ItemEditor from "../../../src/client/list/ItemEditor.vue";
 import ItemMenu from "../../../src/client/list/ItemMenu.vue";
-import { keepBox, useLingeringItem } from "../../../src/client/list/leaving";
+import { keepBox, retire, useLingeringItem } from "../../../src/client/list/leaving";
+import { menuReturnTarget, nextRowId, undoAction } from "../../../src/client/list/rowFocus";
 import ToBuyRow from "../../../src/client/list/ToBuyRow.vue";
 import { trackKeyboardInset } from "../../../src/client/keyboardInset";
 import { itemsApi } from "../../../src/client/list/api";
@@ -135,12 +136,9 @@ const tabs = computed(() => [
   { id: "purchased" as const, label: "購入済み", count: purchased.value.length },
 ]);
 
-const undoAction = (undo: Undo | undefined) => undo && { label: "取り消す", run: undo };
-
-/** トーストを出し、あとで言い換えられるよう id を返す。 */
-function toast(message: string, undo: Undo | undefined) {
-  return showToast(message, undoAction(undo));
-}
+/** 品目の操作を知らせる。取り消したら、rowId の行へフォーカスを置く(rowFocus.ts)。 */
+const toast = (message: string, undo: Undo | undefined, rowId: string | null) =>
+  showToast(message, undoAction(undo, rowId));
 
 // 足した行と、AI が売り場を決めた行を、少しの間だけ地の色で示す。トーストが消えた後も、どこに入ったかを追えるように。
 const HIGHLIGHT_MS = 2000;
@@ -177,18 +175,19 @@ function add(request: AddItemRequest) {
   };
   tab.value = "to-buy";
   highlight(row.id);
-  const shown = toast(
+  const action = undoAction(undo, merged ? row.id : null);
+  const shown = showToast(
     merged
       ? `「${row.name}」を${formatQuantity(row.quantity, row.unit)}にしました`
       : `「${row.name}」を${shownStoreName(row, props.stores)}に追加しました`,
-    undo,
+    action,
   );
   // AI が売り場を決めたら、追加した本人にだけ知らせる(F-5.4)。取り消しはそのまま使える。
   // 追加のトーストがまだ出ていれば、そのリボンの文言だけを言い換える。出し直すとリボンが2枚重なる。
   void done.then((saved) => {
     const message = aiPlacementMessage(request.id, saved, props.stores);
     if (message && saved && !undone) {
-      updateToast(shown, message, undoAction(undo));
+      updateToast(shown, message, action);
       highlight(saved.id);
     }
   });
@@ -217,11 +216,11 @@ function buy(item: Item) {
     }, CHECKED_MS);
     timers.add(timer);
   }
-  toast(`「${item.name}」を購入済みにしました`, undo);
+  toast(`「${item.name}」を購入済みにしました`, undo, item.id);
 }
 
 function unbuy(item: Item) {
-  toast(`「${item.name}」を買うものに戻しました`, list.setStatus(item.id, "to_buy"));
+  toast(`「${item.name}」を買うものに戻しました`, list.setStatus(item.id, "to_buy"), item.id);
 }
 
 // 「…」で開いている品目(F-4.5)。どちらもまず3行のメニュー(ItemActions)を出し、選んだ部分だけを編集する。
@@ -238,9 +237,13 @@ const SHEET_TITLE_EN: Record<SheetView, string> = {
 };
 const menu = useTemplateRef<InstanceType<typeof ItemMenu>>("menu");
 let menuOpener: HTMLElement | null = null;
+// 閉じたらフォーカスを戻す「…」の品目(screen-rules §9)。消したら、その位置に繰り上がる行。
+let returnId: string | null = null;
+const returnFocus = () => menuReturnTarget(returnId);
 
 async function openEditor(item: Item, opener: HTMLElement) {
   editingId.value = item.id;
+  returnId = item.id;
   sheetView.value = "actions";
   menuOpener = opener;
   if (window.matchMedia("(min-width: 1024px)").matches) {
@@ -276,12 +279,13 @@ function setQuantity(item: Item, quantity: number, unit: Unit = item.unit) {
 
 function move(item: Item, storeId: string | null, storeName: string) {
   closeEditor();
-  toast(`「${item.name}」を${storeName}に移しました`, list.move(item.id, storeId));
+  toast(`「${item.name}」を${storeName}に移しました`, list.move(item.id, storeId), item.id);
 }
 
 function remove(item: Item) {
+  returnId = nextRowId(groups.value, item.id);
   closeEditor();
-  toast(`「${item.name}」を消しました`, list.remove(item.id));
+  toast(`「${item.name}」を消しました`, list.remove(item.id), item.id);
 }
 
 /** 候補(F-3.2)。いまの品目を見て「リストにあり」を決める。 */
@@ -380,6 +384,7 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
                 move-class="transition-transform duration-250! motion-reduce:transition-none"
                 leave-active-class="absolute inset-x-4 transition-opacity duration-250! motion-reduce:transition-none"
                 leave-to-class="opacity-0"
+                @before-leave="retire"
               >
                 <ToBuyRow
                   v-for="item in group.items"
@@ -430,6 +435,7 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
             <li
               v-for="item in purchased"
               :key="item.id"
+              :data-item-id="item.id"
               class="border-b border-line last:border-b-0"
             >
               <button
@@ -485,6 +491,8 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
 
   <AppBottomSheet
     v-model:open="sheetOpen"
+    :view="sheetView"
+    :return-focus="returnFocus"
     :title-en="SHEET_TITLE_EN[sheetView]"
     :title="editing?.name ?? ''"
   >
@@ -517,7 +525,11 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
     />
   </AppBottomSheet>
 
-  <ItemMenu ref="menu" @closed="editingId = sheetOpen ? editingId : null">
+  <ItemMenu
+    ref="menu"
+    :return-focus="returnFocus"
+    @closed="editingId = sheetOpen ? editingId : null"
+  >
     <ItemActions
       v-if="editing"
       :item="editing"

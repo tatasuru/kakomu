@@ -5,6 +5,7 @@ import { computed, ref, useId, useTemplateRef } from "vue";
 import { MAX_GROUPS_PER_USER } from "../../shared/myGroups";
 import { authClient } from "../auth";
 import { DROPDOWN_GAP_PX, DROPDOWN_MOTION_CLASS } from "../dropdownStyles";
+import { focusInitial, focusLost } from "../focus";
 import AppBottomSheet from "./AppBottomSheet.vue";
 import AppIcon from "./AppIcon.vue";
 
@@ -37,6 +38,17 @@ function placeBelowChip(event: Event) {
   }
 }
 
+// 開いたら中の最初の項目へフォーカスを移し、外側を押して閉じたらチップへ戻す。PC の品目の「…」のメニューと同じ。
+// Esc で閉じたときは、ブラウザがチップへ戻す。
+function moveFocus(event: Event) {
+  const { newState } = event as ToggleEvent;
+  if (newState === "open" && popover.value) {
+    focusInitial(popover.value);
+  } else if (newState === "closed" && popover.value && focusLost(popover.value)) {
+    chip.value?.focus();
+  }
+}
+
 function close() {
   if (props.variant === "sidebar") {
     popover.value?.hidePopover();
@@ -64,6 +76,7 @@ const container = computed(() =>
           id: popoverId,
           popover: "auto",
           onBeforetoggle: placeBelowChip,
+          onToggle: moveFocus,
           class: [
             "fixed inset-auto m-0 flex w-84 flex-col gap-3 rounded-card border-control border-ink bg-surface p-4 text-ink not-open:hidden",
             DROPDOWN_MOTION_CLASS,

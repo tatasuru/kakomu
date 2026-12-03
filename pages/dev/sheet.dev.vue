@@ -71,6 +71,11 @@ function confirm(answer: string) {
       パートナーさんはこのグループのリストを見られなくなります。もう一度入るには招待が必要です。
     </p>
     <AppButton variant="danger" label="外す" @click="confirm('外しました')" />
-    <AppButton variant="secondary" label="キャンセル" @click="confirm('キャンセルしました')" />
+    <AppButton
+      variant="secondary"
+      label="キャンセル"
+      autofocus
+      @click="confirm('キャンセルしました')"
+    />
   </AppBottomSheet>
 </template>
