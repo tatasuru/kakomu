@@ -46,9 +46,9 @@ function buy(name: string) {
         <button
           type="button"
           class="min-h-touch rounded-pill border border-ink px-4 text-title"
-          @click="showToast('売り場の並びを保存しました')"
+          @click="showToast('お店の並びを保存しました')"
         >
-          売り場を保存する
+          お店を保存する
         </button>
       </div>
     </section>

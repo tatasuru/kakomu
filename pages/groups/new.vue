@@ -51,7 +51,7 @@ const created = ref<{ groupId: string; name: string } | null>(null);
 
 const NAME_ERROR = "グループの名前を入力してください。";
 const DISPLAY_NAME_ERROR = "表示名を入力してください。";
-const STORE_ERROR = "売り場を1つ以上選んでください。";
+const STORE_ERROR = "お店を1つ以上選んでください。";
 
 function checkName() {
   nameError.value = groupNameSchema.safeParse(name.value).success ? "" : NAME_ERROR;
@@ -244,7 +244,7 @@ function chipClass(kind: StoreKind): string {
       >
         <legend class="mb-2 flex items-baseline gap-2">
           <span class="text-label-en">STORES</span>
-          <span class="text-caption text-ink-muted">使う売り場(あとで変えられます)</span>
+          <span class="text-caption text-ink-muted">使うお店(あとで変えられます)</span>
         </legend>
         <div class="flex flex-wrap gap-2">
           <button

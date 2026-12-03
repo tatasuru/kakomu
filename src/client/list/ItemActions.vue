@@ -23,7 +23,7 @@ const rowClass =
       <AppIcon name="arrow-right" :size="16" />
     </button>
     <button type="button" :class="rowClass" @click="emit('edit', 'move')">
-      <span class="flex-1">売り場を移す</span>
+      <span class="flex-1">お店を移す</span>
       <span class="text-caption text-ink-muted">{{ shownStoreName(item, stores) }}</span>
       <AppIcon name="arrow-right" :size="16" />
     </button>

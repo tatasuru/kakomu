@@ -77,7 +77,7 @@ const actionClass =
       <p class="px-4 text-caption text-ink-muted">
         移した品目は、次からこのグループでは移した先に入ります。
       </p>
-      <Link :href="storesHref" :class="actionClass" class="underline">売り場を追加・編集する</Link>
+      <Link :href="storesHref" :class="actionClass" class="underline">お店を追加・編集する</Link>
     </div>
   </div>
 </template>

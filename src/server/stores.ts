@@ -167,20 +167,19 @@ type SaveStoresError = Extract<SaveStoresResult, { ok: false }>["reason"];
 export const SAVE_STORES_ERRORS = {
   unknown_store: {
     status: 404,
-    message: "見つからない売り場があります。画面を読み込み直してください。",
+    message: "見つからないお店があります。画面を読み込み直してください。",
   },
   store_limit: {
     status: 409,
-    message: `売り場は${MAX_STORES}つまでです。ほかの人が売り場を足しました。画面を読み込み直してください。`,
+    message: `お店は${MAX_STORES}つまでです。ほかの人がお店を足しました。画面を読み込み直してください。`,
   },
   duplicate_name: {
     status: 409,
-    message:
-      "同じ名前の売り場があります。ほかの人が名前を付けました。画面を読み込み直してください。",
+    message: "同じ名前のお店があります。ほかの人が名前を付けました。画面を読み込み直してください。",
   },
   no_visible_store: {
     status: 409,
     message:
-      "表示する売り場がなくなります。ほかの人が売り場を変えました。画面を読み込み直してください。",
+      "表示するお店がなくなります。ほかの人がお店を変えました。画面を読み込み直してください。",
   },
 } as const satisfies Record<SaveStoresError, { status: 404 | 409; message: string }>;
