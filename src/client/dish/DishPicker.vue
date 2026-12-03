@@ -38,7 +38,8 @@ const summary = computed(() =>
 </script>
 
 <template>
-  <div class="flex flex-col gap-6">
+  <!-- 右の列が広い PC では、材料と調味料を左右に並べる(D2)。画面の幅ではなく、この部品の幅で決める。 -->
+  <div class="@container flex flex-col gap-6">
     <div class="flex flex-col gap-1 rounded-card bg-navy px-6 py-6 text-ink-inverse" role="status">
       <span class="flex items-center gap-3">
         <span class="text-label-en">{{ loading ? "SEARCHING" : "FOUND!" }}</span>
@@ -58,7 +59,7 @@ const summary = computed(() =>
     <!-- 区分と材料の行は、届いたときにふわっと出す。 -->
     <TransitionGroup
       tag="div"
-      class="flex flex-col gap-6"
+      class="grid items-start gap-6 @lg:grid-cols-2"
       enter-active-class="transition-[opacity,translate] duration-400 ease-out motion-reduce:transition-none"
       enter-from-class="translate-y-3 opacity-0"
     >
@@ -68,7 +69,10 @@ const summary = computed(() =>
         :aria-labelledby="`pick-${section.kind}`"
         class="flex flex-col gap-3"
       >
-        <div class="flex flex-col items-center lg:flex-row lg:items-baseline lg:gap-3">
+        <!-- 左右に並べて列が狭いときは、見出しを途中で折らず、英字の下に送る。 -->
+        <div
+          class="flex flex-col items-center lg:flex-row lg:flex-wrap lg:items-baseline lg:gap-x-3"
+        >
           <span aria-hidden="true" class="text-section-title lg:text-compact-title">
             {{ section.en }}
           </span>
