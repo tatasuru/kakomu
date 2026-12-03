@@ -1,9 +1,9 @@
 import { memberTable } from "@auth-schema";
 import { and, db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { LOG_DAYS_PER_PAGE } from "../shared/log";
+import { LOG_DAYS_PER_PAGE, RECENTLY_BOUGHT_LIMIT } from "../shared/log";
 import { deleteItem, updateItem } from "./items";
-import { purchaseLog } from "./log";
+import { purchaseLog, recentlyBought } from "./log";
 import { insertMember } from "./testing/groupRows";
 import { HOUR, NOW, add, itemOf, resetItemRows, update } from "./testing/itemRows";
 
@@ -144,5 +144,24 @@ describe("出すもの", () => {
       { name: "卵", purchasedBy: null },
       { name: "牛乳", purchasedBy: "たつ" },
     ]);
+  });
+});
+
+describe("最近買ったもの", () => {
+  it("買ったものだけを新しい順に10件返し、買った人の表示名を付ける", async () => {
+    await add("買うもの", {}, "home");
+    const deleted = await buy("消したもの", NOW + 100 * HOUR);
+    await deleteItem("home", deleted.id, NOW + 101 * HOUR);
+    const theirs = itemOf(await add("ほかのグループ", {}, "others"));
+    await update(theirs.id, { status: "purchased" }, NOW + 100 * HOUR, "others");
+    for (let i = 0; i <= RECENTLY_BOUGHT_LIMIT; i += 1) {
+      await buy(`品目${i}`, NOW - i * DAY);
+    }
+
+    const recent = await recentlyBought("home");
+    expect(recent.map((item) => item.name)).toEqual(
+      Array.from({ length: RECENTLY_BOUGHT_LIMIT }, (_, i) => `品目${i}`),
+    );
+    expect(recent[0]).toMatchObject({ purchasedAt: NOW, purchasedBy: "たつ" });
   });
 });

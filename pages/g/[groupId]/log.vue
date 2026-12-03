@@ -2,12 +2,12 @@
 import { useParams, useRouter } from "@void/vue";
 import { FetchError, fetch } from "void/client";
 import { routeUrl } from "void/routes";
-import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from "vue";
+import { computed, ref, shallowRef, watch } from "vue";
 import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
-import AppIcon from "../../../src/client/components/AppIcon.vue";
 import AppPillTabs from "../../../src/client/components/AppPillTabs.vue";
 import { reportGroupError } from "../../../src/client/groupErrors";
+import AddAgainButton from "../../../src/client/list/AddAgainButton.vue";
 import { itemsApi } from "../../../src/client/list/api";
 import { formatQuantity } from "../../../src/client/list/model";
 import { createListState } from "../../../src/client/list/state";
@@ -70,37 +70,16 @@ const list = createListState(
   (error) => void reportGroupError(error, router, "リストに追加できませんでした"),
 );
 
-/** ＋をチェックにしている行。2秒で＋に戻す(F-7.2)。 */
-const ADDED_MS = 2000;
-const added = reactive(new Map<string, ReturnType<typeof setTimeout>>());
-onBeforeUnmount(() => added.forEach(clearTimeout));
-
-function unmark(itemId: string) {
-  clearTimeout(added.get(itemId));
-  added.delete(itemId);
-}
-
+/** もう一度リストへ(F-7.2)。保存できたかを返す。失敗のトーストは onError が出す。 */
 function addAgain(item: LogItem) {
-  if (added.has(item.id)) {
-    return;
-  }
-  added.set(
-    item.id,
-    setTimeout(() => added.delete(item.id), ADDED_MS),
-  );
   const { undo, done } = list.add({
     id: crypto.randomUUID(),
     name: item.name,
     quantity: item.quantity,
     unit: item.unit,
   });
-  // 失敗したら(onError がトーストを出す)、チェックをすぐ＋に戻す。
-  void done.then((saved) => {
-    if (!saved) {
-      unmark(item.id);
-    }
-  });
   showToast(`「${item.name}」をリストに追加しました`, { label: "取り消す", run: undo });
+  return done.then((saved) => saved !== undefined);
 }
 
 const buyer = (item: LogItem) => item.purchasedBy ?? LEFT_MEMBER_NAME;
@@ -188,25 +167,7 @@ const cookAgainHref = (dish: CookedDish) =>
                 {{ jstTime(item.purchasedAt) }}
               </span>
             </span>
-            <!-- 押したらチェックにして、2秒で＋に戻す。その間に押しても足さない。 -->
-            <button
-              type="button"
-              :aria-label="
-                added.has(item.id)
-                  ? `${item.name}をリストに追加しました`
-                  : `${item.name}をもう一度リストに追加`
-              "
-              :aria-disabled="added.has(item.id) || undefined"
-              :class="
-                added.has(item.id)
-                  ? 'cursor-default border-turquoise bg-turquoise'
-                  : 'border-ink bg-surface'
-              "
-              class="inline-flex size-touch shrink-0 items-center justify-center rounded-full border-control text-ink transition-colors duration-250 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-              @click="addAgain(item)"
-            >
-              <AppIcon :name="added.has(item.id) ? 'check' : 'plus'" :size="20" />
-            </button>
+            <AddAgainButton :name="item.name" :add="() => addAgain(item)" />
           </li>
         </ul>
       </section>

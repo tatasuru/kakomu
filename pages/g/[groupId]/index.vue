@@ -17,6 +17,7 @@ import AppIcon from "../../../src/client/components/AppIcon.vue";
 import AppPillTabs from "../../../src/client/components/AppPillTabs.vue";
 import GroupSwitcher from "../../../src/client/components/GroupSwitcher.vue";
 import { reportGroupError } from "../../../src/client/groupErrors";
+import AddAgainButton from "../../../src/client/list/AddAgainButton.vue";
 import ItemComposer from "../../../src/client/list/ItemComposer.vue";
 import ItemActions from "../../../src/client/list/ItemActions.vue";
 import ItemEditor from "../../../src/client/list/ItemEditor.vue";
@@ -30,17 +31,18 @@ import {
   formatQuantity,
   groupToBuy,
   purchasedItems,
+  recentlyBought,
   shownStoreName,
   storeHeadingEn,
 } from "../../../src/client/list/model";
-import type { ItemEditorSection } from "../../../src/client/list/model";
+import type { ItemEditorSection, RecentItem } from "../../../src/client/list/model";
 import { createListState } from "../../../src/client/list/state";
 import { suggestItems } from "../../../src/client/list/suggest";
 import type { Undo } from "../../../src/client/list/state";
 import { showToast, updateToast } from "../../../src/client/toast";
 import type { Item } from "../../../src/shared/items";
 import type { AddItemRequest } from "../../../src/shared/schemas";
-import { jstTime } from "../../../src/shared/time";
+import { jstDotDate, jstTime } from "../../../src/shared/time";
 import type { Unit } from "../../../src/shared/units";
 import type { Props } from "./index.server";
 
@@ -153,6 +155,7 @@ function highlight(itemId: string) {
 }
 onBeforeUnmount(() => clearTimeout(highlightTimer));
 
+/** 品目を足す。保存された品目(失敗したら undefined)を待てるよう返す。 */
 function add(request: AddItemRequest) {
   const { prediction, undo, done } = list.add(request);
   const { row, merged } = prediction;
@@ -173,6 +176,16 @@ function add(request: AddItemRequest) {
       highlight(saved.id);
     }
   });
+  return done;
+}
+
+/** PC の右の列の最近買ったもの(F-8.2)。この画面で買ったもの・戻したものもすぐ映す。 */
+const recent = computed(() => recentlyBought(list.items.value, props.recent, props.me));
+
+/** 最近買ったものを、もう一度リストへ。入力欄からの追加と同じ道を通す。保存できたかを返す。 */
+async function addAgain(item: RecentItem) {
+  const { name, quantity, unit } = item;
+  return (await add({ id: crypto.randomUUID(), name, quantity, unit })) !== undefined;
 }
 
 function buy(item: Item) {
@@ -289,130 +302,167 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
       <ItemComposer ref="composer" :suggest="suggest" @add="add" />
     </div>
 
-    <section
-      v-if="tab === 'to-buy'"
-      id="to-buy-panel"
-      role="tabpanel"
-      aria-labelledby="to-buy-tab"
-      class="relative isolate flex basis-full flex-col gap-6 px-4 lg:grid lg:grid-cols-2 lg:items-start lg:px-0"
-    >
-      <!-- relative は、消えていくまとまりを流れから外して置くための基準。
+    <!-- PC は、売り場のカードと右の列の最近買ったもの(F-8.2)を横に並べる。スマホでは囲みを無いものとして扱う。
+         カードの列の数は、右の列を除いた幅で決める(@container)。1列が 370px ほどを下回ると、
+         −/＋ の横で品目名が4文字ほどで折り返すので、列を増やさない。 -->
+    <div class="contents lg:flex lg:basis-full lg:items-start lg:gap-8">
+      <div class="contents lg:block lg:min-w-0 lg:flex-1 lg:@container">
+        <section
+          v-if="tab === 'to-buy'"
+          id="to-buy-panel"
+          role="tabpanel"
+          aria-labelledby="to-buy-tab"
+          class="relative isolate flex basis-full flex-col gap-6 px-4 lg:grid lg:items-start lg:px-0 @3xl:grid-cols-2 @6xl:grid-cols-3"
+        >
+          <!-- relative は、消えていくまとまりを流れから外して置くための基準。
            isolate は、下のまとまりに付ける重なりの層をこの中に閉じるため。売り場が増えても、
            貼り付いた入力欄(z-10)より上に出ないようにする。 -->
-      <!-- 売り場のまとまりごと出入りする動き。AI が売り場を決めると、行は「その他」から別の見出しの下へ動き、
+          <!-- 売り場のまとまりごと出入りする動き。AI が売り場を決めると、行は「その他」から別の見出しの下へ動き、
            品目の無くなった「その他」は消える。入れ替えを一息の動きに見せるため、まとまりは薄くなってから消し、
            その間に下のまとまりは transform でずれる(screen-rules §7)。 -->
-      <TransitionGroup
-        enter-active-class="transition-[opacity,translate] duration-250 ease-out motion-reduce:transition-none"
-        enter-from-class="translate-y-3 opacity-0"
-        leave-active-class="absolute inset-x-4 transition-opacity duration-250 motion-reduce:transition-none lg:inset-x-0"
-        leave-to-class="opacity-0"
-        move-class="transition-transform duration-250 motion-reduce:transition-none"
-      >
-        <!-- 上のまとまりを上の層に置く。ずれている間、下のまとまりの見出しが、品目の増えたカードの上に乗らないように。
+          <TransitionGroup
+            enter-active-class="transition-[opacity,translate] duration-250 ease-out motion-reduce:transition-none"
+            enter-from-class="translate-y-3 opacity-0"
+            leave-active-class="absolute inset-x-4 transition-opacity duration-250 motion-reduce:transition-none lg:inset-x-0"
+            leave-to-class="opacity-0"
+            move-class="transition-transform duration-250 motion-reduce:transition-none"
+          >
+            <!-- 上のまとまりを上の層に置く。ずれている間、下のまとまりの見出しが、品目の増えたカードの上に乗らないように。
              ずれる間は transform が付いて、まとまりごとに重なりの層ができるので、層はまとまりに持たせる。 -->
-        <section
-          v-for="(group, index) in groups"
-          :key="group.storeId ?? 'other'"
-          :aria-labelledby="`store-${group.storeId ?? 'other'}`"
-          :style="{ zIndex: groups.length - index }"
-          class="flex flex-col gap-3"
-        >
-          <div class="flex flex-col items-center lg:flex-row lg:items-baseline lg:gap-3">
-            <span
-              v-if="storeHeadingEn(group)"
-              aria-hidden="true"
-              class="text-section-title lg:text-compact-title"
+            <section
+              v-for="(group, index) in groups"
+              :key="group.storeId ?? 'other'"
+              :aria-labelledby="`store-${group.storeId ?? 'other'}`"
+              :style="{ zIndex: groups.length - index }"
+              class="flex flex-col gap-3"
             >
-              {{ storeHeadingEn(group) }}
-            </span>
-            <h2 :id="`store-${group.storeId ?? 'other'}`" class="text-title">{{ group.name }}</h2>
-            <span class="font-display text-title text-ink-muted max-lg:hidden lg:ml-auto">
-              {{ group.items.length }}
-            </span>
-          </div>
-          <!-- 入ってくる行はふわっと出す。別の売り場から動いてきた行も、ここに現れるので同じ動きになる。
+              <div class="flex flex-col items-center lg:flex-row lg:items-baseline lg:gap-3">
+                <span
+                  v-if="storeHeadingEn(group)"
+                  aria-hidden="true"
+                  class="text-section-title lg:text-compact-title"
+                >
+                  {{ storeHeadingEn(group) }}
+                </span>
+                <h2 :id="`store-${group.storeId ?? 'other'}`" class="text-title">
+                  {{ group.name }}
+                </h2>
+                <span class="font-display text-title text-ink-muted max-lg:hidden lg:ml-auto">
+                  {{ group.items.length }}
+                </span>
+              </div>
+              <!-- 入ってくる行はふわっと出す。別の売り場から動いてきた行も、ここに現れるので同じ動きになる。
                duration は ! を付ける。行そのものが地の色の 500ms の transition を持っていて(ToBuyRow)、
                付けないと出入りの 250ms がその 500ms に負ける(2026-12-03 に実測)。 -->
-          <TransitionGroup
-            tag="ul"
-            class="relative rounded-card bg-surface px-4"
-            enter-active-class="transition-[opacity,translate] duration-250! ease-out motion-reduce:transition-none"
-            enter-from-class="translate-y-2 opacity-0"
-            move-class="transition-transform duration-250! motion-reduce:transition-none"
-            leave-active-class="absolute inset-x-4 transition-opacity duration-250! motion-reduce:transition-none"
-            leave-to-class="opacity-0"
-          >
-            <ToBuyRow
-              v-for="item in group.items"
-              :key="item.id"
-              :item="item"
-              :checked="isChecked(item)"
-              :highlighted="highlightedId === item.id"
-              @buy="buy(item)"
-              @quantity="(quantity) => setQuantity(item, quantity)"
-              @menu="(opener) => openEditor(item, opener)"
-            />
+              <TransitionGroup
+                tag="ul"
+                class="relative rounded-card bg-surface px-4"
+                enter-active-class="transition-[opacity,translate] duration-250! ease-out motion-reduce:transition-none"
+                enter-from-class="translate-y-2 opacity-0"
+                move-class="transition-transform duration-250! motion-reduce:transition-none"
+                leave-active-class="absolute inset-x-4 transition-opacity duration-250! motion-reduce:transition-none"
+                leave-to-class="opacity-0"
+              >
+                <ToBuyRow
+                  v-for="item in group.items"
+                  :key="item.id"
+                  :item="item"
+                  :checked="isChecked(item)"
+                  :highlighted="highlightedId === item.id"
+                  @buy="buy(item)"
+                  @quantity="(quantity) => setQuantity(item, quantity)"
+                  @menu="(opener) => openEditor(item, opener)"
+                />
+              </TransitionGroup>
+            </section>
           </TransitionGroup>
-        </section>
-      </TransitionGroup>
-      <!-- 最後のまとまりが薄くなって消えるのを待ってから出す(delay)。待たないと、消えかけのまとまりに重なる。 -->
-      <Transition
-        enter-from-class="opacity-0"
-        enter-active-class="transition-opacity delay-250 duration-250 motion-reduce:transition-none"
-      >
-        <div
-          v-if="groups.length === 0"
-          class="flex flex-col items-center gap-3 py-8 text-center lg:col-span-2"
-        >
-          <p class="text-item">買うものはありません。</p>
-          <button
-            type="button"
-            class="min-h-touch rounded-pill border-control border-ink px-6 text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-            @click="composer?.focus()"
+          <!-- 最後のまとまりが薄くなって消えるのを待ってから出す(delay)。待たないと、消えかけのまとまりに重なる。 -->
+          <Transition
+            enter-from-class="opacity-0"
+            enter-active-class="transition-opacity delay-250 duration-250 motion-reduce:transition-none"
           >
-            品目を入力する
-          </button>
-        </div>
-      </Transition>
-    </section>
-
-    <section
-      v-else
-      id="purchased-panel"
-      role="tabpanel"
-      aria-labelledby="purchased-tab"
-      class="flex basis-full flex-col gap-3 px-4 lg:max-w-2xl lg:px-0"
-    >
-      <div class="flex flex-col items-center lg:flex-row lg:items-baseline lg:gap-3">
-        <span aria-hidden="true" class="text-section-title lg:text-compact-title">TODAY</span>
-        <h2 class="text-title">今日買ったもの</h2>
-      </div>
-      <ul v-if="purchased.length > 0" class="rounded-card bg-surface px-4">
-        <li v-for="item in purchased" :key="item.id" class="border-b border-line last:border-b-0">
-          <button
-            type="button"
-            :aria-label="`${item.name}を買うものに戻す`"
-            class="flex min-h-row w-full items-center gap-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-            @click="unbuy(item)"
-          >
-            <span
-              class="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-turquoise text-ink"
+            <div
+              v-if="groups.length === 0"
+              class="col-span-full flex flex-col items-center gap-3 py-8 text-center"
             >
-              <AppIcon name="check" :size="16" />
+              <p class="text-item">買うものはありません。</p>
+              <button
+                type="button"
+                class="min-h-touch rounded-pill border-control border-ink px-6 text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                @click="composer?.focus()"
+              >
+                品目を入力する
+              </button>
+            </div>
+          </Transition>
+        </section>
+
+        <section
+          v-else
+          id="purchased-panel"
+          role="tabpanel"
+          aria-labelledby="purchased-tab"
+          class="flex basis-full flex-col gap-3 px-4 lg:max-w-2xl lg:px-0"
+        >
+          <div class="flex flex-col items-center lg:flex-row lg:items-baseline lg:gap-3">
+            <span aria-hidden="true" class="text-section-title lg:text-compact-title">TODAY</span>
+            <h2 class="text-title">今日買ったもの</h2>
+          </div>
+          <ul v-if="purchased.length > 0" class="rounded-card bg-surface px-4">
+            <li
+              v-for="item in purchased"
+              :key="item.id"
+              class="border-b border-line last:border-b-0"
+            >
+              <button
+                type="button"
+                :aria-label="`${item.name}を買うものに戻す`"
+                class="flex min-h-row w-full items-center gap-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                @click="unbuy(item)"
+              >
+                <span
+                  class="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-turquoise text-ink"
+                >
+                  <AppIcon name="check" :size="16" />
+                </span>
+                <span class="min-w-0 flex-1 text-item text-ink-muted line-through">{{
+                  item.name
+                }}</span>
+                <span v-if="item.purchasedAt" class="font-display text-title text-ink-muted">
+                  {{ jstTime(item.purchasedAt) }}
+                </span>
+              </button>
+            </li>
+          </ul>
+          <p v-else class="py-6 text-center text-item">今日買ったものはありません。</p>
+          <p class="text-caption text-ink-muted">押すと「買うもの」に戻ります。</p>
+        </section>
+      </div>
+
+      <aside aria-labelledby="recent-title" class="flex w-72 shrink-0 flex-col gap-3 max-lg:hidden">
+        <div class="flex items-baseline gap-3">
+          <span aria-hidden="true" class="text-compact-title">AGAIN</span>
+          <h2 id="recent-title" class="text-title">最近買ったもの</h2>
+        </div>
+        <ul v-if="recent.length > 0" class="rounded-card bg-surface px-4">
+          <li
+            v-for="item in recent"
+            :key="item.id"
+            class="flex min-h-row items-center gap-3 border-b border-line py-2 last:border-b-0"
+          >
+            <span class="flex min-w-0 flex-1 flex-col">
+              <span class="text-item break-words">{{ item.name }}</span>
+              <span class="text-caption text-ink-muted">
+                <span class="font-display">{{ jstDotDate(item.purchasedAt) }}</span
+                ><template v-if="item.buyer">・{{ item.buyer }}</template>
+              </span>
             </span>
-            <span class="min-w-0 flex-1 text-item text-ink-muted line-through">{{
-              item.name
-            }}</span>
-            <span v-if="item.purchasedAt" class="font-display text-title text-ink-muted">
-              {{ jstTime(item.purchasedAt) }}
-            </span>
-          </button>
-        </li>
-      </ul>
-      <p v-else class="py-6 text-center text-item">今日買ったものはありません。</p>
-      <p class="text-caption text-ink-muted">押すと「買うもの」に戻ります。</p>
-    </section>
+            <AddAgainButton :name="item.name" :add="() => addAgain(item)" />
+          </li>
+        </ul>
+        <p v-else class="text-body text-ink-muted">購入済みにした品目が、ここに出ます。</p>
+      </aside>
+    </div>
   </main>
 
   <AppBottomSheet
