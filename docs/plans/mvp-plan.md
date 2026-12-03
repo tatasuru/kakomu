@@ -102,7 +102,7 @@ flowchart LR
 | P0-3a | 1e | `src/client/styles/app.css`、`package.json`(`@fontsource`)、`pages/_dev/components.vue`、`docs/guidelines/screen-rules.md` | |
 | P0-3b | 3a | `src/client/components/AppButton.vue`・`AppHeader.vue`、`pages/_dev/components.vue` | 見た目(操作が変わる) |
 | P0-3c | 3a | `src/client/components/AppToast.vue`・`AppBottomSheet.vue`、`pages/_dev/components.vue` | 見た目(操作が変わる) |
-| P0-3d | 3a | `src/client/components/AppTabBar.vue`・`AppSidebar.vue`・`AppIcon.vue`、`pages/g/[groupId]/layout.vue` | 着手前に下の「P0-3 の前に決めること」、マージ前に見た目 |
+| P0-3d | 3a | `src/client/components/AppTabBar.vue`・`AppSidebar.vue`・`AppIcon.vue`、`pages/g/[groupId]/layout.vue` | 見た目(操作が変わる) |
 
 - 1a〜1e は `package.json`・`ci.yml` を順に書き換えるので、並べずに1本ずつ入れる。
 - 2a・2b と 3a〜3d は別のファイルを触るので、1d・1e が入れば並べて進めてよい。3b・3c・3d は `pages/_dev/components.vue` だけを共有する。見本は部品ごとに `pages/_dev/` の別ページに分け、ぶつからないようにする。
@@ -110,7 +110,7 @@ flowchart LR
 
 ### P0 の前にユーザーがすること
 
-- [ ] ホームの `~/package.json`・`~/node_modules`(12/03 11:20 作成、`void` 入り)を消すか決める。リポジトリの外にあるのに、Node は親のディレクトリをさかのぼってここの `better-auth` を見つけてしまう。依存の足し忘れが手元で隠れ、別の版の型がぶつかる(試作で TS2345)
+- [x] ホームの `~/package.json`・`~/bun.lock`・`~/node_modules`(12/03 11:20 作成、`void` 入り)を `~/.home-node-backup-20261203/` に移した(2026-12-03)。Node が親のディレクトリをさかのぼってここの `better-auth` を見つけ、依存の足し忘れが手元で隠れていた(試作で TS2345)
 
 ### P0-1a CI に build・migrate・バンドルの確認を足す
 
@@ -211,19 +211,19 @@ flowchart LR
 
 ### P0-3 の前に決めること(ユーザー)
 
-P0-3a は決めずに始められる。P0-3b・P0-3d は、下が決まるまで着手しない。
+2026-12-03 に、すべて下の案で決めた。中身は [screen-rules §0.7](../guidelines/screen-rules.md#07-キャンバスとトークンの食い違いの扱い) に書いた。
 
-- [ ] `#262626`: サイドバーの選択中とホバーの地、下の区切り線、`kbd` の地に使われている。デザインシステムに1つのトークン(例 `ink-raised`)として足すか(screen-rules §0.7)
-- [ ] アイコン: キャンバスは手書きの SVG で、線の太さが 2〜3.2 とばらばら。使うのは8個前後。案は、`AppIcon` 1つにパスを持たせて線を2にそろえる(依存は増えない)か、Lucide などのアイコンセットを入れるか
-- [ ] PC の帯の大きさ: D1 の帯の英字は 96px で、トークンの最大は 64px。PC 用の大見出しをデザインシステムに足すか、64px のままにするか
-- [ ] PC のメニューの影: キャンバスの `box-shadow: 0 12px 40px` は screen-rules §0.6「影なし」とぶつかる。枠線で区切るか
-- [ ] 帯が縮む動き: キャンバスは `font-size` と `padding` を 300ms で変える。screen-rules §7 は transform と opacity だけを動かす決まり。scale で縮め、外の入れ物の高さだけを切り替える形でよいか
+- [x] `#262626`: デザインシステムに `ink-raised` として足す(P0-3a でデザインシステムの `tokens.json` も直す)
+- [x] アイコン: `AppIcon` 1つにパスを持たせ、線を 2px にそろえる。アイコンセットは入れない
+- [x] PC の帯の大きさ: トークンの 64px のままにする
+- [x] PC のメニューの影: 使わず、枠線で区切る
+- [x] 帯が縮む動き: 文字は scale で縮め、外の入れ物は高さを切り替えるだけにする
 
 ### P0-3a テーマと書体
 
 - [ ] 待つ PR: P0-1e
 - [ ] 変更:
-  - `tokens.json` の値を `@theme` に置く(screen-rules §0.2)。`--color-*`・`--radius-*`・`--text-*`・`--shadow-*` を `initial` にして、既定の値を消す。英字の文字スタイル5つは `--text-*` に書体を持てないので、`@utility` にする
+  - デザインシステムの `tokens.json` に `ink-raised`(`#262626`)を足す。`tokens.json` の値を `@theme` に置く(screen-rules §0.2)。`--color-*`・`--radius-*`・`--text-*`・`--shadow-*` を `initial` にして、既定の値を消す。英字の文字スタイル5つは `--text-*` に書体を持てないので、`@utility` にする
   - `@fontsource` で Jost(600・800)と Noto Sans JP(400・500・700・900)を入れる
   - `prefers-reduced-motion` の共通の CSS を足す
   - 色の組み合わせのコントラストを測り、screen-rules §6 に表で残す
@@ -239,7 +239,7 @@ P0-3a は決めずに始められる。P0-3b・P0-3d は、下が決まるまで
 
 ### P0-3b AppButton と AppHeader
 
-- [ ] 待つ PR: P0-3a(と、上で決めた「帯が縮む動き」)
+- [ ] 待つ PR: P0-3a
 - [ ] 変更: `AppButton` を作る。主・次点・戻る・戻せない操作の4つ。処理中は文言が「〜しています…」に替わり、幅は変わらず、`aria-busy` が付く。`AppHeader` を作る。帯の5色、slot、120px のスクロールで縮み、8px 未満で戻る
 - [ ] 見える結果: `/_dev/button`・`/_dev/header` に全部の形が出る
 - [ ] 単体: `AppHeader` の縮む・戻るの判定を純関数にしてテストする(119px → 縮まない、120px → 縮む、縮んだ後に 9px → 縮んだまま、7px → 戻る)
@@ -268,7 +268,7 @@ P0-3a は決めずに始められる。P0-3b・P0-3d は、下が決まるまで
 
 ### P0-3d グループの中の枠
 
-- [ ] 待つ PR: P0-3a(と、上で決めた `#262626`・アイコン・PC の帯)
+- [ ] 待つ PR: P0-3a
 - [ ] 変更: `AppTabBar`(スマホ)、`AppSidebar`(`lg` 以上)、`AppIcon`、`pages/g/[groupId]/layout.vue` を作る。中身は仮でよい。メンバーかの確認(loader)は P1-2 で入れる。それまでは誰でも `/g/<任意>` で空の枠を見られる。中身がないので、承知の上で進める
 - [ ] 見える結果: `/g/x` が、スマホでは下のタブ、PC では左のサイドバーで出る
 - [ ] 単体: なし
