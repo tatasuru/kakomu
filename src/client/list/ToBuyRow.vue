@@ -66,7 +66,7 @@ const quantity = computed(() => formatQuantity(props.item.quantity, props.item.u
     <button
       type="button"
       aria-haspopup="true"
-      :aria-label="`${item.name}の数量・売り場・削除`"
+      :aria-label="`${item.name}の数量・お店・削除`"
       class="-mr-3 inline-flex size-touch shrink-0 items-center justify-center rounded-full text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       @click="emit('menu', $event.currentTarget as HTMLElement)"
     >

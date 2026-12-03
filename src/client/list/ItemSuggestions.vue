@@ -97,9 +97,7 @@ function optionClass(option: Suggestion, active: boolean): string {
       </ul>
       <p v-if="options.length === 0" class="text-body text-ink-muted lg:p-3">
         {{
-          query
-            ? "候補はありません。送ると売り場をAIが判定します。"
-            : "買ったものが、ここに出ます。"
+          query ? "候補はありません。送るとお店をAIが判定します。" : "買ったものが、ここに出ます。"
         }}
       </p>
     </div>

@@ -142,7 +142,7 @@ export const ITEM_ERRORS = {
   not_found: { status: 404, message: "品目が見つかりません。画面を読み込み直してください。" },
   unknown_store: {
     status: 404,
-    message: "売り場が見つかりません。画面を読み込み直してください。",
+    message: "お店が見つかりません。画面を読み込み直してください。",
   },
   id_conflict: { status: 409, message: "追加できませんでした。もう一度追加してください。" },
 } as const satisfies Record<ItemError, { status: 404 | 409; message: string }>;
