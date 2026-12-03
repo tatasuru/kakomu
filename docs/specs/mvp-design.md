@@ -1,6 +1,6 @@
 # KAKOMU MVP 設計
 
-作成日: 2026-12-03 / 更新日: 2026-12-03 / 状態: レビュー待ち
+作成日: 2026-12-03 / 更新日: 2026-12-04 / 状態: レビュー待ち
 
 [KAKOMU 要件定義書](https://claude.ai/artifact/1xzqDdackmMo8YRcQxGi7a)(以下「要件」)の MVP を、実装できる粒度まで決める。機能 ID(F-3.5 など)は要件のものを使う。要件と違う決め方をした所は「要件との差」に理由を書く。
 
@@ -596,6 +596,18 @@ z.object({
   - 付け方: 各ページの loader に `src/server/page.ts` の `pageHeaders` を掛ける。`middleware/` にファイルを置いても `routing.headers` を書いても、Void が静的ファイルも Worker に通すようになるため([ADR 0001](../adr/0001-use-void-auth.md) の「断る場所を `middleware/` から `hooks.before` に移した」、計画の P1-1a)。loader の付け忘れは `src/server/page.test.ts` が捕まえる。
 - 利用者や AI が入れた文字(品目名・売り場名・表示名・グループ名・料理名・AI の返事)は、Vue のテンプレートの `{{ }}` で出す。`v-html` は使わない([screen-rules §10](../guidelines/screen-rules.md#10-文言))。
 - ログイン後の戻り先(`redirect`)の確かめ方は [architecture](../guidelines/architecture.md#認証と権限)。
+
+### 10.2 起動の画面
+
+アイコンを押してから最初の描画までの間、何も出ていないと、起動したのか分からない(2026-12-04 ユーザー)。`/` はログインを確かめ、DB を読んでからグループへ転送するので、最初の描画まで 1〜2 秒かかる。この間に2段階で KAKOMU のアイコンを出す。
+
+1. **iOS の起動画像**: iOS は manifest からスプラッシュ画面を作らない。端末の画面の大きさと完全に合う `apple-touch-startup-image` の画像だけを出す。端末の一覧は `src/shared/startupImages.ts` にまとめ、`void.config.ts` の `<link>` と、`scripts/generate-startup-images.ts` が作る画像(`public/splash/`)はどちらもこの一覧から作る。新しい端末が出たら一覧に足し、`mise exec -- node scripts/generate-startup-images.ts` で画像を作り直す。Android は manifest の `background_color`・アイコン・名前から自分で作るので、何も足さない。
+2. **起動用のページ**: manifest の `start_url` を、静的なファイルの `public/launch.html` にする。DB を読まないのですぐに届き、起動画像と同じ大きさ・同じ位置にアイコンを出したまま、`location.replace("/")` でいつもの画面へ移る。`start_url` を変えてもアプリとして別物にならないよう、manifest の `id` を元の `/` に固定する。
+
+- 起動画像と `start_url` は、ホーム画面に置いたときに取り込まれる。今ホーム画面にある KAKOMU は、置き直すまでこれまでどおり開く。
+- `launch.html` には §10.1 の `frame-ancestors` が付かない(静的なファイルは loader を通らない)。押せるものが無いので、埋め込まれても困らない。
+- 白い画面がいっさい出なくなるわけではない。起動画像から最初の描画の間に白い画面が一瞬出る iOS の不具合が報告されている([WebKit Bug 311569](https://bugs.webkit.org/show_bug.cgi?id=311569))。
+- 次の段階は、`launch.html` を Service Worker でキャッシュして、ネットワークを待たずに出すこと(§10 の Service Worker を入れるとき)。
 
 ## 11. 次に回すもの
 

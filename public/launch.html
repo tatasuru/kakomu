@@ -1,0 +1,39 @@
+<!doctype html>
+<!--
+  ホーム画面のアプリを開いたときに最初に出す画面(設計 §10.2、manifest の start_url)。
+  / はログインの確認と DB の読み取りをしてからグループへ転送するので、最初の描画まで 1〜2 秒かかり、その間は何もない画面になる。
+  ここは静的なファイルなのですぐに届き、起動画像と同じ位置にアイコンを出したまま / へ移る。
+  ホーム画面から開いた iOS は、開いたときの HTML の theme-color だけを読むので、void.config.ts と同じ値をここにも書く。
+-->
+<html lang="ja">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#101010" />
+    <title>KAKOMU</title>
+    <noscript><meta http-equiv="refresh" content="0; url=/" /></noscript>
+    <style>
+      html {
+        background-color: #f4f3ef;
+      }
+      body {
+        margin: 0;
+        min-height: 100dvh;
+        display: grid;
+        place-items: center;
+      }
+    </style>
+  </head>
+  <body>
+    <img
+      src="/icons/icon-512.png"
+      width="160"
+      height="160"
+      alt="KAKOMU を開いています"
+      fetchpriority="high"
+    />
+    <script>
+      location.replace("/");
+    </script>
+  </body>
+</html>
