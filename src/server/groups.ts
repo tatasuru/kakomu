@@ -2,12 +2,10 @@ import { memberTable, organizationTable } from "@auth-schema";
 import { groupInviteTable, storeTable } from "@schema";
 import { APIError } from "better-auth/api";
 import { and, asc, count, db, desc, eq, sql } from "void/db";
+import { MAX_GROUPS_PER_USER } from "../shared/myGroups";
 import type { MyGroup } from "../shared/myGroups";
 import { STORE_KIND_NAMES, STORE_KINDS } from "../shared/stores";
 import type { StoreKind } from "../shared/stores";
-
-/** 1人が入れるグループの数(F-2.3)。つくったものと参加したものを合わせて数える。 */
-export const MAX_GROUPS_PER_USER = 3;
 
 /** その人が入っているグループの数。つくるとき(auth.ts の organizationLimit)と参加するときの両方で使う。 */
 export async function countMyGroups(userId: string): Promise<number> {
@@ -149,7 +147,13 @@ export function myGroups(userId: string): Promise<Array<MyGroup>> {
 /** グループの名前と、メンバー(入った順)。メンバーかは呼ぶ側が requireMember で確かめておく。 */
 export async function groupWithMembers(groupId: string): Promise<{
   name: string;
-  members: Array<{ userId: string; displayName: string | null; role: string }>;
+  members: Array<{
+    id: string;
+    userId: string;
+    displayName: string | null;
+    role: string;
+    createdAt: Date;
+  }>;
 }> {
   const [group] = await db
     .select({ name: organizationTable.name })
@@ -160,9 +164,11 @@ export async function groupWithMembers(groupId: string): Promise<{
   }
   const members = await db
     .select({
+      id: memberTable.id,
       userId: memberTable.userId,
       displayName: memberTable.displayName,
       role: memberTable.role,
+      createdAt: memberTable.createdAt,
     })
     .from(memberTable)
     .where(eq(memberTable.organizationId, groupId))

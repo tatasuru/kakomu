@@ -4,7 +4,8 @@ import { and, db, eq, isNull, lte, sql } from "void/db";
 import type { SQL } from "void/db";
 import { generateInviteCode } from "../shared/inviteCode";
 import type { InviteCode } from "../shared/inviteCode";
-import { MAX_GROUPS_PER_USER, membershipRank } from "./groups";
+import { MAX_GROUPS_PER_USER } from "../shared/myGroups";
+import { membershipRank } from "./groups";
 
 /** 招待コードの有効期限(設計 §4.4)。 */
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;

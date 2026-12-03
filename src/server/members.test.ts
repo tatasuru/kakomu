@@ -1,31 +1,24 @@
-import { memberTable, organizationTable, userTable } from "@auth-schema";
-import { groupInviteTable, joinAttemptTable } from "@schema";
+import { memberTable, organizationTable } from "@auth-schema";
+import { groupInviteTable } from "@schema";
 import { and, db, eq, sql } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { currentInvite, joinGroup } from "./invites";
 import { leaveGroup, removeMember, renameMe, transferOwnership } from "./members";
-import { insertGroup, insertMember, insertUser } from "./testing/groupRows";
+import { insertGroup, insertMember, resetUsers } from "./testing/groupRows";
 
 vi.mock("void/db", async (importOriginal) =>
   (await import("./testing/sqliteD1")).withSqliteDb(importOriginal),
 );
 
-const NOW = Date.parse("2026-12-03T03:00:00Z");
-
 beforeEach(async () => {
   await db.run(sql`drop trigger if exists fail_demote`);
-  await db.delete(joinAttemptTable);
-  await db.delete(groupInviteTable);
-  await db.delete(memberTable);
-  await db.delete(organizationTable);
-  await db.delete(userTable);
-  for (const id of ["owner", "hana", "ken"]) {
-    await insertUser(id);
-  }
+  await resetUsers("owner", "hana", "ken");
   await insertGroup("home", "owner");
   await insertMember("home", "hana", "member");
   await insertMember("home", "ken", "member");
 });
+
+const NOW = Date.parse("2026-12-03T03:00:00Z");
 
 /** groupRows の insertMember が入れる member.id。 */
 const memberId = (userId: string) => `home:${userId}`;

@@ -3,6 +3,7 @@ import { emailOTP } from "better-auth/plugins/email-otp";
 import { organization } from "better-auth/plugins/organization";
 import { defineAuth } from "void/auth";
 import { isAllowedAuthPath } from "./src/server/authAllowlist";
+import { MAX_GROUPS_PER_USER } from "./src/shared/myGroups";
 
 // 設定の中身は設計 §4.1(ログイン)と §4.2(グループ)。
 export default defineAuth(({ defaults }) => ({
@@ -43,7 +44,7 @@ export default defineAuth(({ defaults }) => ({
       creatorRole: "owner",
       organizationLimit: async (user) => {
         // groups.ts は @auth-schema を読むので、フックの中で読み込む(node_modules/void/docs/guide/auth.md の Customization)。
-        const { countMyGroups, MAX_GROUPS_PER_USER } = await import("./src/server/groups");
+        const { countMyGroups } = await import("./src/server/groups");
         return (await countMyGroups(user.id)) >= MAX_GROUPS_PER_USER;
       },
       schema: {

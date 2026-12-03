@@ -1,3 +1,6 @@
+/** 1人が入れるグループの数(F-2.3)。つくったものと参加したものを合わせて数える。 */
+export const MAX_GROUPS_PER_USER = 3;
+
 /** グループの切り替え(F-2.7)に出す、自分が入っているグループ。 */
 export type MyGroup = {
   id: string;

@@ -12,6 +12,12 @@ export function jstDay(now: number): string {
   return new Date(now + JST_OFFSET_MS).toISOString().slice(0, 10);
 }
 
+/** `now` の JST の日を、画面に出す `YYYY.M.D`(月と日は0で埋めない)で返す。 */
+export function jstDotDate(now: number): string {
+  const [year, month, day] = jstDay(now).split("-").map(Number);
+  return `${year}.${month}.${day}`;
+}
+
 /** `now` の JST の月を `YYYY-MM` で返す。 */
 export function jstMonth(now: number): string {
   return new Date(now + JST_OFFSET_MS).toISOString().slice(0, 7);
