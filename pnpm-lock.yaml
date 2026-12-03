@@ -194,6 +194,9 @@ importers:
       '@fontsource/jost':
         specifier: 5.3.0
         version: 5.3.0
+      better-auth:
+        specifier: 1.7.29
+        version: 1.7.29(drizzle-kit@0.31.11)(drizzle-orm@0.45.4(@cloudflare/workers-types@5.20261201.1)(better-sqlite3@13.2.0)(kysely@0.29.9)(mysql2@3.26.0(@types/node@26.6.11))(pg@8.23.1))(mysql2@3.26.0(@types/node@26.6.11))(pg@8.23.1)(vitest@5.1.1)(vue@3.5.46(typescript@6.0.3))
       hono:
         specifier: ^4.11.9
         version: 4.13.23

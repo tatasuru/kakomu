@@ -8,9 +8,9 @@
 
 ## 技術スタック
 
-導入済み: Void 1.12(Vite+ / Cloudflare Workers)、Vue 3 + TypeScript、Hono、D1 + Drizzle(`void/db`)、Zod 4、oxlint(`@cloudflare/oxlint-config`)。
+導入済み: Void 1.12(Vite+ / Cloudflare Workers)、Vue 3 + TypeScript、Hono、D1 + Drizzle(`void/db`)、Zod 4、oxlint(`@cloudflare/oxlint-config`)、`void/auth`(Better Auth 1.7.29。`auth.ts` で emailOTP と organization のプラグインを使う。[ADR 0001](docs/adr/0001-use-void-auth.md))。
 
-予定: `void/auth`(Better Auth。`auth.ts` で emailOTP・organization のプラグインを足す。[ADR 0001](docs/adr/0001-use-void-auth.md))、`void/live`(リアルタイム)、Resend(HTTP API を直接呼ぶ)、AI SDK 経由の Claude API、Tailwind CSS v4。入れるときは Void のドキュメント(`node_modules/void/docs/guide/`)を先に読み、Void の機能で済むかを確かめる。
+予定: Google のログイン、`void/live`(リアルタイム)、Resend(HTTP API を直接呼ぶ)、AI SDK 経由の Claude API、Tailwind CSS v4。入れるときは Void のドキュメント(`node_modules/void/docs/guide/`)を先に読み、Void の機能で済むかを確かめる。
 
 ## 社内ドキュメント
 
@@ -59,6 +59,7 @@ Node と pnpm は mise が `mise.toml` で固定している。非対話シェ�
 - `void deploy`、`void db ... --remote`、`void secret`、`void project rollback`、`wrangler` は確認が出る設定にしてある(`.claude/settings.json`)。D1 の削除系 MCP は deny にしてある。
 - `.env`、`.env.*`、`.dev.vars` などの秘密値のファイルは読まない(deny 設定でも禁止)。新しい名前の秘密ファイルを作るときは、`.claude/settings.json` の deny にも足す。
 - `.void/` と `db/migrations/meta/` は生成物。手で直さない。
+- `postinstall` が `void prepare` を2回呼ぶのはわざと。Void 1.12.2 の `void prepare` は tsconfig を認証のスキーマより先に書くので、`.void/` が無いときの1回目は `@auth-schema` の paths が入らず、`pnpm typecheck` が TS2307 で落ちる。Void を上げたら、1回で足りるか確かめる。
 
 ## 公式ドキュメント
 
