@@ -7,14 +7,24 @@ import { formatQuantity } from "./model";
 
 // 買うものの1行(デザインシステムの ListRow)。行全体が購入済みにするボタン(F-3.5)。
 // checked は押した後、行を畳むまでの間(取り消し線とチェック)。PC は数量の −/＋ を行に出す(F-4.5)。
-const props = defineProps<{ item: Item; checked: boolean }>();
+// highlighted は、足した・AI が売り場を決めた直後に、どこに入ったかを地の色で少しの間だけ示す。
+// scroll-m は、行へ送るときに縮んだ帯と、SP の入力バー・タブの裏に隠れないための余白。
+const props = defineProps<{ item: Item; checked: boolean; highlighted?: boolean }>();
 const emit = defineEmits<{ buy: []; quantity: [quantity: number]; menu: [opener: HTMLElement] }>();
 
 const quantity = computed(() => formatQuantity(props.item.quantity, props.item.unit));
 </script>
 
 <template>
-  <li class="flex items-center gap-1 border-b border-line bg-surface last:border-b-0">
+  <li
+    :data-item-id="item.id"
+    :class="
+      highlighted
+        ? '[--row-bg:color-mix(in_srgb,var(--color-turquoise)_18%,var(--color-surface))]'
+        : '[--row-bg:var(--color-surface)]'
+    "
+    class="flex scroll-mt-28 items-center gap-1 border-b border-line bg-(--row-bg) max-lg:scroll-mb-44 shadow-[-16px_0_var(--row-bg),16px_0_var(--row-bg)] transition-[background-color,box-shadow] duration-500 last:border-b-0"
+  >
     <button
       type="button"
       :aria-pressed="checked"
@@ -35,7 +45,14 @@ const quantity = computed(() => formatQuantity(props.item.quantity, props.item.u
         >
           {{ item.name }}
         </span>
-        <span v-if="item.dishName" class="text-caption text-ink-muted">{{ item.dishName }}用</span>
+        <!-- AI が決めた売り場は、人が移すまで「AIが判定」と出す。違っていたら、メニューの「売り場を移す」で直せる。 -->
+        <span
+          v-if="item.dishName || item.assignedBy === 'ai'"
+          class="flex flex-wrap gap-x-2 text-caption text-ink-muted"
+        >
+          <span v-if="item.dishName">{{ item.dishName }}用</span>
+          <span v-if="item.assignedBy === 'ai'">AIが判定</span>
+        </span>
       </span>
       <span class="shrink-0 text-body lg:hidden">{{ quantity }}</span>
     </button>
