@@ -270,8 +270,10 @@ const cookAgainHref = (dish: CookedDish) =>
 
       <div v-else class="flex flex-col items-center gap-3 py-8 text-center">
         <p class="text-item">まだ作った料理はありません。</p>
-        <p class="text-body text-ink-muted">料理からで材料をリストに追加すると、ここに残ります。</p>
-        <AppButton variant="secondary" :href="dishHref" label="料理からを開く" />
+        <p class="text-body text-ink-muted">
+          料理・食材で材料をリストに追加すると、ここに残ります。
+        </p>
+        <AppButton variant="secondary" :href="dishHref" label="料理・食材を開く" />
       </div>
     </section>
   </main>

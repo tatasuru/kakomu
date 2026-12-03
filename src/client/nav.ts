@@ -14,13 +14,13 @@ type NavDestination = {
 export const NAV_DESTINATIONS: ReadonlyArray<NavDestination> = [
   {
     key: "list",
-    ja: "買い物リスト",
+    ja: "リスト",
     match: "exact",
     href: (groupId) => routeUrl("/g/[groupId]", { params: { groupId } }),
   },
   {
     key: "dish",
-    ja: "料理から",
+    ja: "料理・食材",
     match: "prefix",
     href: (groupId) => routeUrl("/g/[groupId]/dish", { params: { groupId } }),
   },
