@@ -1,9 +1,27 @@
 <script setup lang="ts">
-import { Link } from "@void/vue";
+import { Link, useRouter } from "@void/vue";
+import { ref } from "vue";
+import { authClient } from "../auth";
 import { BAND_DOT_CLASS, NAV_DESTINATIONS } from "../nav";
+import { showToast } from "../toast";
 import AppIcon from "./AppIcon.vue";
 
 defineProps<{ groupId: string }>();
+
+const router = useRouter();
+const signingOut = ref(false);
+
+// ログアウト(F-1.5)。セッションを消してからログインの画面へ送る(mvp-design §4.1)。
+async function signOut() {
+  signingOut.value = true;
+  const { error } = await authClient.signOut();
+  if (error) {
+    signingOut.value = false;
+    showToast("ログアウトできませんでした。もう一度お試しください");
+    return;
+  }
+  await router.visit("/login");
+}
 </script>
 
 <!-- PC の左のサイドバー。デザインシステムに部品がないので、組み方はキャンバス D1、値はトークンから取る(screen-rules §0.5)。
@@ -45,5 +63,18 @@ defineProps<{ groupId: string }>();
         </li>
       </ul>
     </nav>
+
+    <!-- キャンバス D1・E4 のサイドバーの下端の区切り。設定のリンク(P1-4・P1-5)もここに入る。 -->
+    <div class="mt-auto border-t border-ink-raised pt-4">
+      <button
+        type="button"
+        :disabled="signingOut"
+        :aria-busy="signingOut || undefined"
+        class="flex min-h-touch w-full items-center rounded-card px-4 text-title text-ink-on-dark-muted hover:bg-ink-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse"
+        @click="signOut"
+      >
+        {{ signingOut ? "ログアウトしています…" : "ログアウト" }}
+      </button>
+    </div>
   </aside>
 </template>
