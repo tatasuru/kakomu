@@ -21,7 +21,20 @@ const membersHref = computed(() =>
 
 const popoverId = useId();
 const popover = useTemplateRef<HTMLElement>("popover");
+const chip = useTemplateRef<HTMLElement>("chip");
 const sheetOpen = ref(false);
+const popoverOpen = ref(false);
+
+// popover は最上位の層に出るので、開く直前にチップの位置を測り、その真下に置く。
+function placeBelowChip(event: Event) {
+  const { newState } = event as ToggleEvent;
+  popoverOpen.value = newState === "open";
+  const rect = chip.value?.getBoundingClientRect();
+  if (newState === "open" && rect && popover.value) {
+    popover.value.style.top = `${rect.bottom + 8}px`;
+    popover.value.style.left = `${rect.left}px`;
+  }
+}
 
 function close() {
   if (props.variant === "sidebar") {
@@ -49,9 +62,10 @@ const container = computed(() =>
         attrs: {
           id: popoverId,
           popover: "auto",
-          // popover は最上位の層に出るので、サイドバーの上端と余白(py-6・px-4)とチップの高さから位置を決める。
+          onBeforetoggle: placeBelowChip,
+          // 開くと上から少し降りてくる。閉じるときは逆に動いてから消える(display と overlay も待たせる)。
           class:
-            "fixed inset-auto top-22 left-4 m-0 w-84 flex-col gap-3 rounded-card border-control border-ink bg-surface p-4 text-ink open:flex",
+            "fixed inset-auto m-0 flex w-84 -translate-y-2 flex-col gap-3 rounded-card border-control border-ink bg-surface p-4 text-ink opacity-0 transition-[opacity,translate,display,overlay] transition-discrete duration-200 ease-out not-open:hidden open:translate-y-0 open:opacity-100 starting:open:-translate-y-2 starting:open:opacity-0",
         },
       }
     : {
@@ -71,13 +85,19 @@ const container = computed(() =>
 <template>
   <button
     v-if="variant === 'sidebar'"
+    ref="chip"
     type="button"
     :popovertarget="popoverId"
     :aria-label="`グループを切り替える(いまは${current?.name ?? ''})`"
     class="flex min-h-input w-full items-center gap-2 rounded-pill bg-surface px-6 text-left text-title text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse"
   >
     <span class="min-w-0 flex-1 truncate">{{ current?.name }}</span>
-    <AppIcon name="chevron-down" :size="16" />
+    <AppIcon
+      name="chevron-down"
+      :size="16"
+      class="transition-transform duration-200"
+      :class="{ 'rotate-180': popoverOpen }"
+    />
   </button>
   <button
     v-else
