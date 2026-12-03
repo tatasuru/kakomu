@@ -22,6 +22,13 @@
       "when": 1796276808229,
       "tag": "20261203054648_shiny_chamber",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "6",
+      "when": 1796278403800,
+      "tag": "20261203061323_clumsy_dreaming_celestial",
+      "breakpoints": true
     }
   ]
 }
