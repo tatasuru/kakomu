@@ -86,7 +86,7 @@ flowchart LR
   E --> H[P0-3a テーマ]
   H --> I[P0-3b Button・Header]
   H --> J[P0-3c Toast・BottomSheet]
-  H --> K[P0-3d 枠]
+  I & J --> K[P0-3d 枠]
   G & I --> P11[P1-1]
 ```
 
@@ -100,9 +100,9 @@ flowchart LR
 | P0-2a | 1d | `package.json`、`auth.ts`、`src/server/authAllowlist.ts`、`src/server/groups.ts`、`src/client/auth.ts`、`db/migrations/`、`docs/adr/0001-use-void-auth.md` | |
 | P0-2b | 2a | `env.ts`、`tsconfig.json`、`db/schema.ts`、`db/migrations/`、`src/server/email.ts`、`src/server/loginCode.ts`、`routes/api/login/code.ts` | マージ前(本番に `EMAIL_MODE` などの secret を入れる) |
 | P0-3a | 1e | `src/client/styles/app.css`、`package.json`(`@fontsource`)、`pages/dev/tokens.dev.vue`、`docs/guidelines/screen-rules.md` | |
-| P0-3b | 3a | `src/client/components/AppButton.vue`・`AppHeader.vue`、`pages/dev/button.dev.vue`・`header.dev.vue` | 見た目(操作が変わる) |
+| P0-3b | 3a | `src/client/components/AppButton.vue`・`AppHeader.vue`・`AppIcon.vue`・`icons.ts`、`pages/dev/button.dev.vue`・`header.dev.vue` | 見た目(操作が変わる) |
 | P0-3c | 3a | `src/client/components/AppToast.vue`・`AppBottomSheet.vue`、`pages/dev/toast.dev.vue`・`sheet.dev.vue` | 見た目(操作が変わる) |
-| P0-3d | 3a | `src/client/components/AppTabBar.vue`・`AppSidebar.vue`・`AppIcon.vue`、`pages/g/[groupId]/layout.vue` | 見た目(操作が変わる) |
+| P0-3d | 3a・3b・3c | `src/client/nav.ts`、`src/client/components/AppTabBar.vue`・`AppSidebar.vue`・`icons.ts`(足す)、`pages/g/[groupId]/layout.vue`・`index.vue`・`dish/index.vue`・`log.vue`(仮) | 見た目(操作が変わる) |
 
 - 1a〜1e は `package.json`・`ci.yml` を順に書き換えるので、並べずに1本ずつ入れる。
 - 2a・2b と 3a〜3d は別のファイルを触るので、1d・1e が入れば並べて進めてよい。見本は部品ごとに `pages/dev/<名前>.dev.vue` の別ページに分け、ぶつからないようにする。`.dev` を付けたページは開発サーバーにだけあり、本番のビルドには入らない(`node_modules/void/docs/guide/pages-routing/overview.md` の Environment-only pages)。`_` で始まるディレクトリは Void のルーティングから外れるため、`pages/_dev/` は使えない。
@@ -217,7 +217,7 @@ flowchart LR
 - [x] アイコン: `AppIcon` 1つにパスを持たせ、線を 2px にそろえる。アイコンセットは入れない
 - [x] PC の帯の大きさ: トークンの 64px のままにする
 - [x] PC のメニューの影: 使わず、枠線で区切る
-- [x] 帯が縮む動き: 文字は scale で縮め、外の入れ物は高さを切り替えるだけにする
+- [x] 帯が縮む動き: 文字は scale で縮め、外の入れ物は高さを切り替えるだけにする。P0-3b で、高さも変えずに transform だけで動かす形に改めた(理由は screen-rules §0.7)
 
 ### P0-3a テーマと書体
 
@@ -240,7 +240,7 @@ flowchart LR
 ### P0-3b AppButton と AppHeader
 
 - [ ] 待つ PR: P0-3a
-- [ ] 変更: `AppButton` を作る。主・次点・戻る・戻せない操作の4つ。処理中は文言が「〜しています…」に替わり、幅は変わらず、`aria-busy` が付く。`AppHeader` を作る。帯の5色、slot、120px のスクロールで縮み、8px 未満で戻る
+- [ ] 変更: `AppIcon` を作る(ボタンの矢印に要るので、P0-3d から移した)。`AppButton` を作る。主・次点・戻る・戻せない操作の4つ。処理中は文言が「〜しています…」に替わり、幅は変わらず、`aria-busy` が付く。`AppHeader` を作る。帯の5色、slot、120px のスクロールで縮み、8px 未満で戻る
 - [ ] 見える結果: `/dev/button`・`/dev/header` に全部の形が出る
 - [ ] 単体: `AppHeader` の縮む・戻るの判定を純関数にしてテストする(119px → 縮まない、120px → 縮む、縮んだ後に 9px → 縮んだまま、7px → 戻る)
 - [ ] 手:
@@ -268,8 +268,11 @@ flowchart LR
 
 ### P0-3d グループの中の枠
 
-- [ ] 待つ PR: P0-3a
-- [ ] 変更: `AppTabBar`(スマホ)、`AppSidebar`(`lg` 以上)、`AppIcon`、`pages/g/[groupId]/layout.vue` を作る。中身は仮でよい。メンバーかの確認(loader)は P1-2 で入れる。それまでは誰でも `/g/<任意>` で空の枠を見られる。中身がないので、承知の上で進める
+- [ ] 待つ PR: P0-3a。`AppIcon`(P0-3b)と `AppToast`(P0-3c)も使う
+- [ ] 変更: `AppTabBar`(スマホ)、`AppSidebar`(`lg` 以上)、`pages/g/[groupId]/layout.vue` を作る。`AppIcon` には要るアイコン(`chevron-down`)を足す。中身は仮でよい。メンバーかの確認(loader)は P1-2 で入れる。それまでは誰でも `/g/<任意>` で空の枠を見られる。中身がないので、承知の上で進める
+  - 行き先(LIST・DISH・LOG)は `src/client/nav.ts` の1つの表にし、タブとサイドバーはそれを並べる。いまの行き先は表に持たず、Void の `Link` が URL から決めて `aria-current="page"` と `data-void-active` を付ける
+  - グループの切り替えは、サイドバーに形だけ置く(中身は P1-4)。サイドバーの設定のリンク(メンバー・売り場)は、ページができる P1-4・P1-5 で足す。ないページへのリンクは `typedRoutes` が型で断る
+  - トーストはタブの 8px 上に出す(screen-rules §4)。サイドバーの選択中の示し方は screen-rules §6
 - [ ] 見える結果: `/g/x` が、スマホでは下のタブ、PC では左のサイドバーで出る
 - [ ] 単体: なし
 - [ ] 手:
