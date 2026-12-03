@@ -86,10 +86,30 @@ function toast(message: string, undo: Undo | undefined) {
   showToast(message, undo && { label: "取り消す", run: undo });
 }
 
+// 足した行と、AI が売り場を決めた行を、少しの間だけ地の色で示す。トーストが消えた後も、どこに入ったかを追えるように。
+const HIGHLIGHT_MS = 2000;
+const highlightedId = ref<string | null>(null);
+let highlightTimer: ReturnType<typeof setTimeout> | undefined;
+
+function highlight(itemId: string) {
+  highlightedId.value = itemId;
+  clearTimeout(highlightTimer);
+  highlightTimer = setTimeout(() => (highlightedId.value = null), HIGHLIGHT_MS);
+  // 行が画面の外(入力バーの裏を含む)なら、見える所まで送る。AI が売り場を決めた行は別の見出しの下へ動く。
+  void nextTick(() =>
+    document.querySelector(`[data-item-id="${CSS.escape(itemId)}"]`)?.scrollIntoView({
+      block: "nearest",
+      behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+    }),
+  );
+}
+onBeforeUnmount(() => clearTimeout(highlightTimer));
+
 function add(request: AddItemRequest) {
   const { prediction, undo, done } = list.add(request);
   const { row, merged } = prediction;
   tab.value = "to-buy";
+  highlight(row.id);
   toast(
     merged
       ? `「${row.name}」を${formatQuantity(row.quantity, row.unit)}にしました`
@@ -99,8 +119,9 @@ function add(request: AddItemRequest) {
   // AI が売り場を決めたら、追加した本人にだけ知らせる(F-5.4)。取り消しはそのまま使える。
   void done.then((saved) => {
     const message = aiPlacementMessage(request.id, saved, props.stores);
-    if (message) {
+    if (message && saved) {
       toast(message, undo);
+      highlight(saved.id);
     }
   });
 }
@@ -256,6 +277,7 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
             :key="item.id"
             :item="item"
             :checked="isChecked(item)"
+            :highlighted="highlightedId === item.id"
             @buy="buy(item)"
             @quantity="(quantity) => setQuantity(item, quantity)"
             @menu="(opener) => openEditor(item, opener)"
