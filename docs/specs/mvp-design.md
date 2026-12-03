@@ -135,7 +135,7 @@ Better Auth の organization の表を使う。グループに足す列は `sche
 - **Better Auth のパスは許可リストで開ける。** 1.7.29 の organization プラグインは HTTP の `/organization/*` を21持つ(全体で65。P0 の試作で数えた。2026-12-03)。`disabledPaths` は完全一致の禁止リストなので(`better-auth/dist/api/index.mjs` の `disabledPaths.includes(normalizedPath)`)、閉じ忘れや、版を上げて増えたパスがそのまま開く。そこで、`/api/auth/` の下は次だけを通し、ほかはすべて 404 にする。
   - `/sign-in/email-otp`・`/get-session`・`/sign-out`・`/organization/set-active`・`/organization/list`。Google を入れたら `/sign-in/social` と `/callback/google`
   - `useActiveOrganization` は `get-full-organization` を呼ぶので使わない
-  - 断る場所は `middleware/01.auth-allowlist.ts`。Void は `middleware/` を Better Auth のルートより先に通す。サーバーの `getAuth(c).api` からの呼び出しは HTTP を通らないので断られない。`hooks.before` でも断れるが、レート制限が先に D1 に書くので1回あたりの文が倍になる。`routes/api/auth/...` にファイルを置いて上書きする方法は効かない(どれも P0 の試作で確かめた)。
+  - 断る場所は `auth.ts` の `hooks.before`。HTTP で届いた呼び出し(`ctx.request` がある)のうち、エンドポイントのパス(`ctx.path`)が許可リスト(`src/server/authAllowlist.ts`)にないものを 404 にする。サーバーの `getAuth(c).api` からの呼び出しは `ctx.request` を持たないので断られない。`middleware/` でも断れて D1 の文の数も同じだが、`middleware/` にファイルを置くと Void が静的ファイルも Worker に通すので使わない(P0-2a で確かめた。[ADR 0001](../adr/0001-use-void-auth.md))。`routes/api/auth/...` にファイルを置いて上書きする方法は効かない(P0 の試作で確かめた)。
 - 1人3つまで(F-2.3): つくる・参加するを合わせた `member` の行数で数える。`organizationLimit` に関数を渡して、つくるときに数える。参加は自前の処理(§4.4)で同じ関数を使う。関数は `src/server/groups.ts` の `countMyGroups(userId)` 1つにまとめる。
 - グループをつくる(F-2.1・F-2.2): `routes/api/groups.ts` の POST が、名前・自分の表示名・使う売り場(初期の5つから1つ以上)を受け取り、`getAuth(c).api.createOrganization` の後に `member.displayName` と `store` の行を入れる。D1 はトランザクションを使えないので、`db.batch` で `store` をまとめて入れ、失敗したらグループを消す。
 - オーナーの操作(F-2.8): 外す=`removeMember`、グループの削除=`deleteOrganization`。最後のオーナーは外せず、抜けられない(引き継いでから抜ける)。
@@ -548,7 +548,7 @@ z.object({
 
 ### 10.1 画面の安全のための決まり
 
-- ほかのサイトの中に画面を埋め込ませない。全ページの応答に `Content-Security-Policy: frame-ancestors 'none'` を付ける(`middleware/` で付ける)。グループの削除やメンバーを外す操作を、ほかのページの中で押させる攻撃(クリックジャッキング)を防ぐため。
+- ほかのサイトの中に画面を埋め込ませない。全ページの応答に `Content-Security-Policy: frame-ancestors 'none'` を付ける。付け方は P1-1 で決める。`middleware/` にファイルを置くと、Void が静的ファイルも Worker に通す([ADR 0001](../adr/0001-use-void-auth.md) の「断る場所を `middleware/` から `hooks.before` に移した」)。グループの削除やメンバーを外す操作を、ほかのページの中で押させる攻撃(クリックジャッキング)を防ぐため。
 - 利用者や AI が入れた文字(品目名・売り場名・表示名・グループ名・料理名・AI の返事)は、Vue のテンプレートの `{{ }}` で出す。`v-html` は使わない([screen-rules §10](../guidelines/screen-rules.md#10-文言))。
 - ログイン後の戻り先(`redirect`)の確かめ方は [architecture](../guidelines/architecture.md#認証と権限)。
 
