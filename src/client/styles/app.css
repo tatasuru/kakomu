@@ -174,15 +174,15 @@
     background: inherit;
   }
 
-  body:has([data-composer]:focus-within) [data-tabbar] {
+  /* 入力欄にフォーカスが入っただけでは、何も動かさない。タップした瞬間に入力欄やタブが動くと、スクロールした後などに
+     iOS がキーボードを出さないことがある。キーボードが出て見えている範囲が縮んでから(data-keyboard-open、keyboardInset.ts)、
+     タブを外し、入力欄の位置を測って、見えている範囲の下端に届くだけ上げる(--keyboard-inset)。 */
+  [data-keyboard-open] [data-tabbar] {
     display: none;
   }
-  /* ホーム画面から開いた iOS では、キーボードを出したままスクロールすると、下の端がキーボードの裏になる。
-     入力欄の位置を測って、見えている範囲の下端に届くだけ上げる(--keyboard-inset、keyboardInset.ts)。 */
-  body:has([data-composer]:focus-within) [data-composer] {
+  [data-keyboard-open] [data-composer] {
     bottom: var(--keyboard-inset, 0px);
-    /* タブを隠して下げていた入力欄は、bottom が一度に変わるのに translate だけが動くと、画面の外から上がってくる。
-       入力を始めるときは動かさずに置く。入力を終えるときは、タブに合わせて下げる動きを残す。 */
+    /* 測った量で置くので、タブに合わせた translate と、その動きは外す。入力を終えるときは、タブに合わせて下げる動きを残す。 */
     translate: none;
     transition: none;
   }
