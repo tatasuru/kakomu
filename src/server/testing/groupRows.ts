@@ -1,5 +1,5 @@
 import { memberTable, organizationTable, userTable } from "@auth-schema";
-import { storeTable } from "@schema";
+import { groupInviteTable, joinAttemptTable, storeTable } from "@schema";
 import { db } from "void/db";
 
 /**
@@ -40,12 +40,19 @@ export async function insertMember(
   });
 }
 
-/** 表を空にして、人を2人(tatsu・other)入れる。グループと売り場を使うテストの beforeEach で呼ぶ。 */
-export async function resetGroupRows(): Promise<void> {
+/**
+ * 表を子から空にして、人を入れる(既定は tatsu・other の2人)。グループと売り場を使うテストの beforeEach で呼ぶ。
+ */
+export async function resetGroupRows(
+  userIds: ReadonlyArray<string> = ["tatsu", "other"],
+): Promise<void> {
+  await db.delete(joinAttemptTable);
+  await db.delete(groupInviteTable);
   await db.delete(storeTable);
   await db.delete(memberTable);
   await db.delete(organizationTable);
   await db.delete(userTable);
-  await insertUser("tatsu");
-  await insertUser("other");
+  for (const id of userIds) {
+    await insertUser(id);
+  }
 }
