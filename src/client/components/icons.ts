@@ -4,6 +4,9 @@ export const ICON_PATHS = {
   "arrow-left": "M19 12H5M11 6l-6 6 6 6",
   "arrow-right": "M5 12h14M13 6l6 6-6 6",
   "chevron-down": "M6 9l6 6 6-6",
+  "chevron-up": "M6 15l6-6 6 6",
+  // ドラッグのつまみ(6つの点)。キャンバスに無いので、半径1の円を 2px の線で描き、点を約4px にした。
+  grip: "M9 5a1 1 0 1 0 0 2a1 1 0 1 0 0-2M15 5a1 1 0 1 0 0 2a1 1 0 1 0 0-2M9 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2M15 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2M9 17a1 1 0 1 0 0 2a1 1 0 1 0 0-2M15 17a1 1 0 1 0 0 2a1 1 0 1 0 0-2",
 } as const satisfies Record<string, string>;
 
 export type IconName = keyof typeof ICON_PATHS;

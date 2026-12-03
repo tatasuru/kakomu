@@ -1,0 +1,360 @@
+<script setup lang="ts">
+import { useParams } from "@void/vue";
+import { FetchError, fetch } from "void/client";
+import { routeUrl } from "void/routes";
+import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from "vue";
+import AppButton from "../../../src/client/components/AppButton.vue";
+import AppHeader from "../../../src/client/components/AppHeader.vue";
+import AppIcon from "../../../src/client/components/AppIcon.vue";
+import { showToast } from "../../../src/client/toast";
+import { storeNameSchema } from "../../../src/shared/schemas";
+import { MAX_STORES, OTHER_STORE_NAME } from "../../../src/shared/stores";
+import type { Props } from "./stores.server";
+
+const props = defineProps<Props>();
+const params = useParams<"/g/[groupId]">();
+
+/** 画面の1行。key は Vue の行の目印で、保存済みの行は id、足したばかりの行は仮の値。 */
+type Row = { key: string; id?: string; name: string; visible: boolean };
+type SavedStore = Props["stores"][number];
+
+const toRows = (stores: ReadonlyArray<SavedStore>): Array<Row> =>
+  stores.map(({ id, name, visible }) => ({ key: id, id, name, visible }));
+const snapshot = (list: ReadonlyArray<Row>) =>
+  JSON.stringify(list.map(({ id, name, visible }) => [id, name.trim(), visible]));
+
+const title = `${props.groupName}の売り場`;
+const back = { href: routeUrl("/g/[groupId]", { params }), label: "リストに戻る" };
+
+const rows = ref<Array<Row>>(toRows(props.stores));
+const saved = ref(snapshot(rows.value));
+const dirty = computed(() => snapshot(rows.value) !== saved.value);
+const full = computed(() => rows.value.length >= MAX_STORES);
+
+let lastNewKey = 0;
+const draft = ref("");
+const draftError = ref("");
+/** 名前のエラーを出す行。項目を離れたときと保存を押したときに足す(screen-rules §5)。 */
+const checkedKeys = ref<Set<string>>(new Set());
+const visibleError = ref("");
+const saveError = ref("");
+const saving = ref(false);
+/** 並べ替えの結果を読み上げる文。 */
+const announcement = ref("");
+
+const NAME_EMPTY = "売り場の名前を入力してください。";
+const NAME_RESERVED = `「${OTHER_STORE_NAME}」は売り場の名前に使えません。`;
+const NAME_DUPLICATE = "同じ名前の売り場があります。";
+
+/** 名前のエラーの文。ほかの行(exceptKey 以外)と同じ名前も断る。 */
+function nameError(name: string, exceptKey?: string): string {
+  const trimmed = name.trim();
+  if (!trimmed) {
+    return NAME_EMPTY;
+  }
+  if (!storeNameSchema.safeParse(trimmed).success) {
+    return NAME_RESERVED;
+  }
+  const taken = rows.value.some((row) => row.key !== exceptKey && row.name.trim() === trimmed);
+  return taken ? NAME_DUPLICATE : "";
+}
+
+const rowError = (row: Row) => (checkedKeys.value.has(row.key) ? nameError(row.name, row.key) : "");
+
+function checkRow(key: string) {
+  checkedKeys.value = new Set(checkedKeys.value).add(key);
+}
+
+function toggleVisible(row: Row) {
+  if (row.visible && rows.value.filter((other) => other.visible).length <= 1) {
+    visibleError.value = "表示する売り場は1つ以上必要です。";
+    return;
+  }
+  visibleError.value = "";
+  row.visible = !row.visible;
+}
+
+function move(from: number, to: number) {
+  const next = [...rows.value];
+  const [row] = next.splice(from, 1);
+  if (!row || from === to) {
+    return;
+  }
+  next.splice(to, 0, row);
+  rows.value = next;
+  announcement.value = `${row.name.trim()}を${to + 1}番目に移しました。`;
+}
+
+/** 上へ・下へのボタン。端に着いて押した側のボタンが止まったら、反対側のボタンにフォーカスを移す。 */
+async function moveBy(index: number, delta: -1 | 1) {
+  const row = rows.value[index];
+  if (!row) {
+    return;
+  }
+  move(index, index + delta);
+  await nextTick();
+  const to = index + delta;
+  const atEnd = delta < 0 ? to === 0 : to === rows.value.length - 1;
+  if (atEnd) {
+    document.getElementById(`${delta < 0 ? "down" : "up"}-${row.key}`)?.focus();
+  }
+}
+
+// ドラッグはつまみの pointerdown から始め、window で指を追う。行を動かすと Vue が要素を付け直し、
+// 要素に付けたポインターのキャプチャが外れるため。つまみは touch-action: none で、スクロールにしない。
+const list = useTemplateRef<HTMLUListElement>("list");
+const draggingKey = ref<string | null>(null);
+
+function startDrag(event: PointerEvent, key: string) {
+  if (event.button !== 0) {
+    return;
+  }
+  event.preventDefault();
+  draggingKey.value = key;
+  window.addEventListener("pointermove", dragTo);
+  window.addEventListener("pointerup", endDrag);
+  window.addEventListener("pointercancel", endDrag);
+}
+
+/** 指より上に中心がある、ほかの行の数が、ドラッグしている行の行き先になる。 */
+function dragTo(event: PointerEvent) {
+  const from = rows.value.findIndex((row) => row.key === draggingKey.value);
+  if (from < 0 || !list.value) {
+    return;
+  }
+  const items = Array.from(list.value.querySelectorAll<HTMLElement>(":scope > li"));
+  const to = items.filter((item, index) => {
+    const { top, height } = item.getBoundingClientRect();
+    return index !== from && top + height / 2 < event.clientY;
+  }).length;
+  if (to !== from) {
+    move(from, to);
+  }
+}
+
+function endDrag() {
+  draggingKey.value = null;
+  window.removeEventListener("pointermove", dragTo);
+  window.removeEventListener("pointerup", endDrag);
+  window.removeEventListener("pointercancel", endDrag);
+}
+
+onBeforeUnmount(endDrag);
+
+function addStore() {
+  if (full.value) {
+    draftError.value = `売り場は${MAX_STORES}つまでです。`;
+    return;
+  }
+  draftError.value = nameError(draft.value);
+  if (draftError.value) {
+    return;
+  }
+  lastNewKey += 1;
+  rows.value = [
+    ...rows.value,
+    { key: `new-${lastNewKey}`, name: draft.value.trim(), visible: true },
+  ];
+  draft.value = "";
+}
+
+/** 保存できなければ、サーバーの文言(同時の変更)か、決まった文言を返す。 */
+async function requestSave(): Promise<{ stores: Array<SavedStore> } | { message: string }> {
+  try {
+    return await fetch("/api/g/[groupId]/stores", {
+      method: "PUT",
+      params,
+      body: {
+        stores: rows.value.map(({ id, name, visible }) =>
+          id ? { id, name, visible } : { name, visible },
+        ),
+      },
+    });
+  } catch (error) {
+    const message: unknown = error instanceof FetchError ? error.data?.message : undefined;
+    return {
+      message:
+        typeof message === "string"
+          ? message
+          : "売り場を保存できませんでした。もう一度お試しください。",
+    };
+  }
+}
+
+async function save() {
+  checkedKeys.value = new Set(rows.value.map((row) => row.key));
+  const invalid = rows.value.find((row) => nameError(row.name, row.key));
+  if (invalid) {
+    document.getElementById(`name-${invalid.key}`)?.focus();
+    return;
+  }
+  if (saving.value) {
+    return;
+  }
+  saving.value = true;
+  saveError.value = "";
+  const result = await requestSave();
+  saving.value = false;
+  if ("message" in result) {
+    saveError.value = result.message;
+    return;
+  }
+  rows.value = toRows(result.stores);
+  saved.value = snapshot(rows.value);
+  checkedKeys.value = new Set();
+  showToast("売り場を保存しました");
+}
+
+const arrowClass =
+  "inline-flex size-touch items-center justify-center rounded-full text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-disabled";
+</script>
+
+<!-- C5 / E5。並べ替え・名前・表示・追加は画面の中で変え、「保存する」でまとめて送る(キャンバスと同じ)。 -->
+<template>
+  <AppHeader band="navy" band-title="STORES" :title="title" :back="back">
+    <p class="text-body">
+      リストはここの順番で並びます。品目の振り分けも、表示中の売り場の中からAIが選びます。
+    </p>
+  </AppHeader>
+
+  <main class="flex flex-col gap-8 px-4 py-8 lg:max-w-3xl lg:px-8">
+    <section aria-labelledby="stores-title" class="flex flex-col gap-3">
+      <div class="flex items-baseline justify-between">
+        <h2 id="stores-title" class="text-heading">売り場</h2>
+        <span class="text-label-en">{{ rows.length }} / {{ MAX_STORES }}</span>
+      </div>
+
+      <ul ref="list" class="rounded-card bg-surface px-3">
+        <li
+          v-for="(row, index) in rows"
+          :key="row.key"
+          :class="{ 'bg-cream': draggingKey === row.key }"
+          class="flex flex-col border-b border-line py-1 last:border-b-0"
+        >
+          <div class="flex items-center gap-1">
+            <span
+              aria-hidden="true"
+              class="inline-flex size-touch shrink-0 cursor-grab touch-none items-center justify-center text-ink-muted select-none active:cursor-grabbing"
+              @pointerdown="startDrag($event, row.key)"
+            >
+              <AppIcon name="grip" :size="20" />
+            </span>
+            <div class="flex shrink-0 flex-col">
+              <button
+                :id="`up-${row.key}`"
+                type="button"
+                :disabled="index === 0"
+                :aria-label="`${row.name}を上へ`"
+                :class="arrowClass"
+                @click="moveBy(index, -1)"
+              >
+                <AppIcon name="chevron-up" :size="16" />
+              </button>
+              <button
+                :id="`down-${row.key}`"
+                type="button"
+                :disabled="index === rows.length - 1"
+                :aria-label="`${row.name}を下へ`"
+                :class="arrowClass"
+                @click="moveBy(index, 1)"
+              >
+                <AppIcon name="chevron-down" :size="16" />
+              </button>
+            </div>
+            <label class="min-w-0 flex-1">
+              <span class="sr-only">売り場の名前</span>
+              <input
+                :id="`name-${row.key}`"
+                v-model="row.name"
+                type="text"
+                maxlength="12"
+                autocomplete="off"
+                :aria-invalid="rowError(row) ? 'true' : undefined"
+                :aria-describedby="rowError(row) ? `name-error-${row.key}` : undefined"
+                :class="row.visible ? 'text-ink' : 'text-ink-muted'"
+                class="h-touch w-full rounded-pill bg-transparent px-2 text-item focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                @blur="checkRow(row.key)"
+                @input="checkedKeys.delete(row.key)"
+              />
+            </label>
+            <button
+              type="button"
+              role="switch"
+              :aria-checked="row.visible"
+              :aria-label="`${row.name}をリストに表示する`"
+              class="inline-flex h-touch w-13 shrink-0 items-center justify-center rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+              @click="toggleVisible(row)"
+            >
+              <!-- 表示中は ink の地に白いつまみが右、非表示は ink の枠だけでつまみが左。色だけで状態を伝えない。 -->
+              <span
+                :class="row.visible ? 'bg-ink' : 'bg-surface'"
+                class="relative h-6.5 w-11 rounded-pill border-control border-ink transition-colors duration-150"
+              >
+                <span
+                  :class="row.visible ? 'translate-x-4.5 bg-surface' : 'translate-x-0 bg-ink'"
+                  class="absolute top-0.5 left-0.5 size-4.5 rounded-full transition-transform duration-150"
+                />
+              </span>
+            </button>
+          </div>
+          <p
+            v-if="rowError(row)"
+            :id="`name-error-${row.key}`"
+            role="alert"
+            class="px-2 pb-2 text-body text-error"
+          >
+            {{ rowError(row) }}
+          </p>
+        </li>
+      </ul>
+      <p v-if="visibleError" role="alert" class="text-body text-error">{{ visibleError }}</p>
+      <p class="text-caption text-ink-muted">
+        非表示にした売り場の品目は、リストの「{{
+          OTHER_STORE_NAME
+        }}」に出ます。名前はタップして直せます。
+      </p>
+      <p role="status" class="sr-only">{{ announcement }}</p>
+    </section>
+
+    <form novalidate class="flex flex-col gap-2" @submit.prevent="addStore">
+      <label for="new-store" class="flex items-baseline gap-2">
+        <span class="text-label-en">ADD STORE</span>
+        <span class="text-caption text-ink-muted">売り場を追加</span>
+      </label>
+      <div class="flex items-center gap-2">
+        <input
+          id="new-store"
+          v-model="draft"
+          type="text"
+          maxlength="12"
+          autocomplete="off"
+          placeholder="例: コストコ、八百屋"
+          :disabled="full"
+          :aria-invalid="draftError ? 'true' : undefined"
+          :aria-describedby="draftError ? 'new-store-error' : undefined"
+          class="h-input min-w-0 flex-1 rounded-pill border-control border-ink bg-surface px-6 text-item text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:border-disabled disabled:bg-line disabled:text-ink-muted"
+          @input="draftError = ''"
+        />
+        <AppButton variant="secondary" type="submit" label="追加" :disabled="full" />
+      </div>
+      <p v-if="draftError" id="new-store-error" role="alert" class="text-body text-error">
+        {{ draftError }}
+      </p>
+      <p v-else-if="full" class="text-caption text-ink-muted">
+        売り場は{{ MAX_STORES }}つまでです。
+      </p>
+    </form>
+
+    <div class="flex flex-col gap-2">
+      <AppButton
+        variant="primary"
+        :label="dirty ? '保存する' : '保存済み'"
+        busy-label="保存しています…"
+        :busy="saving"
+        :disabled="!dirty"
+        @click="save"
+      />
+      <p v-if="saveError" role="alert" class="text-body text-error">{{ saveError }}</p>
+    </div>
+  </main>
+</template>
