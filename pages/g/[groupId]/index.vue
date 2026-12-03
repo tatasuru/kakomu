@@ -81,9 +81,9 @@ onMounted(() => {
       list.receive(items);
       forgetPages();
     },
-    // 読み直した品目は watch で list に入る。その後に、読み直す間に届いた通知を当てる。
+    // 読み直した品目は watch で list に入り、その後に読み直す間の通知を当てる。同じ画面なので切り替えの動きは付けない。
     reload: async () => {
-      await router.refresh();
+      await router.refresh({ viewTransition: false });
       await nextTick();
     },
     stale: Date.now() - props.loadedAt > STALE_AFTER_MS,
