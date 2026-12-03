@@ -1,5 +1,5 @@
 import { itemMemoryTable, itemTable, storeTable } from "@schema";
-import { and, db, eq } from "void/db";
+import { db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MAX_STORES } from "../shared/stores";
 import type { SaveStoresRequest } from "../shared/schemas";
@@ -245,13 +245,9 @@ describe("saveStores", () => {
   });
 });
 
-const kindOf = async (name: string) =>
-  (
-    await db
-      .select({ kind: storeTable.kind })
-      .from(storeTable)
-      .where(and(eq(storeTable.groupId, "home"), eq(storeTable.name, name)))
-  )[0]?.kind;
+/** 売り場の名前ごとの kind。 */
+const kinds = async () =>
+  Object.fromEntries((await listStores("home")).map((store) => [store.name, store.kind]));
 
 describe("saveStores の kind", () => {
   beforeEach(async () => {
@@ -274,8 +270,7 @@ describe("saveStores の kind", () => {
     );
 
     expect(result.ok).toBe(true);
-    expect(await kindOf("スーパー")).toBe("supermarket");
-    expect(await kindOf("八百屋")).toBeNull();
+    expect(await kinds()).toMatchObject({ スーパー: "supermarket", 八百屋: null });
   });
 
   it("同じ kind の売り場が残っていれば、足した行の kind は null", async () => {
@@ -289,7 +284,17 @@ describe("saveStores の kind", () => {
     );
 
     expect(result.ok).toBe(true);
-    expect(await kindOf("イオン")).toBe("supermarket");
-    expect(await kindOf("スーパー")).toBeNull();
+    expect(await kinds()).toMatchObject({ イオン: "supermarket", スーパー: null });
+  });
+
+  it("送った kind にする。同じ種類の売り場が2つになってもよい", async () => {
+    const sent = [
+      { id: ids[a], name: "スーパー", kind: "supermarket", visible: true },
+      { id: ids[b], name: "ドラッグストア", kind: null, visible: true },
+      { name: "コストコ", kind: "supermarket", visible: true },
+      { id: ids[c], name: "ネット通販", kind: "online", visible: true },
+    ] as const;
+
+    expect(await saveStores("home", [...sent], NOW)).toMatchObject({ ok: true, stores: sent });
   });
 });

@@ -11,20 +11,32 @@ import AppIcon from "../../../src/client/components/AppIcon.vue";
 import { TEXT_FIELD_CLASS } from "../../../src/client/formStyles";
 import { showToast } from "../../../src/client/toast";
 import { storeNameSchema } from "../../../src/shared/schemas";
-import { MAX_STORES, OTHER_STORE_NAME } from "../../../src/shared/stores";
+import {
+  MAX_STORES,
+  OTHER_STORE_NAME,
+  STORE_KIND_NAMES,
+  STORE_KINDS,
+} from "../../../src/shared/stores";
+import type { StoreKind } from "../../../src/shared/stores";
 import type { Props } from "./stores.server";
 
 const props = defineProps<Props>();
 const params = useParams<"/g/[groupId]">();
 
 /** 画面の1行。key は Vue の行の目印で、保存済みの行は id、足したばかりの行は仮の値。 */
-type Row = { key: string; id?: string; name: string; visible: boolean };
+type Row = { key: string; id?: string; name: string; kind: StoreKind | null; visible: boolean };
 type SavedStore = Props["stores"][number];
 
 const toRows = (stores: ReadonlyArray<SavedStore>): Array<Row> =>
-  stores.map(({ id, name, visible }) => ({ key: id, id, name, visible }));
+  stores.map(({ id, name, kind, visible }) => ({ key: id, id, name, kind, visible }));
 const snapshot = (list: ReadonlyArray<Row>) =>
-  JSON.stringify(list.map(({ id, name, visible }) => [id, name.trim(), visible]));
+  JSON.stringify(list.map(({ id, name, kind, visible }) => [id, name.trim(), kind, visible]));
+
+/** 種類の選択肢。種類はリストの英字の見出し(SUPERMARKET など)と辞書の振り分けに使う。 */
+const KIND_OPTIONS: ReadonlyArray<{ kind: StoreKind | null; label: string }> = [
+  ...STORE_KINDS.map((kind) => ({ kind, label: STORE_KIND_NAMES[kind] })),
+  { kind: null, label: "種類なし" },
+];
 
 const title = `${props.groupName}のお店`;
 // 売り場の編集の入り口はメンバーの画面(C4)とサイドバーなので、戻る先は C4 にする。
@@ -42,6 +54,7 @@ const full = computed(() => rows.value.length >= MAX_STORES);
 
 let lastNewKey = 0;
 const draft = ref("");
+const draftKind = ref<StoreKind | null>(null);
 const draftError = ref("");
 /** 名前のエラーを出す行。項目を離れたときと保存を押したときに足す(screen-rules §5)。 */
 const checkedKeys = ref<Set<string>>(new Set());
@@ -219,9 +232,10 @@ function addStore() {
   lastNewKey += 1;
   rows.value = [
     ...rows.value,
-    { key: `new-${lastNewKey}`, name: draft.value.trim(), visible: true },
+    { key: `new-${lastNewKey}`, name: draft.value.trim(), kind: draftKind.value, visible: true },
   ];
   draft.value = "";
+  draftKind.value = null;
 }
 
 /** 保存できなければ、サーバーの文言(同時の変更)か、決まった文言を返す。 */
@@ -231,8 +245,8 @@ async function requestSave(): Promise<{ stores: Array<SavedStore> } | { message:
       method: "PUT",
       params,
       body: {
-        stores: rows.value.map(({ id, name, visible }) =>
-          id ? { id, name, visible } : { name, visible },
+        stores: rows.value.map(({ id, name, kind, visible }) =>
+          id ? { id, name, kind, visible } : { name, kind, visible },
         ),
         deletedIds: savedStores.value
           .filter((store) => !rows.value.some((row) => row.id === store.id))
@@ -336,38 +350,57 @@ const arrowClass =
             <!-- 名前は押すと直せる。点線の下線と鉛筆のボタンをいつも出し、ホバーに頼らずに伝える。
                  隠した span に同じ名前を入れて欄の幅を名前に合わせ、鉛筆を名前のすぐ後ろに置く。
                  欄の既定の幅(size)が列を広げないよう、size は 1 にする。 -->
-            <div class="flex min-w-0 flex-1 items-center">
-              <label class="grid h-touch min-w-0 cursor-text items-center">
-                <span class="sr-only">お店の名前</span>
-                <span
-                  aria-hidden="true"
-                  class="invisible col-start-1 row-start-1 overflow-hidden pr-1 text-item whitespace-pre"
-                  >{{ row.name || " " }}</span
+            <div class="flex min-w-0 flex-1 flex-col items-start">
+              <div class="flex max-w-full min-w-0 items-center">
+                <label class="grid h-touch min-w-0 cursor-text items-center">
+                  <span class="sr-only">お店の名前</span>
+                  <span
+                    aria-hidden="true"
+                    class="invisible col-start-1 row-start-1 overflow-hidden pr-1 text-item whitespace-pre"
+                    >{{ row.name || " " }}</span
+                  >
+                  <input
+                    :id="`name-${row.key}`"
+                    :value="row.name"
+                    type="text"
+                    size="1"
+                    maxlength="12"
+                    autocomplete="off"
+                    :aria-invalid="rowError(row) ? 'true' : undefined"
+                    :aria-describedby="rowError(row) ? `name-error-${row.key}` : undefined"
+                    :class="row.visible ? 'text-ink' : 'text-ink-muted'"
+                    class="col-start-1 row-start-1 h-8 w-full min-w-0 border-b border-dashed border-ink-muted bg-transparent text-item focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                    @blur="checkRow(row.key)"
+                    @input="onNameInput(row, $event)"
+                  />
+                </label>
+                <!-- 左の 8px は名前の欄と重なるが、どちらを押しても名前の欄に入るので困らない。 -->
+                <button
+                  type="button"
+                  :aria-label="`${row.name}の名前を変える`"
+                  class="-ml-2 inline-flex size-touch shrink-0 items-center justify-center rounded-full text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  @click="editName(row.key)"
                 >
-                <input
-                  :id="`name-${row.key}`"
-                  :value="row.name"
-                  type="text"
-                  size="1"
-                  maxlength="12"
-                  autocomplete="off"
-                  :aria-invalid="rowError(row) ? 'true' : undefined"
-                  :aria-describedby="rowError(row) ? `name-error-${row.key}` : undefined"
-                  :class="row.visible ? 'text-ink' : 'text-ink-muted'"
-                  class="col-start-1 row-start-1 h-8 w-full min-w-0 border-b border-dashed border-ink-muted bg-transparent text-item focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                  @blur="checkRow(row.key)"
-                  @input="onNameInput(row, $event)"
+                  <AppIcon name="pencil" :size="16" />
+                </button>
+              </div>
+              <!-- 種類はリストの英字の見出しになる。選べる数が少ないので、端末の選択の UI に任せる。 -->
+              <label class="relative inline-flex h-touch items-center">
+                <span class="sr-only">{{ row.name }}の種類</span>
+                <select
+                  v-model="row.kind"
+                  class="h-8 appearance-none rounded-pill border-control border-line bg-surface pr-8 pl-3 text-body text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                >
+                  <option v-for="option in KIND_OPTIONS" :key="option.label" :value="option.kind">
+                    {{ option.label }}
+                  </option>
+                </select>
+                <AppIcon
+                  name="chevron-down"
+                  :size="16"
+                  class="pointer-events-none absolute right-2.5 text-ink-muted"
                 />
               </label>
-              <!-- 左の 8px は名前の欄と重なるが、どちらを押しても名前の欄に入るので困らない。 -->
-              <button
-                type="button"
-                :aria-label="`${row.name}の名前を変える`"
-                class="-ml-2 inline-flex size-touch shrink-0 items-center justify-center rounded-full text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                @click="editName(row.key)"
-              >
-                <AppIcon name="pencil" :size="16" />
-              </button>
             </div>
             <!-- スマホでは表示と削除を縦に重ね、行の幅を名前に残す。上へ・下へと同じ高さに収まる。 -->
             <div class="flex shrink-0 flex-col lg:flex-row lg:items-center">
@@ -415,7 +448,8 @@ const arrowClass =
       <p class="text-caption text-ink-muted">
         非表示にしたお店と消したお店の品目は、リストの「{{
           OTHER_STORE_NAME
-        }}」に出ます。名前はタップして直せます。
+        }}」に出ます。名前はタップして直せます。種類を選ぶと、リストの見出しに英字(SUPERMARKET
+        など)が出ます。
       </p>
       <p role="status" class="sr-only">{{ announcement }}</p>
     </section>
@@ -441,6 +475,25 @@ const arrowClass =
           @input="draftError = ''"
         />
         <AppButton variant="secondary" type="submit" label="追加" :disabled="full" />
+      </div>
+      <div role="radiogroup" aria-label="追加するお店の種類" class="flex flex-wrap gap-2">
+        <button
+          v-for="option in KIND_OPTIONS"
+          :key="option.label"
+          type="button"
+          role="radio"
+          :aria-checked="draftKind === option.kind"
+          :disabled="full"
+          :class="
+            draftKind === option.kind
+              ? 'border-ink bg-ink text-ink-inverse'
+              : 'border-ink bg-transparent text-ink'
+          "
+          class="min-h-touch rounded-pill border-control px-4 text-body focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:border-disabled disabled:text-ink-muted"
+          @click="draftKind = option.kind"
+        >
+          {{ option.label }}
+        </button>
       </div>
       <p v-if="draftError" id="new-store-error" role="alert" class="text-body text-error">
         {{ draftError }}

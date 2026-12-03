@@ -194,14 +194,14 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 | id | text PK | |
 | group_id | text FK → organization.id(cascade) | |
 | name | text | 1〜12文字。グループの中で重複不可。「その他」は使えない(§8.1) |
-| kind | text null | 初期の売り場の種類(`supermarket` / `drugstore` / `hundred_yen` / `home_center` / `online`)。自分で足した売り場は null。名前を変えても kind は残る |
+| kind | text null | 売り場の種類(`supermarket` / `drugstore` / `hundred_yen` / `home_center` / `online`)。null は種類なし。初期の売り場は作るときに入り、売り場の編集(C5)でどの売り場にも選べる。同じ種類の売り場がいくつあってもよい。名前を変えても kind は残る |
 | position | integer | 並び順。0 から |
 | visible | integer(bool) | 表示するか。グループの中で1つ以上は true |
 | created_at | integer | |
 
 - 1つのグループに8つまで(F-5.2)。上限と「表示は1つ以上」はサーバーで確かめる。
 - 売り場は消せる(2026-12-03 に足した。初期の5つを使うと、自分で足せる売り場が3つまでになるため)。消すのは保存の body の `deletedIds` に書かれた行だけで、消した売り場の品目は `item.store_id`・`item_memory.store_id` を null にして「その他」に移す(cascade に頼らず、同じ `db.batch` の中で行う)。
-- 消した初期の売り場を同じ名前で足し直すと、同じ kind の売り場がほかに無ければ kind を戻す。
+- 保存の body の行に kind があれば、その種類にする(2026-12-04 に足した。自分で足したコストコに SUPERMARKET の見出しを出すため)。kind を送らない古い画面の保存では、保存済みの行の kind を変えず、消した初期の売り場を同じ名前で足し直したときだけ、同じ kind の売り場がほかに無ければ kind を戻す。
 
 **item**(リストの品目。F-3・F-4)
 

@@ -73,6 +73,7 @@ export const storeIdSchema = z.string().min(1).max(64);
  * PUT /api/g/:groupId/stores の body。売り場の全部を、並べたい順に送る(F-5.1・F-5.2)。
  * id の無い行は新しい売り場。8つまで、表示は1つ以上、名前と id は重ねない。
  * 消す売り場は deletedIds に id で書く。stores に無いだけの行は消さない(ほかの人が同時に足した行を消さないため)。
+ * kind は売り場の種類(null は種類なし)。省くと、保存済みの行は変えず、足す行は名前から決める(kind を送らない古い画面のため)。
  */
 export const saveStoresRequestSchema = z
   .object({
@@ -82,6 +83,7 @@ export const saveStoresRequestSchema = z
           .object({
             id: storeIdSchema.optional(),
             name: storeNameSchema,
+            kind: z.enum(STORE_KINDS).nullable().optional(),
             visible: z.boolean(),
           })
           .strict(),
