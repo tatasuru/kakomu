@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { parseInviteCode } from "./inviteCode";
 import { MAX_STORES, OTHER_STORE_NAME, STORE_KINDS } from "./stores";
+import { QUANTITY_MAX, UNITS } from "./units";
 
 /**
  * メールアドレス。前後の空白を取り、小文字にそろえてから形を確かめる。
@@ -64,6 +65,9 @@ export const storeNameSchema = z
   .max(12)
   .refine((name) => name !== OTHER_STORE_NAME);
 
+/** 画面から受け取る売り場の id。同じグループの売り場かは、サーバーが確かめる(設計 §6.6)。 */
+export const storeIdSchema = z.string().min(1).max(64);
+
 /**
  * PUT /api/g/:groupId/stores の body。売り場の全部を、並べたい順に送る(F-5.1・F-5.2)。
  * id の無い行は新しい売り場。8つまで、表示は1つ以上、名前と id は重ねない。
@@ -74,7 +78,7 @@ export const saveStoresRequestSchema = z
       .array(
         z
           .object({
-            id: z.string().min(1).max(64).optional(),
+            id: storeIdSchema.optional(),
             name: storeNameSchema,
             visible: z.boolean(),
           })
@@ -92,3 +96,50 @@ export const saveStoresRequestSchema = z
   .strict();
 
 export type SaveStoresRequest = z.infer<typeof saveStoresRequestSchema>;
+
+/** 品目の状態(設計 §5.1 の item.status)。 */
+export const ITEM_STATUSES = ["to_buy", "purchased"] as const;
+
+export type ItemStatus = (typeof ITEM_STATUSES)[number];
+
+/** 品目の名前(設計 §5.1 の item.name)。前後の空白を取ってから数える。 */
+export const itemNameSchema = z.string().trim().min(1).max(40);
+
+/** 品目の数量。0 より大きく、0.5刻み(設計 §5.1 の item.quantity)。 */
+export const quantitySchema = z.number().positive().max(QUANTITY_MAX).multipleOf(0.5);
+
+/** 品目の単位。空文字は「なし」(設計 §6.4)。 */
+export const unitSchema = z.enum(UNITS);
+
+/** 「×N」の上限(F-4.2)。 */
+export const ITEM_MULTIPLIER_MAX = 99;
+
+/**
+ * POST /api/g/:groupId/items の body(F-3.1・F-4)。id は画面が `crypto.randomUUID()` でつくる(設計 §6.6)。
+ * 数と単位は入力から読み取れたときだけ送り、無ければサーバーが覚えた品目・辞書・AI の既定を使う。
+ * `multiplier` は「×N」。数(無ければ既定の数)に掛ける(設計 §6.4)。
+ * 売り場・作った人・時刻・`assignedBy` はサーバーが決める。
+ */
+export const addItemRequestSchema = z
+  .object({
+    id: z.uuid(),
+    name: itemNameSchema,
+    quantity: quantitySchema.optional(),
+    unit: unitSchema.optional(),
+    multiplier: z.int().min(1).max(ITEM_MULTIPLIER_MAX).optional(),
+  })
+  .strict();
+
+export type AddItemRequest = z.infer<typeof addItemRequestSchema>;
+
+/**
+ * PATCH /api/g/:groupId/items/:id の body(設計 §6.6 の表)。1回に変えるのは、状態・売り場・数量のどれか1つ。
+ * `storeId: null` は「その他」。買った人・時刻・`updatedAt` はサーバーが入れる。
+ */
+export const updateItemRequestSchema = z.union([
+  z.object({ status: z.enum(ITEM_STATUSES) }).strict(),
+  z.object({ storeId: storeIdSchema.nullable() }).strict(),
+  z.object({ quantity: quantitySchema, unit: unitSchema }).strict(),
+]);
+
+export type UpdateItemRequest = z.infer<typeof updateItemRequestSchema>;
