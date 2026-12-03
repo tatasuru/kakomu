@@ -7,6 +7,11 @@ export function jstDayStart(now: number): number {
   return Math.floor((now + JST_OFFSET_MS) / DAY_MS) * DAY_MS - JST_OFFSET_MS;
 }
 
+/** `now` の JST の日を `YYYY-MM-DD` で返す。 */
+export function jstDay(now: number): string {
+  return new Date(now + JST_OFFSET_MS).toISOString().slice(0, 10);
+}
+
 /** `now` の JST の月を `YYYY-MM` で返す。 */
 export function jstMonth(now: number): string {
   return new Date(now + JST_OFFSET_MS).toISOString().slice(0, 7);

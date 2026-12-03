@@ -12,6 +12,7 @@
 
 - テストは `tests/` か、対象の横の `src/**/*.test.ts` に置く。`routes/` と `pages/` に置かない(ルートになるため。`node_modules/void/docs/guide/testing.md`)。
 - `void/db`・`void/kv` などのバインディングは `vi.mock()` で差し替える(Void のテストは Node で動き、Worker も migration も起動しない)。
+- 上限のように SQL の条件で決まる処理は、`void/db` の `db` を `src/server/testing/sqliteD1.ts` の `createSqliteDb` に差し替えて、migration を当てた本物の SQLite で試す(`src/server/loginCode.test.ts`)。この db は1文ごとにほかの要求へ順番を譲る。そのため、`Promise.all` で同時に送るテストでは、読んでから書く実装が上限を超え、テストが落ちる。
 - AI は呼ばない。AI SDK の `MockLanguageModel`(`ai/test`)で返事を差し替える。名前は導入するバージョンで確かめる。
 - メールは呼ばない。`src/server/email.ts` の送信関数を差し替え、件名と本文に6桁のコードが入ることを確かめる。
 

@@ -10,5 +10,5 @@
     "types": ["void/env"],
     "jsx": "preserve"
   },
-  "include": ["src", "pages", "routes", "middleware", "crons", "queues", "db"]
+  "include": ["env.ts", "auth.ts", "src", "pages", "routes", "middleware", "crons", "queues", "db"]
 }
