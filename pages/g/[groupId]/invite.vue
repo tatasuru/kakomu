@@ -104,8 +104,8 @@ async function reissue() {
     </p>
   </AppHeader>
 
-  <main class="flex flex-col gap-8 px-4 pt-8 pb-8 lg:px-12 lg:pt-12">
-    <div class="flex w-full max-w-xl flex-col gap-8">
+  <main class="flex flex-col gap-8 px-4 pt-8 pb-8 lg:max-w-3xl lg:px-8">
+    <div class="flex w-full max-w-xl flex-col gap-8 lg:max-w-none">
       <section
         aria-labelledby="code-title"
         class="flex flex-col items-center gap-2 rounded-card bg-surface px-4 pt-8 pb-6"

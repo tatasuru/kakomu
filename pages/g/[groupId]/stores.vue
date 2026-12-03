@@ -285,7 +285,9 @@ const arrowClass =
     </p>
   </AppHeader>
 
-  <main class="flex flex-col gap-8 px-4 py-8 lg:max-w-3xl lg:px-8">
+  <main
+    class="flex flex-col gap-8 px-4 py-8 lg:max-w-3xl lg:px-8 lg:**:scroll-mb-[calc(var(--spacing-button)+var(--spacing)*10)]"
+  >
     <section aria-labelledby="stores-title" class="flex flex-col gap-3">
       <div class="flex items-baseline justify-between">
         <h2 id="stores-title" class="text-heading">お店</h2>
@@ -443,7 +445,7 @@ const arrowClass =
       <p v-else-if="full" class="text-caption text-ink-muted">お店は{{ MAX_STORES }}つまでです。</p>
     </form>
 
-    <div class="flex flex-col gap-2">
+    <div class="flex flex-col gap-2 lg:sticky lg:bottom-0 lg:bg-cream lg:pt-4 lg:pb-6">
       <AppButton
         variant="primary"
         :label="dirty ? '保存する' : '保存済み'"
