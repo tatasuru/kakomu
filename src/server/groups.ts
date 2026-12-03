@@ -124,6 +124,30 @@ export async function deleteGroup(groupId: string): Promise<void> {
   ]);
 }
 
+/** グループの名前と、メンバー(入った順)。メンバーかは呼ぶ側が requireMember で確かめておく。 */
+export async function groupWithMembers(groupId: string): Promise<{
+  name: string;
+  members: Array<{ userId: string; displayName: string | null; role: string }>;
+}> {
+  const [group] = await db
+    .select({ name: organizationTable.name })
+    .from(organizationTable)
+    .where(eq(organizationTable.id, groupId));
+  if (!group) {
+    throw new Error("groups: メンバーを確かめた後に、グループが見つからない");
+  }
+  const members = await db
+    .select({
+      userId: memberTable.userId,
+      displayName: memberTable.displayName,
+      role: memberTable.role,
+    })
+    .from(memberTable)
+    .where(eq(memberTable.organizationId, groupId))
+    .orderBy(asc(memberTable.createdAt), asc(memberTable.id));
+  return { name: group.name, members };
+}
+
 /**
  * `/` の行き先のグループ。セッションのアクティブなグループにまだ入っていればそれ、
  * 抜けた・消えたなら最初に入ったグループ、1つも無ければ null。

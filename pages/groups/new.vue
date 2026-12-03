@@ -1,17 +1,18 @@
 <script setup lang="ts">
-import { Link } from "@void/vue";
 import { FetchError, fetch } from "void/client";
 import { routeUrl } from "void/routes";
-import { nextTick, ref, useTemplateRef } from "vue";
+import { ref } from "vue";
 import AppButton from "../../src/client/components/AppButton.vue";
-import AppIcon from "../../src/client/components/AppIcon.vue";
 import BandFrame from "../../src/client/components/BandFrame.vue";
+import GroupResultCard from "../../src/client/components/GroupResultCard.vue";
+import JoinGroupForm from "../../src/client/components/JoinGroupForm.vue";
+import { TEXT_FIELD_CLASS } from "../../src/client/formStyles";
 import { displayNameSchema, groupNameSchema } from "../../src/shared/schemas";
 import { STORE_KIND_NAMES, STORE_KINDS } from "../../src/shared/stores";
 import type { StoreKind } from "../../src/shared/stores";
 import type { Props } from "./new.server";
 
-const { groupCount, maxGroups } = defineProps<Props>();
+const { groupCount, maxGroups, inviteCode, userName } = defineProps<Props>();
 
 const lead = `グループは、家族や夫婦で1つの買い物リストを共有する単位です。つくった人がオーナー、招待で入った人がメンバーになります。つくる・参加するを合わせて、1人${maxGroups}つまで持てます(いま ${groupCount} / ${maxGroups})。`;
 // グループが1つでもあれば、`/` が最後に開いたグループのリストへ送る。
@@ -21,6 +22,21 @@ const limitMessage =
   groupCount >= maxGroups
     ? `グループは1人${maxGroups}つまでです。ほかのグループから抜けると、新しくつくれます。`
     : "";
+
+type Tab = "create" | "join";
+const TABS: ReadonlyArray<{ id: Tab; label: string }> = [
+  { id: "create", label: "グループをつくる" },
+  { id: "join", label: "招待で参加する" },
+];
+// 招待リンク(/join/:code)から来たら、参加のタブを開く。
+const tab = ref<Tab>(inviteCode === null ? "create" : "join");
+const tabButtons = ref<Array<HTMLButtonElement>>([]);
+
+/** タブは ← → で移る(WAI-ARIA の tabs)。2つなので、どちらの向きでももう一方へ移る。 */
+function switchTabByKey() {
+  tab.value = tab.value === "create" ? "join" : "create";
+  tabButtons.value[TABS.findIndex(({ id }) => id === tab.value)]?.focus();
+}
 
 const name = ref("");
 const nameError = ref("");
@@ -32,7 +48,6 @@ const submitError = ref("");
 const creating = ref(false);
 /** つくったグループ。入ったら、フォームを止めて結果のカードを出す(F-2.9)。 */
 const created = ref<{ groupId: string; name: string } | null>(null);
-const resultCard = useTemplateRef<HTMLElement>("resultCard");
 
 const NAME_ERROR = "グループの名前を入力してください。";
 const DISPLAY_NAME_ERROR = "表示名を入力してください。";
@@ -98,10 +113,6 @@ async function create() {
     return;
   }
   created.value = { groupId: result.groupId, name: name.value.trim() };
-  await nextTick();
-  const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  // 帯は上に貼り付いているので、カードを画面の中ほどに出す。
-  resultCard.value?.scrollIntoView({ behavior: reduceMotion ? "auto" : "smooth", block: "center" });
 }
 
 /** 売り場のチップの色。つくった後に止めても、どれを選んだかが分かるよう、選んだものは濃く残す。 */
@@ -114,17 +125,66 @@ function chipClass(kind: StoreKind): string {
   }
   return pressed ? "border-ink bg-ink text-ink-inverse" : "border-ink bg-transparent text-ink";
 }
-
-const inputClass =
-  "h-input rounded-pill border-control border-ink bg-surface px-6 text-item text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:border-disabled disabled:bg-line disabled:text-ink-muted";
 </script>
 
-<!-- C2 / E2 のつくる側。参加(コードを入れる側)は P1-3 で足す。 -->
+<!-- C2 / E2。つくる・参加するをタブで切り替える。参加の側は JoinGroupForm。 -->
 <template>
-  <BandFrame band="turquoise" band-title="GROUP" title="グループをつくる" :lead="lead" :back="back">
+  <BandFrame
+    band="turquoise"
+    band-title="GROUP"
+    title="グループをつくる・参加する"
+    :lead="lead"
+    :back="back"
+  >
     <p v-if="limitMessage" class="rounded-card bg-surface p-4 text-body">{{ limitMessage }}</p>
 
-    <form v-else novalidate class="flex flex-col gap-6" @submit.prevent="create">
+    <div
+      v-if="!limitMessage"
+      role="tablist"
+      aria-label="はじめ方"
+      class="flex justify-center gap-2"
+      @keydown.left.prevent="switchTabByKey"
+      @keydown.right.prevent="switchTabByKey"
+    >
+      <button
+        v-for="item in TABS"
+        :id="`tab-${item.id}`"
+        ref="tabButtons"
+        :key="item.id"
+        type="button"
+        role="tab"
+        :aria-selected="tab === item.id"
+        :aria-controls="`panel-${item.id}`"
+        :tabindex="tab === item.id ? 0 : -1"
+        :class="tab === item.id ? 'bg-ink text-ink-inverse' : 'bg-transparent text-ink'"
+        class="min-h-touch rounded-pill border-control border-ink px-5 text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        @click="tab = item.id"
+      >
+        {{ item.label }}
+      </button>
+    </div>
+
+    <!-- 切り替えても入力が消えないよう、どちらのタブも v-show で残す。 -->
+    <div
+      v-if="!limitMessage"
+      v-show="tab === 'join'"
+      id="panel-join"
+      role="tabpanel"
+      aria-labelledby="tab-join"
+    >
+      <JoinGroupForm :initial-code="inviteCode" :initial-display-name="userName" />
+    </div>
+
+    <form
+      v-if="!limitMessage"
+      v-show="tab === 'create'"
+      id="panel-create"
+      role="tabpanel"
+      aria-labelledby="tab-create"
+      novalidate
+      class="flex flex-col gap-6"
+      @submit.prevent="create"
+    >
       <div class="flex flex-col gap-2">
         <label for="group-name" class="flex items-baseline gap-2">
           <span class="text-label-en">GROUP NAME</span>
@@ -140,7 +200,7 @@ const inputClass =
           :disabled="created !== null"
           :aria-invalid="nameError ? 'true' : undefined"
           :aria-describedby="nameError ? 'group-name-error' : undefined"
-          :class="inputClass"
+          :class="TEXT_FIELD_CLASS"
           @blur="name && checkName()"
           @input="nameError = ''"
         />
@@ -164,7 +224,7 @@ const inputClass =
           :disabled="created !== null"
           :aria-invalid="displayNameError ? 'true' : undefined"
           :aria-describedby="displayNameError ? 'display-name-error' : undefined"
-          :class="inputClass"
+          :class="TEXT_FIELD_CLASS"
           @blur="displayName && checkDisplayName()"
           @input="displayNameError = ''"
         />
@@ -215,32 +275,20 @@ const inputClass =
       />
       <p v-if="submitError" role="alert" class="text-body text-error">{{ submitError }}</p>
 
-      <div
+      <GroupResultCard
         v-if="created"
-        ref="resultCard"
-        role="status"
-        class="flex flex-col gap-4 rounded-card bg-navy p-6 text-ink-inverse"
-      >
-        <div class="flex flex-col gap-1">
-          <span class="text-label-en">GROUP READY!</span>
-          <p class="text-heading">「{{ created.name }}」ができました</p>
-        </div>
-        <p class="text-body">
-          あなたがオーナーです。次は家族やパートナーを招待して、同じリストを使いましょう。
-        </p>
-        <!-- 招待の画面(C3)は P1-3 で作る。できたら、主の行き先を「メンバーを招待する」に替える。 -->
-        <Link
-          :href="routeUrl('/g/[groupId]', { params: { groupId: created.groupId } })"
-          class="flex min-h-button items-center justify-between gap-3 rounded-pill bg-surface pr-3 pl-6 text-item text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse"
-        >
-          リストを見る
-          <span
-            class="inline-flex size-8 shrink-0 items-center justify-center rounded-full bg-ink text-ink-inverse"
-          >
-            <AppIcon name="arrow-right" :size="16" />
-          </span>
-        </Link>
-      </div>
+        label="GROUP READY!"
+        :heading="`「${created.name}」ができました`"
+        body="あなたがオーナーです。次は家族やパートナーを招待して、同じリストを使いましょう。"
+        :primary="{
+          href: routeUrl('/g/[groupId]/invite', { params: { groupId: created.groupId } }),
+          label: 'メンバーを招待する',
+        }"
+        :secondary="{
+          href: routeUrl('/g/[groupId]', { params: { groupId: created.groupId } }),
+          label: 'あとで招待する・リストを見る',
+        }"
+      />
     </form>
   </BandFrame>
 </template>

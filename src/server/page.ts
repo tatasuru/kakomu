@@ -5,8 +5,9 @@ import { getSession, getUser, requireAuth } from "void/auth";
 import type { AuthUser } from "void/auth";
 import { routeUrl } from "void/routes";
 import { loginPath, safeRedirect } from "../shared/redirect";
-import { requireMember } from "./access";
-import { countMyGroups, homeGroupId, MAX_GROUPS_PER_USER } from "./groups";
+import { requireMember, requireOwner } from "./access";
+import { countMyGroups, groupWithMembers, homeGroupId, MAX_GROUPS_PER_USER } from "./groups";
+import { currentInvite } from "./invites";
 
 /**
  * ページの応答に付ける見出し。ほかのサイトの中に画面を埋め込ませない(mvp-design §10.1)。
@@ -36,10 +37,45 @@ export const homePageLoader = defineHandler(pageHeaders, async (c) => {
   throw new HTTPException(302, { res: c.redirect(to) });
 });
 
-/** グループをつくる画面の loader。上限までの残りを出すため、入っているグループの数を返す。 */
+/**
+ * グループをつくる・参加する画面(C2)の loader。上限までの残りを出すため、入っているグループの数を返す。
+ * `?code=` があれば(招待リンク `/join/:code` から来たとき)、参加のタブをそのコードで開く。
+ * 参加の表示名の初期値は user.name(設計 §4.4)。
+ */
 export const newGroupPageLoader = defineHandler(pageHeaders, async (c) => {
   const user = requirePageUser(c);
-  return { groupCount: await countMyGroups(user.id), maxGroups: MAX_GROUPS_PER_USER };
+  return {
+    groupCount: await countMyGroups(user.id),
+    maxGroups: MAX_GROUPS_PER_USER,
+    inviteCode: c.req.query("code")?.slice(0, 32) ?? null,
+    userName: user.name,
+  };
+});
+
+/**
+ * 招待の画面(C3/E3)の loader。オーナーだけ(設計 §3)。今の招待コードを返し、無いか切れていれば出す。
+ * `/g/:groupId` の下なので、groupPageLoader と同じくメンバーかも確かめる(requireOwner がする)。
+ */
+export const invitePageLoader = defineHandler(pageHeaders, async (c) => {
+  const user = requirePageUser(c);
+  const groupId = c.req.param("groupId") ?? "";
+  await requireOwner(c, groupId);
+  const [invite, group] = await Promise.all([
+    currentInvite(groupId, user.id, Date.now()),
+    groupWithMembers(groupId),
+  ]);
+  return {
+    groupName: group.name,
+    members: group.members.map(({ userId, displayName, role }) => ({
+      displayName,
+      isOwner: role === "owner",
+      isMe: userId === user.id,
+    })),
+    code: invite.code,
+    expiresAt: invite.expiresAt,
+    // 招待リンクは、いま開いているオリジンで作る(本番・pnpm dev のどちらでも同じ書き方にする)。
+    origin: new URL(c.req.url).origin,
+  };
 });
 
 /**
