@@ -61,7 +61,6 @@ type Confirm = {
   body: string;
   label: string;
   busyLabel: string;
-  variant: "primary" | "danger";
   run: () => Promise<void>;
 };
 
@@ -82,7 +81,6 @@ const confirm = computed((): Confirm | null => {
         body: `${name}さんがオーナーになり、あなたはメンバーになります。`,
         label: "引き継ぐ",
         busyLabel: "引き継いでいます…",
-        variant: "primary",
         run: async () => {
           await fetch("/api/g/[groupId]/owner", {
             method: "PUT",
@@ -101,7 +99,6 @@ const confirm = computed((): Confirm | null => {
         body: `${name}さんは、このグループのリストを見られなくなります。招待コードも新しくなるので、これから招待する人には新しいリンクを送ってください。`,
         label: "外す",
         busyLabel: "外しています…",
-        variant: "danger",
         run: async () => {
           await fetch("/api/g/[groupId]/members/[memberId]", {
             method: "DELETE",
@@ -118,7 +115,6 @@ const confirm = computed((): Confirm | null => {
         body: `「${props.groupName}」のリストを見られなくなります。もう一度入るには、招待が必要です。`,
         label: "抜ける",
         busyLabel: "抜けています…",
-        variant: "danger",
         run: async () => {
           await fetch("/api/g/[groupId]/members/me", { method: "DELETE", ...inGroup() });
           await leaveTo("グループから抜けました");
@@ -131,7 +127,6 @@ const confirm = computed((): Confirm | null => {
         body: `「${props.groupName}」のリスト・履歴・メンバーがすべて削除されます。元に戻せません。`,
         label: "削除する",
         busyLabel: "削除しています…",
-        variant: "danger",
         run: async () => {
           await fetch("/api/g/[groupId]", { method: "DELETE", ...inGroup() });
           await leaveTo("グループを削除しました");
@@ -396,7 +391,7 @@ async function rename() {
     <template v-else-if="confirm">
       <p class="text-body">{{ confirm.body }}</p>
       <AppButton
-        :variant="confirm.variant"
+        variant="danger"
         :label="confirm.label"
         :busy="working"
         :busy-label="confirm.busyLabel"
