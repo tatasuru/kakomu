@@ -26,22 +26,27 @@
 
 | トークン | `@theme` の変数 | クラスの例 |
 |---|---|---|
-| 色(`cream`・`ink`・`pink` など16個) | `--color-<名前>` | `bg-cream`・`text-ink-muted`・`border-line` |
+| 色(`cream`・`ink`・`pink`・`ink-raised` など17個) | `--color-<名前>` | `bg-cream`・`text-ink-muted`・`border-line` |
 | 書体(`display`・`sans`) | `--font-display`・`--font-sans` | `font-display` |
-| 文字のスタイル(`band-title`・`item`・`caption` など10個) | `--text-<名前>` と `--text-<名前>--line-height`・`--text-<名前>--font-weight`・`--text-<名前>--letter-spacing` | `text-band-title`・`text-item` |
+| 和文の文字のスタイル(`heading`・`title`・`item`・`body`・`caption`) | `--text-<名前>` と `--text-<名前>--line-height`・`--text-<名前>--font-weight` | `text-item`・`text-caption` |
+| 英字の文字のスタイル(`band-title`・`section-title`・`compact-title`・`label-en`・`numeral`) | 変数にしない。`--text-*` は書体を持てないので、`@utility text-<名前>` に書体・大きさ・行の高さ・太さ・字間をまとめて書く | `text-band-title`・`text-label-en` |
 | 余白(`space-1`〜`space-8`) | 置かない。Tailwind の既定(`--spacing: 0.25rem` = 4px)で `p-1`=4px、`p-2`=8px、`p-3`=12px、`p-4`=16px、`p-6`=24px、`p-8`=32px になり、トークンと同じ値になる | `px-4`・`gap-3` |
-| 余白(`space-safe-top`) | `--spacing-safe-top` | `pt-safe-top` |
+| 余白(`space-safe-top`) | `--spacing-safe-top`。値は `max(56px, env(safe-area-inset-top))`(下に書く) | `pt-safe-top` |
 | 寸法(`size-touch`・`size-input`・`size-button`・`size-row`・`size-tabbar`) | `--spacing-touch` など(`size-` を外す) | `min-h-touch`・`h-button`・`min-h-row` |
 | 角丸(`radius-thumb`・`radius-card`・`radius-sheet`・`radius-pill`) | `--radius-<名前>`(`radius-` を外す)。`radius-round`(50%)は `rounded-full` を使う | `rounded-pill`・`rounded-card` |
 
 - 余白は 1・2・3・4・6・8 だけを使う(`p-5`・`p-7`・`p-10` などは使わない)。
-- `@theme` の先頭で `--color-*: initial;` と `--radius-*: initial;` を置き、Tailwind の既定の色と角丸を消す。トークンにない色や角丸がクラスで書けないようにするため。
-- Tailwind v4 の `@theme` の書き方は、入れるときに公式のドキュメント(Theme variables)で確かめる。
+- `@theme` の先頭で `--color-*`・`--radius-*`・`--text-*`・`--shadow-*` を `initial` にし、Tailwind の既定の色・角丸・文字の大きさ・影を消す。トークンにないものがクラスで書けないようにするため(`bg-red-500`・`rounded-lg`・`text-sm`・`shadow-md` はビルドの CSS に出ない)。
+- `rounded-full` は角丸を消しても残る。値は `calc(infinity * 1px)` で、50% と同じ丸になるのは縦横が同じ要素だけ。`radius-round` を使う丸い矢印ボタン・チェック・アバターはどれも正方形なので、これでよい。
+- `space-safe-top` の 56px は、デザインシステムのモックが端末のステータスバーの分を含めて取った値。アプリはステータスバーを描かないので、`max(56px, env(safe-area-inset-top))` にする。ブラウザのタブでは `env()` が 0 になり、帯の見出しの上は 56px になる。モックではこの 56px にステータスバーが重なっているため、ブラウザでは見出しの上の余白がモックより広く見える。PWA で `viewport-fit=cover` にしたときは、端末の切り欠きが 56px より深くても見出しが隠れない。詰めるかどうかは、P0-3b で帯を作って見た目を確かめるときに決める。
+- 色・文字・角丸の見本は、開発サーバーの `/dev/tokens`(`pages/dev/tokens.dev.vue`)に出る。
 
 ### 0.3 書体
 
 - 英字は Jost、和文は Noto Sans JP。使う太さは Jost 600・800、Noto Sans JP 400・500・700・900。
-- 仮決め: `@fontsource`(Jost・Noto Sans JP)でアプリに同梱し、使う太さだけ読む。Google Fonts から読み込まない。理由は、外部へのリクエストを増やさないことと、PWA でオフラインでも同じ字形で出すため。Noto Sans JP の `@fontsource` は文字の範囲(`unicode-range`)ごとに分かれていて、画面に出た文字の分だけ読み込まれる。
+- `@fontsource`(Jost・Noto Sans JP)でアプリに同梱し、使う太さだけ読む。Google Fonts から読み込まない。理由は、外部へのリクエストを増やさないことと、PWA でオフラインでも同じ字形で出すため。
+- 読み込む CSS は、Jost が `latin-600.css`・`latin-800.css`(英字の見出しにしか使わないため)、Noto Sans JP が `400.css` などの太さごとのもの。後者は文字の範囲(`unicode-range`)ごとに約120個に分かれていて、画面に出た文字の分だけ届く。`japanese-400.css` などは分かれていない 1.1MB のファイル1つなので使わない。
+- 転送量(P0-3a で測った基準値): `/dev/tokens`(4つの太さの和文と英字の見本)で、書体は25ファイル・388KB(Noto Sans JP 378KB、Jost 10KB)。太さごとに同じ範囲のファイルを別に読むので、量は「使う太さの数 × 画面に出た文字の範囲の数」で増える。
 - `font-display: swap`。字形が替わったときに行の高さが変わらないよう、行の高さはトークンの `line-height` で固定する。
 
 ### 0.4 画面ごとの帯の色
@@ -86,7 +91,7 @@
 
 2026-12-03 にユーザーと決めた。
 
-- `#262626`(PC のサイドバーの選択中・ホバーの地、サイドバーの区切り線、`kbd` の地): デザインシステムに `ink-raised` の1色として足し、全部これで書く(P0-3a)。
+- `#262626`(PC のサイドバーの選択中・ホバーの地、サイドバーの区切り線、`kbd` の地): デザインシステムに `ink-raised` の1色として足した(P0-3a)。全部これで書く。
 - アイコン: アイコンセットは入れない。`AppIcon` 1つにパスを持たせ、線の太さを 2px にそろえる。キャンバスの手書きの SVG(太さ 2〜3.2)は形だけ写す(P0-3d)。
 - PC の帯の大見出し: キャンバスの 96px は写さず、トークンの最大の `band-title`(64px)を使う。値はデザインシステムからだけ取る(§0.1)。
 - PC のメニュー: キャンバスの `box-shadow` は使わず、`border-control` の枠線で背面と分ける(§0.6)。
@@ -138,7 +143,38 @@
 
 - 文字と背景のコントラストは 4.5:1 以上。大きな文字(24px 以上、または 18.66px 以上の太字)は 3:1 以上(WCAG 2.2 AA)。入力欄の枠・チェックの丸など、操作の部品の形は 3:1 以上。
 - この基準で例外になるのは、`pink` の帯の白い英字の大見出し(3.3:1。64px・800 なので大きな文字の基準を満たす)だけ。`pink` の上の 24px 未満の文字は `ink`。
-- 色の組み合わせの一覧(デザインシステムの `tokens.json` の `usage` にある比)を P0-3 で測り直し、ここに表で残す。
+- 部品で使う色の組み合わせと比は、下の表のとおり(2026-12-03 に WCAG 2.2 の相対輝度の式で計算し、小数第3位を切り捨てた。`tokens.json` の `usage` に書いてある7つの比とは、どれも差が 0.1 未満)。色を足したり組み合わせを増やしたりしたら、ここに足す。
+
+| 前景 | 背景 | 比 | 基準 | どこで |
+|---|---|---|---|---|
+| `ink` | `cream` | 17.13:1 | 4.5:1 | 本文・見出し(ページの地) |
+| `ink` | `surface` | 19.02:1 | 4.5:1 | カード・入力欄・シートの文字 |
+| `ink-muted` | `surface` | 5.32:1 | 4.5:1 | 補足(`caption`)・数量・購入済みの品目名 |
+| `ink-muted` | `cream` | 4.79:1 | 4.5:1 | ページの地の上の補足 |
+| `ink-inverse` | `ink` | 19.02:1 | 4.5:1 | 主のボタン・トースト・タブの選択中 |
+| `ink-on-dark-muted` | `ink` | 9.27:1 | 4.5:1 | タブ・サイドバーの選択していない項目 |
+| `turquoise` | `ink` | 8.76:1 | 4.5:1 | トーストの「取り消す」 |
+| `ink-inverse` | `ink-raised` | 15.13:1 | 4.5:1 | サイドバーの選択中の項目 |
+| `ink-on-dark-muted` | `ink-raised` | 7.38:1 | 4.5:1 | サイドバーのホバー中の項目・`kbd` |
+| `ink` | `pink` | 5.76:1 | 4.5:1 | `pink` の帯の和文 |
+| `ink-inverse` | `pink` | 3.30:1 | 3:1 | `pink` の帯の英字の大見出し(`band-title`。大きな文字) |
+| `ink` | `turquoise` | 8.76:1 | 4.5:1 | `turquoise` の帯の文字、チェックの印 |
+| `ink` | `orange` | 9.76:1 | 4.5:1 | `orange` の帯の文字、スターバースト |
+| `ink` | `sky` | 8.79:1 | 4.5:1 | `sky` の帯の文字 |
+| `ink-inverse` | `navy` | 6.78:1 | 4.5:1 | `navy` の帯・結果カードの文字、`navy` の上の戻るボタン |
+| `error` | `surface` | 5.54:1 | 4.5:1 | 入力エラーの文、シートの中の戻せない操作のボタン |
+| `error` | `cream` | 4.99:1 | 4.5:1 | ページの地の上の戻せない操作のボタン |
+| `border-control` | `surface` | 3.07:1 | 3:1 | 操作の部品の枠(最低ライン) |
+| `border-control` | `cream` | 2.76:1(満たさない) | 3:1 | 操作の部品の枠 |
+| `turquoise` | `surface` | 2.17:1(満たさない) | 3:1 | チェック済みの丸の塗り |
+| `ink-raised` | `ink` | 1.25:1(満たさない) | 3:1 | サイドバーの選択中の地・区切り線 |
+| `ink-muted` | `disabled` | 3.66:1 | (対象外) | 押せないボタンの文字 |
+| `border-control` | `cream` | 2.76:1 | (対象外) | 押せないチップの文字 |
+
+- `border-control` の枠は `surface` の上にだけ使う。`cream` の上で枠が要る部品は `ink` の 1.5px の枠にする。
+- チェック済みの丸は、中の `ink` の印(8.76:1)と品目名の取り消し線で状態を伝える。丸の塗りの色だけに頼らない。
+- サイドバーの選択中は、地の色(`ink-raised`)だけで伝えない。タブバーと同じく文字の色と太さを変え、`aria-current="page"` を付ける(P0-3d)。
+- 押せない部品の文字は、WCAG 2.2 の 1.4.3 の対象外。押せないことは `disabled` 属性でも伝える。
 - 状態(購入済み・選択中・AI が判定)を色だけで伝えない。アイコンか文字を添える。赤と緑だけで区別しない。
 - 文字はデザインシステムの文字のスタイル(§0.2)だけを使う。いちばん小さいのは `caption`(12px)。キャンバスにある 9〜11px の文字(タブの和文ラベルなど)は `caption` にする。
 - 入力欄の文字は 16px 以上(iOS Safari は 16px 未満の入力欄にフォーカスすると画面を拡大するため)。
@@ -149,7 +185,7 @@
 
 - 画面の切り替え・シートの開閉・帯の縮み(300ms 前後)・購入済みに動きを付ける。時間は 150〜400ms(購入済みは [mvp-design §6.6](../specs/mvp-design.md#66-操作と楽観的更新))。
 - 動かすのは `transform` と `opacity` だけにする(レイアウトを動かさない)。
-- `prefers-reduced-motion: reduce` のときは、移動・拡大の動きを止め、切り替えは即時にする。CSS は `@media (prefers-reduced-motion: reduce)`、JS は `matchMedia` で確かめる。
+- `prefers-reduced-motion: reduce` のときは、移動・拡大の動きを止め、切り替えは即時にする。CSS は `app.css` の共通の規則で、すべての要素と View Transitions のアニメーションとトランジションの時間を 0.01ms にする(0 にしないのは、`transitionend` などのイベントを待つ処理を止めないため)。JS で動かすものは `matchMedia` で確かめる。
 - 画面の切り替えは Void の View Transitions(`node_modules/void/docs/guide/pages-routing/view-transitions.md`)を使う。
 
 ## 8. レイアウトシフト

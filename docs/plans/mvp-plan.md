@@ -99,13 +99,13 @@ flowchart LR
 | P0-1e | 1d | `package.json`、`vite.config.ts`、`pages/layout.vue`、`src/client/styles/app.css` | |
 | P0-2a | 1d | `package.json`、`auth.ts`、`void.config.ts`、`middleware/01.auth-allowlist.ts`、`src/server/authAllowlist.ts`、`src/client/auth.ts`、`db/migrations/`、`docs/adr/0001-use-void-auth.md` | |
 | P0-2b | 2a | `env.ts`、`tsconfig.json`、`db/schema.ts`、`db/migrations/`、`src/server/email.ts`、`src/server/loginCode.ts`、`routes/api/login/code.ts` | マージ前(本番に `EMAIL_MODE` などの secret を入れる) |
-| P0-3a | 1e | `src/client/styles/app.css`、`package.json`(`@fontsource`)、`pages/_dev/components.vue`、`docs/guidelines/screen-rules.md` | |
-| P0-3b | 3a | `src/client/components/AppButton.vue`・`AppHeader.vue`、`pages/_dev/components.vue` | 見た目(操作が変わる) |
-| P0-3c | 3a | `src/client/components/AppToast.vue`・`AppBottomSheet.vue`、`pages/_dev/components.vue` | 見た目(操作が変わる) |
+| P0-3a | 1e | `src/client/styles/app.css`、`package.json`(`@fontsource`)、`pages/dev/tokens.dev.vue`、`docs/guidelines/screen-rules.md` | |
+| P0-3b | 3a | `src/client/components/AppButton.vue`・`AppHeader.vue`、`pages/dev/button.dev.vue`・`header.dev.vue` | 見た目(操作が変わる) |
+| P0-3c | 3a | `src/client/components/AppToast.vue`・`AppBottomSheet.vue`、`pages/dev/toast.dev.vue`・`sheet.dev.vue` | 見た目(操作が変わる) |
 | P0-3d | 3a | `src/client/components/AppTabBar.vue`・`AppSidebar.vue`・`AppIcon.vue`、`pages/g/[groupId]/layout.vue` | 見た目(操作が変わる) |
 
 - 1a〜1e は `package.json`・`ci.yml` を順に書き換えるので、並べずに1本ずつ入れる。
-- 2a・2b と 3a〜3d は別のファイルを触るので、1d・1e が入れば並べて進めてよい。3b・3c・3d は `pages/_dev/components.vue` だけを共有する。見本は部品ごとに `pages/_dev/` の別ページに分け、ぶつからないようにする。
+- 2a・2b と 3a〜3d は別のファイルを触るので、1d・1e が入れば並べて進めてよい。見本は部品ごとに `pages/dev/<名前>.dev.vue` の別ページに分け、ぶつからないようにする。`.dev` を付けたページは開発サーバーにだけあり、本番のビルドには入らない(`node_modules/void/docs/guide/pages-routing/overview.md` の Environment-only pages)。`_` で始まるディレクトリは Void のルーティングから外れるため、`pages/_dev/` は使えない。
 - 必須の環境変数は、それを使う PR で足す。`void deploy` は、`env.ts` の必須のキーがすべて本番にないと止まる(`node_modules/void/docs/guide/env-vars.md`)。
 
 ### P0 の前にユーザーがすること
@@ -227,21 +227,21 @@ flowchart LR
   - `@fontsource` で Jost(600・800)と Noto Sans JP(400・500・700・900)を入れる
   - `prefers-reduced-motion` の共通の CSS を足す
   - 色の組み合わせのコントラストを測り、screen-rules §6 に表で残す
-  - `pages/_dev/` に色と文字の見本を出す。`/_dev/*` は本番で 404 にする(`import.meta.env.DEV` で判定)
-- [ ] 見える結果: `/_dev/tokens` に16色と10の文字スタイルが出る
+  - `pages/dev/tokens.dev.vue` に色と文字の見本を出す。`.dev` を付けたページは本番のビルドに入らず、`/dev/tokens` は本番で 404 になる
+- [ ] 見える結果: `/dev/tokens` に17色(`ink-raised` を足した)と10の文字スタイルが出る
 - [ ] 単体: なし
 - [ ] 手:
-  - (1) 360px と 1280px で `/_dev/tokens` を撮る
+  - (1) 360px と 1280px で `/dev/tokens` を撮る
   - (2) `grep -rE '\[#|\[[0-9]+px\]|\b(p|m|gap|space-[xy])[trblxy]?-(5|7|9|1[0-9])\b' src pages` が0件。余白のトークンにない段を見つけるため
   - (3) `bg-red-500` を書いてもビルドの CSS に出ない
-  - (4) `vp build` の後の `vp preview` で `/_dev/tokens` が 404
-- [ ] 性能: `/_dev/tokens` を開いたときの書体の転送量を測る(DevTools の Network、Font)。Noto Sans JP は unicode-range で分かれて届く。ページの文字に要る分だけが届き、合計が 500KB 以下ならよしとする。ここで値を測り、P0-3b 以降の基準値にする
+  - (4) `vp build` の後の `vp preview` で `/dev/tokens` が 404
+- [ ] 性能: `/dev/tokens` を開いたときの書体の転送量を測る(DevTools の Network、Font)。Noto Sans JP は unicode-range で分かれて届く。ページの文字に要る分だけが届き、合計が 500KB 以下ならよしとする。ここで値を測り、P0-3b 以降の基準値にする
 
 ### P0-3b AppButton と AppHeader
 
 - [ ] 待つ PR: P0-3a
 - [ ] 変更: `AppButton` を作る。主・次点・戻る・戻せない操作の4つ。処理中は文言が「〜しています…」に替わり、幅は変わらず、`aria-busy` が付く。`AppHeader` を作る。帯の5色、slot、120px のスクロールで縮み、8px 未満で戻る
-- [ ] 見える結果: `/_dev/button`・`/_dev/header` に全部の形が出る
+- [ ] 見える結果: `/dev/button`・`/dev/header` に全部の形が出る
 - [ ] 単体: `AppHeader` の縮む・戻るの判定を純関数にしてテストする(119px → 縮まない、120px → 縮む、縮んだ後に 9px → 縮んだまま、7px → 戻る)
 - [ ] 手:
   - (1) 360px と 1280px で撮る
@@ -255,7 +255,7 @@ flowchart LR
 
 - [ ] 待つ PR: P0-3a
 - [ ] 変更: `AppToast` を作る。1つだけ出し、新しいものと入れ替える。「取り消す」のボタンを持ち、4秒か3秒で消える。`role="status"`。`AppBottomSheet` を作る。`<dialog>` の `showModal()` で開き、フォーカスを移して戻す。Esc と背面のタップで閉じる
-- [ ] 見える結果: `/_dev/toast`・`/_dev/sheet` で動く
+- [ ] 見える結果: `/dev/toast`・`/dev/sheet` で動く
 - [ ] 単体: なし(振る舞いはブラウザで確かめる)
 - [ ] 手:
   - (1) VoiceOver で、トーストの文言とシートの見出しが読まれる
@@ -284,7 +284,7 @@ flowchart LR
 - GitHub Actions 上での実行。CI の手順は手元で同じ順に流しただけ
 - Google でのログイン(資格情報がまだない)。`auth.providers` を空にすると Void が "must not be empty" で断るので、試作では Google を外して `emailAndPassword: false` にした。`["google"]` にしたとき、資格情報がないローカルで起動できるかは P0-2a で見る
 - 本番(Cloudflare)での IP の取れ方。Void は `advanced.ipAddress` を設定していないときだけ `cf-connecting-ip` を使う。試作は dev なので、全員が1つの IP の枠を共有した
-- 書体の転送量の値(P0-3a で初めて測る)
+- 本番(Cloudflare)で CSS が何 KB で届くか。P0-3a で書体の `@font-face` が約500個入り、ビルドの CSS は 422KB(gzip 137KB、brotli 29KB)になった。手元の `vp preview` は圧縮せずに返すので、本番の圧縮後の値は見ていない
 
 ---
 
