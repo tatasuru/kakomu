@@ -17,7 +17,8 @@ export type ListApi = {
 export type Undo = () => void;
 
 /** 追加の結果。トーストの文言は prediction から決める。 */
-export type Added = { prediction: AddPrediction; undo: Undo };
+/** `done` は保存された品目。失敗したら undefined。 */
+export type Added = { prediction: AddPrediction; undo: Undo; done: Promise<Item | undefined> };
 
 /**
  * リストの品目と、楽観的更新(設計 §6.6)。
@@ -182,7 +183,7 @@ export function createListState(
           setQuantity(saved.id, rest, current.unit);
         }
       });
-    return { prediction, undo };
+    return { prediction, undo, done };
   }
 
   /** サーバーの今の品目に入れ替える(画面の読み直しのあと)。 */

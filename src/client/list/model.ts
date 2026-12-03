@@ -78,6 +78,21 @@ export function shownStoreName(item: Item, stores: ReadonlyArray<ListStore>): st
   return stores.find((store) => store.id === storeId)?.name ?? OTHER_STORE_NAME;
 }
 
+/**
+ * AI が売り場を決めたときに、追加した本人に出す文言(F-5.4)。出さないときは null。
+ * まとめた行(返事の id が要求の id と違う)は前の追加の判定のままなので出さない。
+ */
+export function aiPlacementMessage(
+  requestId: string,
+  saved: Item | undefined,
+  stores: ReadonlyArray<ListStore>,
+): string | null {
+  if (saved?.id !== requestId || saved.assignedBy !== "ai") {
+    return null;
+  }
+  return `「${saved.name}」はAIが判定:${shownStoreName(saved, stores)}`;
+}
+
 /** 品目を移せる先(F-3.8)。表示中の売り場と「その他」のうち、いま出している所を除く。 */
 export function moveTargets(
   item: Item,

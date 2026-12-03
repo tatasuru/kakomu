@@ -13,6 +13,7 @@ import ItemMenu from "../../../src/client/list/ItemMenu.vue";
 import ToBuyRow from "../../../src/client/list/ToBuyRow.vue";
 import { itemsApi } from "../../../src/client/list/api";
 import {
+  aiPlacementMessage,
   formatQuantity,
   groupToBuy,
   purchasedItems,
@@ -83,7 +84,7 @@ function toast(message: string, undo: Undo | undefined) {
 }
 
 function add(request: AddItemRequest) {
-  const { prediction, undo } = list.add(request);
+  const { prediction, undo, done } = list.add(request);
   const { row, merged } = prediction;
   tab.value = "to-buy";
   toast(
@@ -92,6 +93,13 @@ function add(request: AddItemRequest) {
       : `「${row.name}」を${shownStoreName(row, props.stores)}に追加しました`,
     undo,
   );
+  // AI が売り場を決めたら、追加した本人にだけ知らせる(F-5.4)。取り消しはそのまま使える。
+  void done.then((saved) => {
+    const message = aiPlacementMessage(request.id, saved, props.stores);
+    if (message) {
+      toast(message, undo);
+    }
+  });
 }
 
 function buy(item: Item) {
