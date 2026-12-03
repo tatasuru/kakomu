@@ -31,7 +31,7 @@
 | 和文の文字のスタイル(`heading`・`title`・`item`・`body`・`caption`) | `--text-<名前>` と `--text-<名前>--line-height`・`--text-<名前>--font-weight` | `text-item`・`text-caption` |
 | 英字の文字のスタイル(`band-title`・`section-title`・`compact-title`・`label-en`・`numeral`) | 変数にしない。`--text-*` は書体を持てないので、`@utility text-<名前>` に書体・大きさ・行の高さ・太さ・字間をまとめて書く | `text-band-title`・`text-label-en` |
 | 余白(`space-1`〜`space-8`) | 置かない。Tailwind の既定(`--spacing: 0.25rem` = 4px)で `p-1`=4px、`p-2`=8px、`p-3`=12px、`p-4`=16px、`p-6`=24px、`p-8`=32px になり、トークンと同じ値になる | `px-4`・`gap-3` |
-| 余白(`space-safe-top`) | `--spacing-safe-top`。値は `max(56px, env(safe-area-inset-top))`(下に書く) | `pt-safe-top` |
+| 余白(`space-safe-top`・`space-safe-bottom`) | `--spacing-safe-top`・`--spacing-safe-bottom`。値は下に書く | `pt-safe-top`・`pb-safe-bottom` |
 | 寸法(`size-touch`・`size-input`・`size-button`・`size-row`・`size-tabbar`) | `--spacing-touch` など(`size-` を外す) | `min-h-touch`・`h-button`・`min-h-row` |
 | 角丸(`radius-thumb`・`radius-card`・`radius-sheet`・`radius-pill`) | `--radius-<名前>`(`radius-` を外す)。`radius-round`(50%)は `rounded-full` を使う | `rounded-pill`・`rounded-card` |
 | 枠の太さ(`border-width-control`) | `--border-width-control` | `border-control`(1.5px。色は `border-ink` などで別に書く) |
@@ -40,6 +40,7 @@
 - `@theme` の先頭で `--color-*`・`--radius-*`・`--text-*`・`--shadow-*` を `initial` にし、Tailwind の既定の色・角丸・文字の大きさ・影を消す。トークンにないものがクラスで書けないようにするため(`bg-red-500`・`rounded-lg`・`text-sm`・`shadow-md` はビルドの CSS に出ない)。
 - `rounded-full` は角丸を消しても残る。値は `calc(infinity * 1px)` で、50% と同じ丸になるのは縦横が同じ要素だけ。`radius-round` を使う丸い矢印ボタン・チェック・アバターはどれも正方形なので、これでよい。
 - `space-safe-top` の 56px は、デザインシステムのモックが端末のステータスバーの分を含めて取った値。アプリはステータスバーを描かないので、`max(56px, env(safe-area-inset-top))` にする。ブラウザのタブでは `env()` が 0 になり、帯の見出しの上は 56px になる。モックではこの 56px にステータスバーが重なっているため、ブラウザでは見出しの上の余白がモックより広く見える。PWA で `viewport-fit=cover` にしたときは、端末の切り欠きが 56px より深くても見出しが隠れない。詰めるかどうかは、P0-3b で帯を作って見た目を確かめるときに決める。
+- `space-safe-bottom` は `max(24px, env(safe-area-inset-bottom))`。下のタブ(AppTabBar)の下の余白に使う。ホームバーのある iPhone では、タブのラベルがホームバーにかからない高さまで空ける。ホームバーの無い端末とブラウザのタブでは 24px で、タブの高さは `size-tabbar` の 80px のまま。ホームバーの分だけタブが伸びるよう、高さは `min-h-tabbar` で指定する。
 - 色・文字・角丸の見本は、開発サーバーの `/dev/tokens`(`pages/dev/tokens.dev.vue`)に出る。
 
 ### 0.3 書体
