@@ -178,20 +178,21 @@ function move(from: number, to: number) {
   announcement.value = `${row.name.trim()}を${to + 1}番目に移しました。`;
 }
 
-/** 上へ・下へのボタン。端に着いて押した側のボタンが止まったら、反対側のボタンにフォーカスを移す。 */
-async function moveBy(index: number, delta: -1 | 1) {
-  const row = rows.value[index];
-  if (!row) {
-    return;
-  }
-  move(index, index + delta);
-  await nextTick();
-  const to = index + delta;
-  const atEnd = delta < 0 ? to === 0 : to === rows.value.length - 1;
-  if (atEnd) {
-    document.getElementById(`${delta < 0 ? "down" : "up"}-${row.key}`)?.focus();
-  }
-}
+// 上へ・下へのボタンは外した(2026-12-04、ユーザーの判断。お店を並べ替えることは少ないため)。戻すときに使う。
+// /** 上へ・下へのボタン。端に着いて押した側のボタンが止まったら、反対側のボタンにフォーカスを移す。 */
+// async function moveBy(index: number, delta: -1 | 1) {
+//   const row = rows.value[index];
+//   if (!row) {
+//     return;
+//   }
+//   move(index, index + delta);
+//   await nextTick();
+//   const to = index + delta;
+//   const atEnd = delta < 0 ? to === 0 : to === rows.value.length - 1;
+//   if (atEnd) {
+//     document.getElementById(`${delta < 0 ? "down" : "up"}-${row.key}`)?.focus();
+//   }
+// }
 
 const list = useTemplateRef<HTMLUListElement>("list");
 const { draggingKey, startDrag } = useDragReorder(
@@ -272,8 +273,9 @@ async function save() {
   checkedKeys.value = new Set();
   showToast("お店を保存しました");
 }
-const arrowClass =
-  "inline-flex size-touch items-center justify-center rounded-full text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-disabled";
+// 上へ・下へのボタンの形(外したボタンと一緒に戻す)。
+// const arrowClass =
+//   "inline-flex size-touch items-center justify-center rounded-full text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-disabled";
 </script>
 
 <!-- C5 / E5。並べ替え・名前・表示・追加・削除は画面の中で変え、「保存する」でまとめて送る(キャンバスと同じ)。 -->
@@ -295,7 +297,7 @@ const arrowClass =
 
       <ul ref="list" class="rounded-card bg-surface px-3">
         <li
-          v-for="(row, index) in rows"
+          v-for="row in rows"
           :key="row.key"
           :class="{ 'bg-cream': draggingKey === row.key }"
           class="flex flex-col border-b border-line last:border-b-0"
@@ -308,6 +310,7 @@ const arrowClass =
             >
               <AppIcon name="grip" :size="20" />
             </span>
+            <!-- 上へ・下へのボタンは外した(並べ替えはつまみのドラッグで足りるため。2026-12-04、ユーザーの判断)。
             <div class="flex shrink-0 flex-col">
               <button
                 :id="`up-${row.key}`"
@@ -330,6 +333,7 @@ const arrowClass =
                 <AppIcon name="chevron-down" :size="16" />
               </button>
             </div>
+            -->
             <!-- 名前は押すと直せる。点線の下線と鉛筆のボタンをいつも出し、ホバーに頼らずに伝える。
                  隠した span に同じ名前を入れて欄の幅を名前に合わせ、鉛筆を名前のすぐ後ろに置く。
                  欄の既定の幅(size)が列を広げないよう、size は 1 にする。種類は名前の下に小さく出す。 -->
@@ -371,8 +375,7 @@ const arrowClass =
                 {{ kindLabel(row.kind) }}{{ row.visible ? "" : "・非表示" }}
               </span>
             </div>
-            <!-- スマホでは表示と「…」を縦に重ね、行の幅を名前に残す。上へ・下へと同じ高さに収まる。 -->
-            <div class="flex shrink-0 flex-col items-center lg:flex-row">
+            <div class="flex shrink-0 items-center">
               <button
                 type="button"
                 role="switch"
