@@ -1,5 +1,5 @@
 {
-  "path": ["pages", "routes", "db"],
+  "path": ["src", "pages", "routes", "db"],
   "format": ["typescript", "vue"],
   "ignore": ["**/node_modules/**", "**/.void/**", "**/dist/**", "**/*.d.ts"],
   "gitignore": true,

@@ -1,0 +1,13 @@
+// 時刻はすべて UTC の Unix ミリ秒。JST は UTC+9 で夏時間が無いので、固定のずれで計算する。
+const JST_OFFSET_MS = 9 * 60 * 60 * 1000;
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+/** `now` を含む JST の日の 0:00 を、UTC の Unix ミリ秒で返す。 */
+export function jstDayStart(now: number): number {
+  return Math.floor((now + JST_OFFSET_MS) / DAY_MS) * DAY_MS - JST_OFFSET_MS;
+}
+
+/** `now` の JST の月を `YYYY-MM` で返す。 */
+export function jstMonth(now: number): string {
+  return new Date(now + JST_OFFSET_MS).toISOString().slice(0, 7);
+}
