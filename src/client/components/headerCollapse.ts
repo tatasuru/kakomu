@@ -9,6 +9,15 @@ export function nextCollapsed(collapsed: boolean, scrollY: number): boolean {
   return collapsed ? scrollY >= EXPAND_BELOW : scrollY >= COLLAPSE_AT;
 }
 
+/**
+ * 縮めてよいページか。帯は縮んでも場所(広がった高さ)を取ったままなので、縮んだ帯の下に
+ * 縮んだ分(shrink)の空きができる。ページがその分だけスクロールできれば、空きは中身で埋まる。
+ * 足りない短いページ(PC の招待など)で縮めると、空きが残るので縮めない。
+ */
+export function canCollapse(scrollable: number, shrink: number): boolean {
+  return scrollable >= shrink;
+}
+
 // 英字の見出しは band-title(64px)から compact-title(28px)へ、transform の scale で縮める。
 export const COMPACT_SCALE = 28 / 64;
 // 縮んだ帯の上下の余白と、戻るボタンと見出しの間(space-3)。

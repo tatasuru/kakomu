@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import type { Href } from "void/routes";
 import AppButton from "./AppButton.vue";
 import BrandLogo from "./BrandLogo.vue";
-import { COMPACT_SCALE, collapsedShift, nextCollapsed } from "./headerCollapse";
+import { COMPACT_SCALE, canCollapse, collapsedShift, nextCollapsed } from "./headerCollapse";
 import type { HeaderLayout } from "./headerCollapse";
 
 type Band = "pink" | "turquoise" | "orange" | "sky" | "navy";
@@ -36,7 +36,10 @@ const collapsed = ref(false);
 const layout = ref<HeaderLayout | null>(null);
 
 function onScroll() {
-  collapsed.value = nextCollapsed(collapsed.value, window.scrollY);
+  const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+  const shrink = layout.value ? -collapsedShift(layout.value).band : 0;
+  collapsed.value =
+    canCollapse(scrollable, shrink) && nextCollapsed(collapsed.value, window.scrollY);
 }
 
 const box = (el: HTMLElement) => ({ top: el.offsetTop, height: el.offsetHeight });
