@@ -6,7 +6,7 @@ import { nameKey } from "../shared/normalize";
 import { QUANTITY_MAX } from "../shared/units";
 import type { Unit } from "../shared/units";
 import { isPrimaryKeyConflict } from "./addItem";
-import { ITEM_COLUMNS } from "./items";
+import { WRITTEN_COLUMNS, publishItems } from "./items";
 import { listStores } from "./stores";
 
 /** 最近つくった料理として出す数(設計 §8.2)。 */
@@ -76,6 +76,8 @@ export type AddDishItemsInput = {
   userId: string;
   request: BulkAddRequest;
   now: number;
+  /** 操作した画面の id。その画面は自分の通知を無視する。 */
+  clientId?: string | null;
 };
 
 export type AddDishItemsResult =
@@ -107,10 +109,12 @@ export async function addDishItems({
   userId,
   request,
   now,
+  clientId = null,
 }: AddDishItemsInput): Promise<AddDishItemsResult> {
   const ids = request.items.map((item) => item.id);
   if (await dishLogged(groupId, request.id)) {
-    return { ok: true, items: await addedItems(groupId, ids) };
+    const rows = await addedItems(groupId, ids);
+    return { ok: true, items: rows.map(({ liveEpoch: _, ...item }) => item) };
   }
 
   const keyed = request.items.map((item) => ({ ...item, key: nameKey(item.name) }));
@@ -183,7 +187,10 @@ export async function addDishItems({
       return { ok: false, reason: "id_conflict" };
     }
   }
-  return { ok: true, items: await addedItems(groupId, ids) };
+  return {
+    ok: true,
+    items: await publishItems(groupId, await addedItems(groupId, ids), clientId),
+  };
 }
 
 /**
@@ -272,10 +279,10 @@ async function dishLogged(groupId: string, id: string): Promise<boolean> {
   return row !== undefined;
 }
 
-/** 追加の要求の id で、入った品目を引く。まとめた品目は1行にする。 */
-async function addedItems(groupId: string, requestIds: Array<string>): Promise<Array<Item>> {
+/** 追加の要求の id で、入った品目を引く(グループの今の liveEpoch 付き)。まとめた品目は1行にする。 */
+async function addedItems(groupId: string, requestIds: Array<string>) {
   return db
-    .selectDistinct(ITEM_COLUMNS)
+    .selectDistinct(WRITTEN_COLUMNS)
     .from(itemAddTable)
     .innerJoin(itemTable, eq(itemTable.id, itemAddTable.itemId))
     .where(

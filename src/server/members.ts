@@ -3,6 +3,7 @@ import { groupInviteTable } from "@schema";
 import type { CloudContext } from "void";
 import { and, db, eq, exists, isNull, ne, or, sql } from "void/db";
 import type { SQL } from "void/db";
+import { publishToGroup } from "./live";
 
 // メンバーの操作(F-2.8。設計 §4.2)。Better Auth の remove-member・leave・update-member-role は使わない。
 // liveEpoch を上げることと member を消すことを、1つの db.batch(D1 ではトランザクション)にまとめるため。
@@ -45,12 +46,24 @@ const memberExists = (where: SQL | undefined) =>
       .where(where),
   );
 
-/** liveEpoch を1つ上げる(設計 §7.1)。`when` が偽なら何もしない。 */
+/** liveEpoch を1つ上げ、上げた後の値を返す(設計 §7.1)。`when` が偽なら何もしない。 */
 const bumpLiveEpoch = (groupId: string, when: SQL) =>
   db
     .update(o)
     .set({ liveEpoch: sql`${o.liveEpoch} + 1` })
-    .where(and(eq(o.id, groupId), when));
+    .where(and(eq(o.id, groupId), when))
+    .returning({ liveEpoch: o.liveEpoch });
+
+/**
+ * メンバーが外れた・抜けたことを、古いトピックに新しい liveEpoch で知らせる(設計 §7.2)。member を消した後に呼ぶ。
+ * 残るメンバーの画面は新しいトピックを購読し直す。外れた人は onSubscribe で断られる。
+ */
+async function announceNewEpoch(groupId: string, bumped: Array<{ liveEpoch: number }>) {
+  const [row] = bumped;
+  if (row) {
+    await publishToGroup(groupId, row.liveEpoch - 1, { type: "members", liveEpoch: row.liveEpoch });
+  }
+}
 
 /**
  * オーナーがほかのメンバーを外す。順番は「liveEpoch を上げる → 招待コードを取り消す → member を消す」。
@@ -66,7 +79,7 @@ export async function removeMember(input: {
   const { groupId, ownerUserId, memberId, now } = input;
   const target = and(eq(m.id, memberId), eq(m.organizationId, groupId), ne(m.userId, ownerUserId));
   const gi = groupInviteTable;
-  const [, , removed] = await db.batch([
+  const [bumped, , removed] = await db.batch([
     bumpLiveEpoch(groupId, memberExists(target)),
     db
       .update(gi)
@@ -74,6 +87,7 @@ export async function removeMember(input: {
       .where(and(eq(gi.groupId, groupId), isNull(gi.revokedAt), memberExists(target))),
     db.delete(m).where(target).returning({ id: m.id }),
   ]);
+  await announceNewEpoch(groupId, bumped);
   return removed.length > 0 ? OK : fail("not_found");
 }
 
@@ -88,11 +102,12 @@ export async function leaveGroup(groupId: string, userId: string): Promise<Membe
     and(eq(m.organizationId, groupId), eq(m.role, "owner"), ne(m.userId, userId)),
   );
   const leavable = and(mine, or(ne(m.role, "owner"), anotherOwner));
-  const [, left] = await db.batch([
+  const [bumped, left] = await db.batch([
     bumpLiveEpoch(groupId, memberExists(leavable)),
     db.delete(m).where(leavable).returning({ id: m.id }),
   ]);
   if (left.length > 0) {
+    await announceNewEpoch(groupId, bumped);
     return OK;
   }
   const [stillMember] = await db.select({ id: m.id }).from(m).where(mine);

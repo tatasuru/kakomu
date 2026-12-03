@@ -2,6 +2,7 @@ import { defineHandler } from "void";
 import { requireMember } from "../../../../../src/server/access";
 import { addDishItems } from "../../../../../src/server/dish";
 import { ITEM_ERRORS } from "../../../../../src/server/items";
+import { liveClientId } from "../../../../../src/server/live";
 import { bulkAddRequestSchema } from "../../../../../src/shared/dish";
 
 /**
@@ -14,7 +15,13 @@ export const POST = defineHandler.withValidator({ body: bulkAddRequestSchema })(
 ) => {
   const groupId = c.req.param("groupId") ?? "";
   const { user } = await requireMember(c, groupId);
-  const result = await addDishItems({ groupId, userId: user.id, request: body, now: Date.now() });
+  const result = await addDishItems({
+    groupId,
+    userId: user.id,
+    request: body,
+    now: Date.now(),
+    clientId: liveClientId(c),
+  });
   if (result.ok) {
     return { items: result.items };
   }

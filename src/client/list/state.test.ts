@@ -163,3 +163,61 @@ describe("追加", () => {
     expect(onError).toHaveBeenCalledOnce();
   });
 });
+
+describe("ほかのメンバーの変更(設計 §7.2・§7.3)", () => {
+  it("届いた行で差し替え、消した行は外し、新しい行は足す", () => {
+    const { state, row } = setup([item({ id: "milk" }), item({ id: "egg" })]);
+    state.receive([
+      item({ id: "milk", status: "purchased", updatedAt: NOW + 1 }),
+      item({ id: "egg", deletedAt: NOW + 1, updatedAt: NOW + 1 }),
+      item({ id: "bread", updatedAt: NOW + 1 }),
+    ]);
+    expect(row("milk")?.status).toBe("purchased");
+    expect(row("egg")).toBeUndefined();
+    expect(row("bread")).toBeDefined();
+  });
+
+  it("受け取った中で updated_at が古い行は捨てる", () => {
+    const { state, row } = setup([item({ id: "milk", quantity: 2, updatedAt: NOW + 5 })]);
+    state.receive([item({ id: "milk", quantity: 9, updatedAt: NOW + 1 })]);
+    expect(row("milk")?.quantity).toBe(2);
+  });
+
+  it("消した後に古い通知が届いても、行を戻さない", () => {
+    const { state, row } = setup([item({ id: "milk" })]);
+    state.receive([item({ id: "milk", deletedAt: NOW + 2, updatedAt: NOW + 2 })]);
+    state.receive([item({ id: "milk", status: "purchased", updatedAt: NOW + 1 })]);
+    expect(row("milk")).toBeUndefined();
+  });
+
+  it("自分の操作の返事が、その後に届いたほかのメンバーの変更より古ければ当てない", async () => {
+    const { state, calls, row } = setup([item({ id: "milk" })]);
+    state.setStatus("milk", "purchased");
+    state.receive([item({ id: "milk", quantity: 3, status: "purchased", updatedAt: NOW + 2 })]);
+
+    calls[0]?.resolve(item({ id: "milk", status: "purchased", updatedAt: NOW + 1 }));
+    await flush();
+    expect(row("milk")).toMatchObject({ quantity: 3, updatedAt: NOW + 2 });
+  });
+
+  it("自分の操作が失敗しても、その間に届いたほかのメンバーの変更は巻き戻さない", async () => {
+    const { state, calls, onError, row } = setup([item({ id: "milk", storeId: "super" })]);
+    state.move("milk", "drug");
+    state.receive([item({ id: "milk", storeId: null, updatedAt: NOW + 1 })]);
+
+    calls[0]?.reject(new TypeError("Failed to fetch"));
+    await flush();
+    expect(row("milk")?.storeId).toBeNull();
+    expect(onError).toHaveBeenCalledOnce();
+  });
+
+  it("読み直した後は、読み直した行より古い返事を当てない", async () => {
+    const { state, calls, row } = setup([item({ id: "milk" })]);
+    state.setStatus("milk", "purchased");
+    state.reset([item({ id: "milk", quantity: 4, updatedAt: NOW + 3 })]);
+
+    calls[0]?.resolve(item({ id: "milk", status: "purchased", updatedAt: NOW + 1 }));
+    await flush();
+    expect(row("milk")).toMatchObject({ status: "to_buy", quantity: 4 });
+  });
+});

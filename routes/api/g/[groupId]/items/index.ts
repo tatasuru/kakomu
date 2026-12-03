@@ -2,6 +2,7 @@ import { defineHandler } from "void";
 import { requireMember } from "../../../../../src/server/access";
 import { addItem } from "../../../../../src/server/addItem";
 import { itemResponse, listItems } from "../../../../../src/server/items";
+import { liveClientId } from "../../../../../src/server/live";
 import { addItemRequestSchema } from "../../../../../src/shared/schemas";
 
 /** リストの品目(買うもの全部と、今日の購入済み)と、覚えた品目(設計 §5.3・§6.7)。 */
@@ -23,6 +24,12 @@ export const POST = defineHandler.withValidator({ body: addItemRequestSchema })(
   const { user } = await requireMember(c, groupId);
   return itemResponse(
     c,
-    await addItem({ groupId, userId: user.id, request: body, now: Date.now() }),
+    await addItem({
+      groupId,
+      userId: user.id,
+      request: body,
+      now: Date.now(),
+      clientId: liveClientId(c),
+    }),
   );
 });

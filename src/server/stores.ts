@@ -5,6 +5,7 @@ import type { SaveStoresRequest } from "../shared/schemas";
 import { MAX_STORES, storeKindOfName } from "../shared/stores";
 import type { StoreKind } from "../shared/stores";
 import { detachStores } from "./items";
+import { groupLiveEpoch, publishToGroup } from "./live";
 
 /** kind は辞書の振り分け(設計 §6.3)に使う。自分で足した売り場は null。 */
 export type Store = { id: string; name: string; kind: StoreKind | null; visible: boolean };
@@ -136,7 +137,12 @@ export async function saveStores(
     }
     throw error;
   }
-  return { ok: true, stores: await listStores(groupId) };
+  const [saved, liveEpoch] = await Promise.all([listStores(groupId), groupLiveEpoch(groupId)]);
+  if (liveEpoch !== null) {
+    // 売り場の変更は品目の売り場も変えるので、受けた画面はリストを読み直す(設計 §7.2)。
+    await publishToGroup(groupId, liveEpoch, { type: "stores" });
+  }
+  return { ok: true, stores: saved };
 }
 
 /** batch が制約で断られた理由。ほかの人が同時に足した・名前を付けたときに起きる。 */

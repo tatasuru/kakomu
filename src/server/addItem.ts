@@ -2,13 +2,12 @@ import { organizationTable } from "@auth-schema";
 import { itemAddTable, itemMemoryTable, itemTable } from "@schema";
 import { and, asc, db, eq, isNull, notExists, sql } from "void/db";
 import type { SQL } from "void/db";
-import type { Item } from "../shared/items";
 import { nameKey } from "../shared/normalize";
 import { addedAmount } from "../shared/placement";
 import type { AddItemRequest } from "../shared/schemas";
 import { QUANTITY_MAX } from "../shared/units";
 import { resolvePlacement } from "./classify";
-import { ITEM_COLUMNS } from "./items";
+import { WRITTEN_COLUMNS, publishItems } from "./items";
 import type { ItemResult } from "./items";
 
 /** insert ... select に入れる値。列の名前を付ける。 */
@@ -16,10 +15,10 @@ function value<T>(v: T | null, name: string): SQL.Aliased<T> {
   return sql<T>`${v}`.as(name);
 }
 
-/** 追加の要求の id で、既に入った品目を引く。ほかのグループの要求と品目は見ない。 */
-async function addedItem(groupId: string, requestId: string): Promise<Item | undefined> {
+/** 追加の要求の id で、既に入った品目を引く(グループの今の liveEpoch 付き)。ほかのグループの要求と品目は見ない。 */
+async function addedItem(groupId: string, requestId: string) {
   const [item] = await db
-    .select(ITEM_COLUMNS)
+    .select(WRITTEN_COLUMNS)
     .from(itemAddTable)
     .innerJoin(itemTable, eq(itemTable.id, itemAddTable.itemId))
     .where(
@@ -37,6 +36,8 @@ export type AddItemInput = {
   userId: string;
   request: AddItemRequest;
   now: number;
+  /** 操作した画面の id。その画面は自分の通知を無視する。 */
+  clientId?: string | null;
 };
 
 /**
@@ -53,10 +54,12 @@ export async function addItem({
   userId,
   request,
   now,
+  clientId = null,
 }: AddItemInput): Promise<ItemResult> {
   const existing = await addedItem(groupId, request.id);
   if (existing) {
-    return { ok: true, item: existing };
+    const { liveEpoch: _, ...item } = existing;
+    return { ok: true, item };
   }
 
   const key = nameKey(request.name);
@@ -140,7 +143,11 @@ export async function addItem({
   }
 
   const added = await addedItem(groupId, request.id);
-  return added ? { ok: true, item: added } : { ok: false, reason: "id_conflict" };
+  if (!added) {
+    return { ok: false, reason: "id_conflict" };
+  }
+  const [item] = await publishItems(groupId, [added], clientId);
+  return { ok: true, item };
 }
 
 /** 主キーの衝突か。画面がつくった id の行(品目・追加の要求・料理からの要求)が、もうあるとき。 */

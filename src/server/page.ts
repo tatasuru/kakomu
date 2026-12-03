@@ -13,6 +13,7 @@ import { cookedDishes, recentDishes, recentPurchases } from "./dish";
 import { countMyGroups, groupName, groupWithMembers, homeGroupId, myGroups } from "./groups";
 import { currentInvite } from "./invites";
 import { listItems, purchaseCounts } from "./items";
+import { groupLiveEpoch } from "./live";
 import { purchaseLog } from "./log";
 import { listStores } from "./stores";
 
@@ -52,7 +53,7 @@ export const groupPageLoader = defineHandler(pageHeaders, async (c) => {
 
 /**
  * リスト(B1・D1)の loader。売り場(非表示も。品目を「その他」に出すのに要る)、品目(買うもの全部と今日の購入済み)、
- * 覚えた品目(追加した瞬間の行き先を画面で決めるため。設計 §6.5)を返す。
+ * 覚えた品目(追加した瞬間の行き先を画面で決めるため。設計 §6.5)、ほかのメンバーの変更を受けるトピックの liveEpoch(設計 §7.1)を返す。
  */
 export const listPageLoader = defineHandler(pageHeaders, async (c) => {
   // メンバーかを確かめるのと同時に、リストの中身も読み始める。メンバーでなければ読んだものは返さない。
@@ -60,13 +61,14 @@ export const listPageLoader = defineHandler(pageHeaders, async (c) => {
   requirePageUser(c);
   const groupId = c.req.param("groupId") ?? "";
   const now = Date.now();
-  const [, stores, { items, memory }, purchases] = await Promise.all([
+  const [, stores, { items, memory }, purchases, liveEpoch] = await Promise.all([
     loadGroupPage(c),
     listStores(groupId),
     listItems(groupId, now),
     purchaseCounts(groupId, now),
+    groupLiveEpoch(groupId),
   ]);
-  return { stores, items, memory, purchases };
+  return { stores, items, memory, purchases, liveEpoch: liveEpoch ?? 0 };
 });
 
 /**
