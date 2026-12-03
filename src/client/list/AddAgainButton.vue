@@ -3,7 +3,7 @@ import { onBeforeUnmount, ref } from "vue";
 import AppIcon from "../components/AppIcon.vue";
 
 /**
- * 買ったものをもう一度リストに足す丸いボタン(F-7.2・F-8.2)。押したらチェックにして、2秒で＋に戻す。
+ * 買ったものをもう一度リストに足す丸いボタン(F-7.2)。押したらチェックにして、2秒で＋に戻す。
  * その間に押しても足さない。`add` が失敗(false)を返したら、すぐ＋に戻す。
  */
 const props = defineProps<{ name: string; add: () => Promise<boolean> }>();

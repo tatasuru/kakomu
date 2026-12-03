@@ -1,8 +1,8 @@
 import { memberTable } from "@auth-schema";
 import { itemTable } from "@schema";
 import { and, asc, db, desc, eq, inArray, isNull, lt, sql } from "void/db";
-import type { LogDay, LogItem, PurchaseLog } from "../shared/log";
-import { LOG_DAYS_PER_PAGE, RECENTLY_BOUGHT_LIMIT } from "../shared/log";
+import type { LogDay, PurchaseLog } from "../shared/log";
+import { LOG_DAYS_PER_PAGE } from "../shared/log";
 import { DAY_MS, JST_OFFSET_MS, jstDayStart } from "../shared/time";
 
 /**
@@ -77,12 +77,4 @@ export async function purchaseLog(groupId: string, before: number | null): Promi
   const hasMore = grouped.length > LOG_DAYS_PER_PAGE;
   const shown = grouped.slice(0, LOG_DAYS_PER_PAGE);
   return { days: shown, nextBefore: hasMore ? (shown.at(-1)?.dayStart ?? null) : null };
-}
-
-/** PC のリストの右の列「最近買ったもの」(F-8.2・設計 §6.1)。新しく買った順に10件。 */
-export function recentlyBought(groupId: string): Promise<Array<LogItem>> {
-  return selectPurchased()
-    .where(purchasedIn(groupId))
-    .orderBy(desc(itemTable.purchasedAt), asc(itemTable.id))
-    .limit(RECENTLY_BOUGHT_LIMIT);
 }
