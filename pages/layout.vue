@@ -1,6 +1,17 @@
 <script setup lang="ts">
 import "../src/client/styles/app.css";
+import { onMounted } from "vue";
 import AppToast from "../src/client/components/AppToast.vue";
+
+// Koeha のフィードバック窓は開発サーバー(vp dev)の時だけ出す。本番のバンドルからはこの分岐ごと消える。
+if (import.meta.env.DEV) {
+  onMounted(() => {
+    const script = document.createElement("script");
+    script.src = "https://widget.koeha.jp/koeha.js";
+    script.dataset.koehaProjectId = "f9bc3654-865b-4a96-bba2-19c6e06a4e28";
+    document.body.insertAdjacentElement("beforeend", script);
+  });
+}
 </script>
 
 <!-- トーストはどのページでも画面の上に重ねて出す(screen-rules §4)。下の内容は押し下げない。
