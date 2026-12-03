@@ -1,0 +1,500 @@
+# KAKOMU MVP 設計
+
+作成日: 2026-12-03 / 更新日: 2026-12-03 / 状態: レビュー待ち
+
+[KAKOMU 要件定義書](https://claude.ai/artifact/1xzqDdackmMo8YRcQxGi7a)(以下「要件」)の MVP を、実装できる粒度まで決める。機能 ID(F-3.5 など)は要件のものを使う。要件と違う決め方をした所は「要件との差」に理由を書く。
+
+## 1. 決めたこと
+
+### 1.1 要件の未決事項
+
+| 未決事項 | 決めたこと | 状態 |
+|---|---|---|
+| ほかのメンバーの変更を反映する速さ(F-3.10) | すぐ反映する。`void/live` でグループごとのトピックに変更を流す(§7) | 確定(2026-12-03 ユーザー) |
+| AI の利用上限の数え方と回数 | グループごとに数え、「料理から」を月30回まで。品目の振り分けはグループの上限に数えず、アプリ全体の月の上限だけで止める(§8.4) | 確定(2026-12-03 ユーザー) |
+| 購入済みタブに残す期間 | その日(JST)に買ったものだけ。前日以前は履歴で見る | 確定(2026-12-03 ユーザー) |
+| 料理の分量を買う単位に置き換える方法(F-6.5) | AI に「料理の分量」と「買う数・単位」を両方返させる。サーバーで計算はしない(§8.2) | 仮決め |
+| 家にありそうな調味料の扱い | 調味料は、はじめからチェックを外して出す。材料は付けたまま出す | 仮決め |
+| 料理からの結果を使い回す期間 | 30日。キーは「正規化した料理名・人数・グループの売り場の並び」(§8.3) | 仮決め |
+| オフライン対応 | MVP ではしない。PWA のシェル(HTML・JS・CSS)だけをキャッシュする(§10) | 仮決め |
+| グループから抜けた人・消したグループのデータ | 抜けた人の追加・購入の記録は残し、表示名を「抜けたメンバー」にする。消したグループのデータはすべて物理削除する(§5.4) | 仮決め |
+| 辞書に入れる品目の数 | 150品を目安に、売り場の種類ごとに用意する(§6.3) | 仮決め |
+| 商標・ロゴ・規約 | 実装には影響しない。リリース前に決める | 対象外 |
+
+「仮決め」は、実装を止めないために置いた値。変えるときはこの表と該当する節を直す。
+
+### 1.2 要件との差
+
+| 要件 | この設計 | 理由 |
+|---|---|---|
+| 共有の単位を「箱」と呼ぶ | 「グループ」と呼ぶ。コードでは `group`(`groupId`・`group_id`)、URL は `/g/:groupId` | 初めての人に伝わりやすくするため(2026-12-03 ユーザーが決めた)。要件定義書の「箱」は「グループ」と読み替える |
+| 技術スタックのドキュメントは「Better Auth を自前で組み込む」 | Void の組み込み認証(`void/auth`)に、`emailOTP` と `organization` のプラグインを足す | `void/auth` は Better Auth そのもので、ルートの `auth.ts` の `defineAuth` でプラグインを足せる(`node_modules/void/docs/reference/config.md` の auth の項)。DB の接続・`/api/auth` のルート・`requireAuth` を書かずに済む。動くかは計画の最初のタスクで確かめる。詳しくは [ADR 0001](../adr/0001-use-void-auth.md) |
+| データの表 `invitation` | `group_invite` という名前で自前の表にする | Better Auth の organization プラグインが `invitation` 表(メール宛ての招待)を持っていて、名前がぶつかる |
+| データの表 `dictionary` | 表にせず、コードの中の定数(`src/dictionary/`)にする | 全員共通で、書き換えるのはリリースのときだけ。D1 の読み取りを使わずに済み、本番への投入も migration ではなくデプロイで済む |
+| データの表 `ai_usage`(user・月・回数) | グループ・月ごとの表にする | 上限をグループごとに数えると決めたため(§1.1) |
+| 表にない | `dish_cache` を足す | 料理からの結果を30日使い回すため |
+| メール送信は Resend | 同じ(Resend の HTTP API を直接呼ぶ) | Void の `sendEmail` は、Cloudflare に直接デプロイする場合、任意の宛先に送るのに Workers Paid が要る(`node_modules/void/docs/guide/email/sending.md`)。[ADR 0002](../adr/0002-resend-for-email.md) |
+
+## 2. 全体の流れ
+
+```mermaid
+flowchart LR
+  B[ブラウザ<br/>Vue ページ] -- loader / action --> P[pages/*.server.ts]
+  B -- fetch --> R[routes/api/*]
+  B -- SSE --> L[routes/live.ts<br/>void/live]
+  P & R --> A[void/auth<br/>Better Auth]
+  P & R --> D[(D1)]
+  R -- 変更を publish --> L
+  R -- 料理から・振り分け --> C[Claude API<br/>AI SDK]
+  A -- OTP の送信 --> M[Resend]
+```
+
+- 画面は `pages/` の Vue。初回の表示は loader が返すデータでサーバー描画する。
+- リストの操作(追加・購入済み・移動・削除・数量)は、画面がすぐ反映してから `routes/api/` を `fetch` で呼ぶ(楽観的更新。§6.6)。
+- 変更を受けたサーバーは、同じグループのトピックに `void/live` で知らせる(§7)。
+- D1・Resend・Claude API にはサーバーからしか届かない。秘密値は Workers のシークレットに置く([environments](../guidelines/environments.md))。
+
+## 3. URL と画面
+
+画面の ID(B1・D1 など)は要件の「画面一覧」と[デザインキャンバス「買い物×献立アプリ」](https://claude.ai/artifact/RmV3NkESey9FE6Qj4FMs9i)のもの。帯は Header の色で、デザインシステムの README の表とキャンバスで確かめた([screen-rules §0.4](../guidelines/screen-rules.md#04-画面ごとの帯の色))。
+
+| URL | 画面(スマホ / PC) | 帯 | 機能 | ログイン |
+|---|---|---|---|---|
+| `/login` | C1 / E1 | `pink` | F-1.1 | 不要 |
+| `/login/email` | C1-2 / E1-2 | `pink` | F-1.2〜F-1.4 | 不要 |
+| `/` | — | — | 最後に開いたグループの `/g/:groupId` へ送る。グループが0なら `/groups/new` | 要 |
+| `/groups/new` | C2 / E2 | `turquoise` | F-2.1〜F-2.4、F-2.9 | 要 |
+| `/join/:code` | C2(参加のタブ) | `turquoise` | F-2.5。コードを入れた状態で開く | 不要(未ログインならログイン後に戻す) |
+| `/g/:groupId` | B1 / D1 | `pink` | F-3、F-4、F-5 | 要・メンバー |
+| `/g/:groupId/dish` | B2 / D2 | `turquoise` | F-6.1、F-6.7、F-6.8 | 要・メンバー |
+| `/g/:groupId/dish/result` | B3 / D2 | `orange` | F-6.2〜F-6.6 | 要・メンバー |
+| `/g/:groupId/log` | B4 / D3 | `sky` | F-7 | 要・メンバー |
+| `/g/:groupId/invite` | C3 / E3 | `orange` | F-2.5、F-2.6 | 要・オーナー |
+| `/g/:groupId/members` | C4 / E4 | `navy` | F-2.8、F-1.5 | 要・メンバー(操作はオーナーだけ) |
+| `/g/:groupId/stores` | C5 / E5 | `navy` | F-5.2 | 要・メンバー |
+
+- グループは URL に持つ。セッションの「アクティブなグループ」(`activeOrganizationId`)は `/` の行き先を決めるためだけに使い、権限の判定には使わない。タブごとに別のグループを開けるようにするため。
+- `/g/:groupId` 以下は、レイアウトの loader でメンバーかを確かめる(§4.3)。メンバーでなければ 404 を返す。グループがあることを、メンバーでない人に知らせないため。
+- PC かスマホかは画面の幅で切り替える(CSS)。URL は分けない。境目は Tailwind の `lg`(1024px)。
+
+## 4. 認証とグループ
+
+### 4.1 ログイン(F-1)
+
+`auth.ts`(ルート)で `defineAuth` を使い、Void の既定値に次を足す。
+
+| 項目 | 設定 | 要件 |
+|---|---|---|
+| メールのパスワード | 使わない。`void.config.ts` の `auth.providers` を `["google"]` にして `email` を入れない(Void は `email` を入れたときだけメールとパスワードのログインを有効にする。`node_modules/void/docs/reference/config.md` の auth) | F-1.2 |
+| Google | `auth.providers` の `google`。`AUTH_GOOGLE_CLIENT_ID` / `AUTH_GOOGLE_CLIENT_SECRET` | F-1.1 |
+| メールのコード | `emailOTP({ otpLength: 6, expiresIn: 600, allowedAttempts: 5, storeOTP: "hashed", sendVerificationOTP })` | F-1.2〜F-1.4 |
+| はじめてのメールアドレス | `disableSignUp: false`(既定)。コードでログインすると登録される | F-1.4 |
+| 再送の間隔 | 画面でボタンを60秒止める。サーバーでは2つで絞る。IP ごとは `rateLimit.customRules` で `/email-otp/send-verification-otp` を60秒に1回にする(`rateLimit` は IP ごとにしか数えない)。アドレスごとは、送る前に `verification` 表でそのアドレスの最後のコードの作成時刻を見て、60秒以内なら断る(どこに差し込むかは P0-2 で確かめる) | F-1.3 |
+| グループ | `organization({ creatorRole: "owner", organizationLimit, schema })`(§4.2) | F-2 |
+
+- `sendVerificationOTP` は Resend に件名「KAKOMU のログインコード」と6桁のコードを送る。送信に失敗したら例外にして、画面に「送れませんでした。時間をおいてもう一度」と出す。
+- `allowedAttempts` は Better Auth の既定が3。家族が打ち間違えることを考えて5にする(出典のある数値ではない)。
+- 表示名: `user.name` は Google の名前、またはメールアドレスの @ より前。グループの中での名前は `member.displayName`(§4.2)を使う。
+- ログアウト(F-1.5)は `auth.signOut()` の後に `/login` へ送る。
+
+認証の値の保存のしかたは次のとおり(Better Auth 1.7.29 のコードで確かめた。2026-12-03)。
+
+| 値 | 保存のしかた | 理由 |
+|---|---|---|
+| セッションのトークン(`session.token`) | 平文のまま受け入れる | Better Auth に平文以外で保存する設定がない(`generateId(32)` をそのまま入れる)。自前でハッシュにするには Better Auth の中身を書き換えることになる。ハッシュにして守れるのは「D1 の中身だけが漏れた」場合に限られ、Cloudflare のアカウントを取られた場合はコードも書き換えられるので守れない |
+| メールのコード | ハッシュ(`storeOTP: "hashed"`) | 設定1つでできる |
+| 招待コード(`group_invite.code`) | 平文 | オーナーの画面(C3)にコードを出し直すので、元の値が要る。7日で切れ、参加は10分に10回まで(§4.4) |
+
+暗号化はしない。どれも元に戻して使う場面がなく、鍵も同じ Worker の環境に置くことになるため。D1 から書き出したデータの扱い([database-rules](../guidelines/database-rules.md#書き出したデータ))のほうを守る。
+
+### 4.2 グループ(organization)
+
+Better Auth の organization の表を使う。グループに足す列は `schema.organization.additionalFields`、メンバーに足す列は `schema.member.additionalFields` で定義する。
+
+| 表(Better Auth) | 使い方 | 足す列 |
+|---|---|---|
+| `organization` | グループ。`name` がグループの名前。`slug` は必須だが使わないので、`crypto.randomUUID()` を入れる(`createOrganization` の時点では id が決まっていないため) | `liveEpoch`(integer、既定0。§7.1) |
+| `member` | 誰がどのグループにいるか。`role` は `owner` か `member` だけ。`admin` は使わない | `displayName`(text、1〜20文字) |
+| `invitation` | 使わない(メール宛ての招待) | — |
+
+- **グループの操作は、すべて自前の API を通す。** organization プラグインを入れると、`/api/auth/organization/create`・`add-member`・`update-member-role`・`remove-member`・`invite-member`・`accept-invitation`・`leave`・`update`・`delete` などがブラウザから呼べる。直接呼ばれると、売り場も表示名もないグループができたり、招待コードと3つまでの上限を通らずにメンバーが増えたりする。自前で包む操作のパスは Better Auth の `disabledPaths` で閉じ、サーバーからは `getAuth(c).api` で呼ぶ。ブラウザに開けておくのは `set-active`・`list` など、読むだけのものと自分のセッションに閉じるものだけにする。`disabledPaths` がこの版にあるか、サーバーからの呼び出しには効かないかは P0-2 で確かめる。
+- 1人3つまで(F-2.3): つくる・参加するを合わせた `member` の行数で数える。`organizationLimit` に関数を渡して、つくるときに数える。参加は自前の処理(§4.4)で同じ関数を使う。関数は `src/server/groups.ts` の `countMyGroups(userId)` 1つにまとめる。
+- グループをつくる(F-2.1・F-2.2): `routes/api/groups.ts` の POST が、名前・自分の表示名・使う売り場(初期の5つから1つ以上)を受け取り、`getAuth(c).api.createOrganization` の後に `member.displayName` と `store` の行を入れる。D1 はトランザクションを使えないので、`db.batch` で `store` をまとめて入れ、失敗したらグループを消す。
+- オーナーの操作(F-2.8): 外す=`removeMember`、グループの削除=`deleteOrganization`。最後のオーナーは外せず、抜けられない(引き継いでから抜ける)。
+- 引き継ぎ(F-2.8): 1回の更新ではできないので、必ず「相手を `owner` にする」→「自分を `member` にする」の順で2回更新する。途中で失敗しても、オーナーが2人になるだけで0人にはならない。2人のまま残ったら、画面からもう一度引き継ぎを押せば直る。
+- メンバーを外す・抜けるときは、`liveEpoch` を1つ上げる(§7.1)。
+- メンバーは自分から抜けられる(自前の API から `leaveOrganization` を呼び、`liveEpoch` を上げる)。要件の F-2.8 にないが、1人3つの上限があるので抜け道として要る。
+
+### 4.3 グループの中の権限の確かめ方
+
+すべての読み書きで、その人がそのグループのメンバーかを確かめる(要件の非機能要件「セキュリティ」)。
+
+- 判定は `src/server/access.ts` の `requireMember(c, groupId)` 1つにまとめる。`requireAuth(c)` で人を取り、`member` 表を `groupId` と `userId` で引く。無ければ 404。戻り値は `{ user, member }`。
+- オーナーだけの操作は `requireOwner(c, groupId)`。`member.role !== "owner"` なら 403。
+- グループにぶら下がる表を読み書きするクエリには、必ず `where group_id = ?` を付ける。品目の id だけで引かない(ほかのグループの id を渡されても触れないように)。
+- `/g/:groupId` のレイアウトの loader と、`routes/api/g/[groupId]/` 以下の各ハンドラの最初で `requireMember` を呼ぶ。ディレクトリ単位でミドルウェアを掛ける仕組みが Void にあれば、それに寄せる(`node_modules/void/docs/guide/server-routing.md` の Middleware を P1-2 で読む)。どちらの場合も、クエリには `group_id` の条件を付ける(二重にする)。
+
+### 4.4 招待コード(F-2.4〜F-2.6)
+
+| 項目 | 決めたこと |
+|---|---|
+| 形 | 6文字。使う文字は `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`(0/O・1/I を除いた32文字)。`crypto.getRandomValues` で作る |
+| 数 | グループごとに有効なコードは1つ。再発行(F-2.6)で古い行に `revoked_at` を入れて新しい行をつくる |
+| 有効期限 | 7日。期限切れ・取り消し済み・グループが3つの人・すでにメンバーの人には、それぞれ別の文言を返す |
+| 使い回し | 1つのコードを何人でも使える(家族全員に同じリンクを送るため)。`used_count` を数える |
+| 総当たり対策 | 参加の API はログイン済みの人だけ。同じ人から10分に10回まで。参加の API は Better Auth の外にあり `rateLimit` が効かないので、D1 の `join_attempt` で数える。32^6 は約10億通りで、この回数で当てるのは現実的でない |
+| リンク | `https://<ドメイン>/join/<コード>`。共有は Web Share API(使えないときはコピー) |
+
+参加は `routes/api/join.ts` の POST。コードと自分の表示名(1〜20文字)を受け取る。コードを引き、`countMyGroups < 3` を確かめ、`getAuth(c).api.addMember` で `member` を入れ、表示名を入れ、アクティブなグループをそのグループにする。
+
+C2 の参加のタブには、コードと表示名の2つの入力欄を置く。表示名の初期値は `user.name`。
+
+## 5. データ
+
+D1(SQLite)と Drizzle。表の定義は `db/schema.ts`、Better Auth の表は Void が `@auth-schema` に生成する([database-rules](../guidelines/database-rules.md))。
+
+### 5.1 表
+
+ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒(`integer`)。
+
+**store**(グループごとの売り場。F-5.1・F-5.2)
+
+| 列 | 型 | 内容 |
+|---|---|---|
+| id | text PK | |
+| group_id | text FK → organization.id(cascade) | |
+| name | text | 1〜12文字。グループの中で重複不可。「その他」は使えない(§8.1) |
+| kind | text null | 初期の売り場の種類(`supermarket` / `drugstore` / `hundred_yen` / `home_center` / `online`)。自分で足した売り場は null。名前を変えても kind は残る |
+| position | integer | 並び順。0 から |
+| visible | integer(bool) | 表示するか。グループの中で1つ以上は true |
+| created_at | integer | |
+
+- 1つのグループに8つまで(F-5.2)。上限と「表示は1つ以上」はサーバーで確かめる。
+- 売り場の削除はしない(要件にない)。非表示にする。
+
+**item**(リストの品目。F-3・F-4)
+
+| 列 | 型 | 内容 |
+|---|---|---|
+| id | text PK | 画面が楽観的更新のために作って送る(§6.6) |
+| group_id | text FK(cascade) | |
+| name | text | 入力どおりの表示名。1〜40文字 |
+| name_key | text | 正規化した名前(§6.2)。同じ品目の判定に使う |
+| quantity | real | 0 より大きい。小数は0.5刻みまで(kg・L のため) |
+| unit | text | 単位(§6.4)。空文字は「なし」 |
+| store_id | text null FK → store.id | null は「その他」 |
+| status | text | `to_buy` / `purchased` |
+| dish_name | text null | 「肉じゃが用」の料理名(F-6.6) |
+| assigned_by | text | 売り場を決めたもの。`memory` / `dictionary` / `ai` / `user` / `fallback` |
+| added_by | text FK → user.id(set null) | |
+| added_at | integer | |
+| purchased_by | text null FK → user.id(set null) | |
+| purchased_at | integer null | |
+| deleted_at | integer null | 削除(F-3.9)。取り消し(F-3.7)で戻すため、すぐには消さない |
+| updated_at | integer | 同時に変えたときの順番に使う(§7.3) |
+
+索引: `(group_id, status, deleted_at)`、`(group_id, purchased_at)`、`(group_id, name_key, unit, status)`。
+
+- 削除した行は、30日後に定期処理(`crons/purge.ts`、1日1回)で物理削除する。
+- 購入済みの行は消さない。履歴(F-7.1)はこの行から出す。
+
+**item_memory**(覚えた品目。F-5.3・F-5.5)
+
+| 列 | 型 | 内容 |
+|---|---|---|
+| group_id | text FK(cascade) | 主キーの1つ目 |
+| name_key | text | 主キーの2つ目 |
+| display_name | text | 候補に出す名前(最後に使った入力どおりの名前) |
+| store_id | text null FK(set null) | |
+| quantity | real | 既定の数 |
+| unit | text | 既定の単位 |
+| source | text | `ai` / `user`。`user` の行は AI の結果で上書きしない(F-5.5) |
+| use_count | integer | 追加した回数。「よく買うもの」の並びに使う |
+| last_used_at | integer | |
+
+**dish_log**(つくった料理。F-6.7・F-7.3)
+
+| 列 | 型 | 内容 |
+|---|---|---|
+| id | text PK | |
+| group_id | text FK(cascade) | |
+| dish_name | text | 入力どおり |
+| dish_key | text | 正規化した料理名 |
+| servings | integer | 1〜8 |
+| item_count | integer | リストに入れた品目の数 |
+| created_by | text FK → user.id(set null) | |
+| created_at | integer | |
+
+**dish_cache**(料理からの結果。§8.3)
+
+| 列 | 型 | 内容 |
+|---|---|---|
+| cache_key | text PK | `sha256(dish_key + servings + 売り場の並び)` |
+| result | text | AI の返事(JSON、検証済み) |
+| created_at | integer | 30日を過ぎた行は使わず、定期処理で消す |
+
+グループをまたいで使い回す。売り場の並びがキーに入っているので、売り場が同じグループどうしでだけ当たる。結果に個人の情報は入らない。
+
+**ai_usage**(AI の利用回数。§8.4)
+
+| 列 | 型 | 内容 |
+|---|---|---|
+| group_id | text | 主キーの1つ目。アプリ全体の行は `__app__` |
+| month | text | 主キーの2つ目。JST の `YYYY-MM` |
+| dish_count | integer | 料理からの回数(キャッシュに当たった分は数えない) |
+| classify_count | integer | 振り分けの回数 |
+
+外部キーを付けない(`__app__` の行があるため)。グループを消すときに、そのグループの行もアプリが消す。
+
+**group_invite**(招待コード。§4.4)
+
+| 列 | 型 | 内容 |
+|---|---|---|
+| code | text PK | |
+| group_id | text FK(cascade) | |
+| created_by | text FK → user.id | |
+| expires_at | integer | |
+| revoked_at | integer null | |
+| used_count | integer | |
+
+**join_attempt**(参加の試行。§4.4)
+
+| 列 | 型 | 内容 |
+|---|---|---|
+| user_id | text | |
+| at | integer | 1日より古い行は定期処理で消す |
+
+### 5.2 履歴
+
+専用の表は作らない(要件どおり)。
+
+- 買ったもの(F-7.1): `item` の `status = 'purchased'` を `purchased_at` の新しい順に、JST の日付でまとめる。1回に14日分を読み、それより前は「もっと見る」で14日ずつ足す。
+- 作った料理(F-7.3): `dish_log` を新しい順に20件。
+
+### 5.3 購入済みタブ
+
+`status = 'purchased'` かつ `purchased_at` が今日(JST の 0:00 以降)の行。日付の境目は `src/shared/time.ts` の `jstDayStart(now)` で求める。
+
+### 5.4 抜けた人・消したグループ
+
+- メンバーを外す・抜けるとき: `member` の行だけを消す。`item.added_by` などの記録は残す。画面は、`added_by` の人がもう `member` にいなければ「抜けたメンバー」と出す。
+- グループを消すとき: Better Auth の `deleteOrganization` の後に、アプリの表を `group_id` で消す。外部キーの cascade だけに頼らない(D1 で `PRAGMA foreign_keys` が効くかを、計画の P0 で確かめる)。
+- アカウントの削除は MVP で作らない(要件にない)。
+
+## 6. 買い物リスト
+
+### 6.1 画面の構成(B1 / D1)
+
+- 上に入力欄と「×N」(F-4.2)。下に「買うもの」「購入済み」のタブ(F-3.6)。
+- 買うものは売り場ごとにまとめ(F-3.4)、売り場の `position` 順に並べる。「その他」(`store_id` が null、または非表示の売り場)は最後。売り場の中は追加した順。
+- PC(D1)は売り場のカードを横に並べ、右の列に「最近買ったもの」(購入済みの直近10件)を出す(F-8.2)。
+
+### 6.2 名前の正規化
+
+`src/shared/normalize.ts` の `nameKey(name)`。単体テストで固める。
+
+1. NFKC で全角・半角をそろえる(「ｷﾞｭｳﾆｭｳ」→「ギュウニュウ」、「２」→「2」)。
+2. カタカナをひらがなにする。
+3. 空白(全角を含む)を取り除く。英字は小文字にする。
+4. 辞書(§6.3)の名前か読みに一致したら、辞書の見出しの `nameKey` に置き換える。「ぎゅうにゅう」→ 辞書の「牛乳」→「牛乳」。
+
+これで「牛乳」と「ぎゅうにゅう」は同じ、「牛乳」と「低脂肪乳」は別になる(要件のデータの節)。漢字の読みは辞書にある品目だけそろう。辞書にない漢字の品目は、ひらがなで打つと別の品目になる。これは MVP では受け入れる。
+
+### 6.3 辞書
+
+`src/dictionary/data.ts` に定数で持つ。1行は `{ name, readings: string[], kind, quantity, unit }`。
+
+- `kind` は売り場の種類(§5.1 の store.kind)。グループの売り場のうち、同じ kind で表示中のものに入れる。無ければ「その他」。
+- 品目は150品を目安に、スーパー(野菜・肉・魚・乳製品・調味料など)100品、ドラッグストア25品、100円ショップ・ホームセンター・ネット通販で25品。中身は実装のタスクで作り、ユーザーが見て直す。
+
+### 6.4 数量
+
+- 単位の一覧は `src/shared/units.ts` に置く。数える単位(個・本・袋・パック・枚・束・玉・缶・箱・丁・切れ・尾・株・房・ロール・セット)と、量る単位(g・ml・kg・L)。
+- ＋−の増減量(F-4.6): 数える単位と「なし」は1、g・ml は100、kg・L は0.5。数は0にならない(0 にする操作は削除)。
+- 入力の読み取り(F-4.3): `parseItemInput(text)` が `{ name, quantity?, unit? }` を返す。読み取る形は次のとおり。
+
+| 入力 | 結果 |
+|---|---|
+| `卵2パック` | 卵・2・パック |
+| `牛乳 2` | 牛乳・2・(単位は覚えた品目か辞書の既定) |
+| `豚こま300g` / `豚こま 300ｇ` | 豚こま・300・g |
+| `トマト×3` / `トマトx3` | トマト・3・(既定) |
+| `7up` | 7up(先頭の数字は名前の一部とみなす) |
+| `ティッシュ5箱` | ティッシュ・5・箱 |
+
+末尾の「数字+単位」か「空白/×/x の後の数字」だけを読む。単位が一覧に無い語なら、名前の一部とみなす。
+
+- 「×N」(F-4.2)は、読み取った数(無ければ既定の数)に掛ける。
+- まとめ(F-4.4): 同じグループで `name_key` と `unit` が同じ、`status = 'to_buy'` かつ `deleted_at is null` の行があれば、行を増やさずに `quantity` を足す。単位が違えば別の行にする。
+
+### 6.5 売り場の決め方(F-5.3〜F-5.5)
+
+`src/server/classify.ts` の `resolvePlacement(group, nameKey)`。
+
+1. `item_memory`(group_id, name_key)があれば、その売り場・数・単位(`assigned_by = memory`)。
+2. 辞書にあれば、kind に合う売り場と辞書の数・単位(`dictionary`)。
+3. どちらも無ければ AI(§8.1)。成功したら `ai`、`item_memory` に `source = ai` で保存する。
+4. AI が失敗・時間切れ(8秒)・上限超えなら、売り場は「その他」、数1・単位なし(`fallback`)。
+
+- 1・2 の判定は `src/shared/placement.ts` に純関数で置き、画面とサーバーの両方で使う。画面はリストの loader で受け取った `item_memory` と辞書を持っているので、1・2 に当たれば最初から正しい売り場に行を出す。
+- 3 はサーバーの追加の API の中で待つ。1・2 に当たらなかった行だけ、画面は「その他」の下に仮に出しておき、返事が来たら正しい売り場へ動かす。
+- 人が売り場を移したとき(F-3.8)、または数・単位を変えたとき(F-4.5)は、`item_memory` を `source = user` で上書きする(F-5.5)。
+- AI が決めたとき、追加した本人にだけトースト「AIが判定:〇〇」を出す(F-5.4)。ほかのメンバーには出さない。
+
+### 6.6 操作と楽観的更新
+
+| 操作 | API | 取り消し(F-3.7) |
+|---|---|---|
+| 追加(F-3.1) | `POST /api/g/:groupId/items` | `DELETE`(まとめた場合は足した分を引く `PATCH`) |
+| 購入済み(F-3.5) | `PATCH /api/g/:groupId/items/:id` `{ status: "purchased" }` | `{ status: "to_buy" }` |
+| 買うものに戻す(F-3.6) | 同上 `{ status: "to_buy" }`。`purchased_by` と `purchased_at` を null に戻す | `{ status: "purchased" }`(買った人と時刻は、取り消しの時点のものを入れ直す) |
+| 売り場の移動(F-3.8) | 同上 `{ storeId }` | 前の `storeId`。`item_memory` は戻さない |
+| 数量の変更(F-4.5) | 同上 `{ quantity, unit }` | 前の値 |
+| 削除(F-3.9) | `DELETE /api/g/:groupId/items/:id`(`deleted_at` を入れる) | `POST .../items/:id/restore` |
+
+- 追加の id は画面がつくる(`crypto.randomUUID()`)。通信が切れて送り直しても、同じ id なら2つにならない(サーバーは id が既にあれば、その行を返す)。
+- 画面は押した瞬間に状態を変え、API の結果で上書きする。失敗したら元に戻して「保存できませんでした」とトーストを出す。
+- 取り消しのトーストは4秒(デザインシステムの Toast)。新しい操作をしたら前のトーストは消え、取り消せるのは最後の1つだけ。
+- 購入済みの動き(F-3.5): 押した瞬間にチェックを `turquoise`、品目名を `ink-muted` の取り消し線にし、450ms 後に 250ms で行を畳んで購入済みへ移す(デザインシステムの ListRow)。`prefers-reduced-motion` のときは動かさずに消す。
+- 入力値の条件は Zod のスキーマを `src/shared/schemas.ts` に1つ置き、画面とサーバーで同じものを使う。
+
+### 6.7 候補(F-3.2・F-3.3)
+
+- 候補の元は、グループの `item_memory`(全件。家族の規模なら数百件)と辞書。リストの画面の loader で `item_memory` を一緒に返し、絞り込みは画面の中で行う。通信しないため。
+- 入力が止まって300ms後に絞り込む。かな漢字変換の途中(`compositionstart`〜`compositionend`)は絞り込まない。
+- 並び: 前方一致 → 部分一致。同じなら `item_memory` を `use_count` の多い順、その後に辞書。最大8件。
+- 何も打っていないときは「よく買うもの」= `use_count` の多い順に8件。いま買うものに入っている品目は除く。
+- 打っているときの候補に、いま買うものに入っている品目が出たら、チップに「リストにあり」と出して押せなくする(デザインシステムの Chip)。同じ名前を打って送ったときは、これまでどおりまとめる(F-4.4)。
+- 候補はチップ(`AppChip`)で、名前(700)と補足(数量・日付、`ink-muted`)を並べる。見出しは英字ラベル(打っていないとき `OFTEN`、打っているとき `SEARCH`)と和文(「よく買うもの」、または「『◯◯』の候補」)。0件なら「候補はありません。送ると売り場をAIが判定します。」と出す。
+- スマホ(B1): 入力欄は、タブのすぐ上に固定した入力バーに置く。候補の欄は入力バーの中、入力欄の上に高さを固定して置き、チップは横にスクロールする。0件でも場所を空けておく(F-3.3)。
+- PC(D1): 候補は入力欄の下に、内容の上に重ねて出す(`position: absolute`)。重ねるので、下の内容も入力欄も動かない(F-3.3)。
+- PC は ↑↓ で選び Enter で追加(F-8.3)。WAI-ARIA の combobox(`aria-activedescendant`)で作る。
+
+## 7. ほかのメンバーへの反映(F-3.10)
+
+### 7.1 つなぎ方
+
+- `src/server/live.ts` に `defineLiveStream({ id: "group", onSubscribe })` を置き、`routes/live.ts` で `GET`(接続)と `POST`(購読の変更)を出す。
+- トピックは `group:<groupId>:<liveEpoch>`。`onSubscribe` で、接続した人がそのグループのメンバーかと、`liveEpoch` が今の値かを確かめ、違えば 403(Void の既定では、どのトピックでも購読できてしまう。`node_modules/void/docs/guide/live.md` の Authorization)。
+- `onSubscribe` が確かめるのは購読を始めるときだけ。外されたメンバーがつないだままにすると、通知が届き続けてしまう。そこで、メンバーを外す・抜けるときに `liveEpoch` を1つ上げ(§4.2)、以後の通知は新しいトピックにだけ流す。古いトピックには何も届かなくなる。
+- 画面は loader で受け取った `liveEpoch` のトピックを購読する。`/g/:groupId` 以下を開いている間だけ購読し、グループを切り替えたら購読を替える。
+- **画面が前面にある間だけつなぐ。** `document.visibilityState` が `hidden` になったら(別のタブに切り替えた、最小化した、スマホで別のアプリに切り替えた・画面をロックした)、SSE を閉じる。`visible` に戻ったら、リストを読み直してからつなぎ直し、購読し直す。ホーム画面から開いた PWA でも同じイベントが起きる。開きっぱなしのタブが Durable Objects の無料枠を使い続けないようにするため(§7.4)。
+- `hidden` が届かずにページが止まった場合(OS がアプリを終わらせたときなど)も、void/live の接続用の DO が15秒ごとに keep-alive を送り、送れなければ接続を閉じて購読の名簿から外す(`node_modules/void/dist/runtime/live/server.mjs` の `keepAlive: { intervalMs: 15e3 }`)。実際に何秒で片付くかは P3-3 で確かめる。
+
+### 7.2 流す内容
+
+品目を変えた API が、保存の後に次を publish する。void/live は D1 を見張っていないので、publish を呼ばない書き換えは、ほかの人の画面に出ない。書き忘れを防ぐため、publish は各ハンドラではなく `src/server/items.ts` の書き込み関数の中で呼び、ハンドラから `item` 表を直接書かない。
+
+```ts
+{ type: "items", items: ItemRow[], actorId: string, mutationId: string }
+```
+
+- `items` は変わった行そのもの(削除なら `deleted_at` 入りの行)。画面は id で差し替える。
+- `mutationId` は画面が操作ごとにつくる値。自分の操作の通知は無視する(楽観的更新と二重にしないため)。
+- 売り場の変更(F-5.2)は `{ type: "stores" }` を流し、受けた画面はリストを読み直す。
+- メンバーを外したら、古いトピックに最後の `{ type: "members", liveEpoch }` を流してから `liveEpoch` を上げる。残るメンバーの画面は新しい `liveEpoch` で購読し直す。外された人の画面は、購読し直そうとして 403 になるか、次の通信の 404 で `/` に戻る。
+
+### 7.3 取りこぼし
+
+`void/live` は「最大1回の配送」で、デプロイや再接続で通知が落ちる(Void のドキュメントの Delivery Semantics)。
+
+- 再接続したとき、タブが前面に戻ったとき(`visibilitychange`)、画面はリストを読み直す。
+- 同じ行に通知と API の返事が前後して届いたら、`updated_at` の新しいほうを残す。
+
+### 7.4 費用
+
+`void/live` は Durable Objects(DO)を2種類使う。タブ1つにつき1つの接続用の DO と、トピック1つにつき1つのトピック用の DO。Workers Free でも SQLite の DO は使え、枠を超えても課金されず、その種類の操作がエラーになるだけ(UTC 0時に戻る)。枠の数字は [environments](../guidelines/environments.md#無料枠)。
+
+- DO は「起きている時間 × 128MB」で数える。SSE は応答を流し続けるので、つないでいる間、接続用の DO は起きたまま(Cloudflare の DO limits:「response stream が流れている間は active」)。眠らせる仕組み(Hibernation)は WebSocket にしかない。
+- トピック用の DO は publish と購読の変更のときだけ動くので、ほぼ数えない(推測)。
+- タブ1つを1秒つなぐと 0.125 GB 秒。Free の1日13,000 GB 秒は、全員のタブを合わせて1日約29時間分になる。2人が1日1時間ずつ開くと900 GB 秒(枠の約7%)。
+- 危ないのは PC でタブを開きっぱなしにする使い方(24時間で 10,800 GB 秒、枠の約83%)。前面の間だけつなぐ(§7.1)ことで防ぐ。
+- 枠を超えても止まるのは live だけ。D1 と画面は動き続け、リストは前面に戻ったときの読み直しで追いつく。
+- 実際の使用量は P3-3 で、2人が1日使ったあとに Cloudflare のダッシュボードで見る。
+
+## 8. AI
+
+### 8.1 品目の振り分け
+
+- 呼ぶ場所: `resolvePlacement`(§6.5)の3番目だけ。
+- 入力: 品目名と、グループの表示中の売り場名の一覧。メールアドレスや表示名は送らない。
+- モデル: Claude Haiku 5.5(`claude-haiku-5-5`)。短い分類で、安いモデルで足りるため。
+- 返事の形(Zod。AI SDK の `generateText` + `Output.object`):
+
+```ts
+z.object({
+  store: z.enum([...storeNames, "その他"]), // グループの売り場の名前と「その他」からだけ選ばせる
+  quantity: z.number().positive(),
+  unit: z.enum(UNITS), // 単位の一覧から
+});
+```
+
+- どの売り場にも合わない品目で、AI が無理にどれかを選ばないように「その他」を選択肢に入れる。
+- 返事が検証で落ちたときも「その他」にする。
+- グループの売り場に「その他」という名前を付けられないよう、売り場の名前の入力で断る(§5.1)。
+
+### 8.2 料理から(F-6)
+
+- 入力: 料理名(1〜30文字)、人数(1〜8)、グループの表示中の売り場名。
+- モデル: Claude Haiku 5.5。結果が物足りなければ Sonnet 5.5 に替える(料金を見て決める)。
+- 返事は `streamText` + `Output.object` で流し、画面は `@ai-sdk/vue` の `useObject` で、届いた順に行を出す。
+
+```ts
+z.object({
+  ingredients: z.array(z.object({
+    name: z.string(),           // 「じゃがいも」
+    amount: z.string(),         // 料理の分量「中3個」「大さじ2」
+    buyQuantity: z.number(),    // 買う数「3」「1」
+    buyUnit: z.enum(UNITS),     // 買う単位「個」「本」
+    store: z.enum([...storeNames, "その他"]),
+    kind: z.enum(["ingredient", "seasoning"]),
+    optional: z.boolean(),      // なくても作れる(F-6.4)
+  })).max(25),
+});
+```
+
+- 画面の初期のチェック: 材料は付ける。調味料は外す(§1.1 の仮決め)。最近買った品目(同じ `name_key` を14日以内に購入)は外し、「〇月〇日 購入・残ってるかも」と添える(F-6.3)。14日は仮決め。
+- 「リストに追加」で、チェックした行を `POST /api/g/:groupId/items/bulk` でまとめて入れる。`dish_name` に料理名を入れ(F-6.6)、`dish_log` に1行足す。まとめ(F-4.4)は1行ずつ同じ規則で行う。
+- 料理から追加した品目は `item_memory` にも `source = ai` で入れる(すでに `user` の行があれば上書きしない)。
+- 最近つくった料理(F-6.7): `dish_log` の直近10件(同じ料理名は1つにまとめる)を B2 に出す。押すと料理名と人数が入る。
+
+### 8.3 使い回し
+
+- 料理から: `dish_cache` に当たれば AI を呼ばず、回数にも数えない。画面には流さず一度に出す。
+- 振り分け: `item_memory` に入るので、同じグループで同じ品目を2回は呼ばない(要件どおり)。
+
+### 8.4 上限
+
+| 対象 | 上限 | 超えたら |
+|---|---|---|
+| 料理から | グループごとに月30回(JST の月) | ボタンを押せなくし、「今月の上限(30回)に達しました。来月1日に戻ります」と出す |
+| 振り分け | グループごとの上限なし | — |
+| アプリ全体 | 環境変数 `AI_APP_MONTHLY_LIMIT`(料理と振り分けの合計) | 料理からは上と同じ文言。振り分けは「その他」にして、追加は止めない |
+
+- 数えるのは AI を呼ぶ前。D1 で `update ... set dish_count = dish_count + 1 where ... and dish_count < 30 returning` を使い、増やせたときだけ呼ぶ(同時に押しても上限を超えないように)。AI が失敗したら1つ戻す。
+- 残りの回数は B2 のボタンの近くに「今月あと12回」と出す(F-6.8)。残り5回以下で色を変える。
+- `AI_APP_MONTHLY_LIMIT` の値は、月100クレジットと1回あたりの料金から決める。料金は導入時に Anthropic の料金表で確かめ、[environments](../guidelines/environments.md) に式と値を書く。
+
+### 8.5 失敗したとき
+
+- 料理から: 「材料を出せませんでした。もう一度お試しください」とボタンを出す。回数は戻す。
+- 振り分け: 利用者には知らせず「その他」にする(要件どおり、追加は止めない)。
+
+## 9. 画面の共通の振る舞い
+
+アクセシビリティ・動き・読み込み・トーストは [screen-rules](../guidelines/screen-rules.md) に書く。この文書には、機能ごとの違いだけを書く。
+
+## 10. PWA
+
+- `public/manifest.webmanifest`(名前・アイコン・`display: standalone`・`theme_color`)と、`public/sw.js`(手書きの Service Worker)を置く。
+- Service Worker は、ビルドしたファイル(ハッシュ付きの JS・CSS)だけをキャッシュする。HTML と API はキャッシュしない(ログイン中の人のデータを残さないため。Void はログイン中の応答に `no-store` を付ける)。
+- オフラインでリストを見る機能は「次」に回す(§1.1)。
+
+## 11. 次に回すもの
+
+要件の「対象外・将来の拡張」に加えて、この設計で次に回したもの。
+
+- オフラインでリストを見る
+- アカウントの削除
+- 辞書にない漢字の品目の読みをそろえる(§6.2)
+- 料理からの結果の使い回しを、売り場が違うグループどうしでも当てる

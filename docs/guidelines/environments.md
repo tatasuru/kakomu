@@ -1,0 +1,74 @@
+# 環境とデプロイ
+
+作成日: 2026-12-03 / 更新日: 2026-12-03
+
+## 環境
+
+| 環境 | 動かし方 | DB | メール | AI |
+|---|---|---|---|---|
+| local | `pnpm dev`(http://localhost:5173) | ローカルの D1(`.void/` の中) | 送らず、コードをサーバーのログに出す | 本物の Claude API(`.env` のキー)。呼ぶと回数を使う |
+| prd | `main` への push で GitHub Actions が `void deploy --platform cloudflare` | Cloudflare の D1 | Resend | Claude API |
+
+- stg は作らない。個人開発で、無料枠の中で動かすため。本番に出す前の確認は local で行う。
+- 本番のドメインは、Resend で任意の宛先に送るために独自ドメインが要る見込み(技術スタックのドキュメント)。取るまでは `workers.dev` で動かし、メールは Resend のテスト用の送信元(自分の宛先にだけ届く)で確かめる。
+
+## 環境変数
+
+名前・型・必須かは `env.ts` に書く(`node_modules/void/docs/guide/env-vars.md`)。値は、ローカルは `.env`(コミットしない)、本番は `void secret put <NAME>`。
+
+| 名前 | 用途 | 秘密 |
+|---|---|---|
+| `AUTH_GOOGLE_CLIENT_ID` / `AUTH_GOOGLE_CLIENT_SECRET` | Google でログイン | ○ |
+| `BETTER_AUTH_SECRET` | セッションの署名。本番は Void がデプロイ時に作る | ○ |
+| `RESEND_API_KEY` | ログインのコードの送信 | ○ |
+| `EMAIL_FROM` | 送信元(例: `KAKOMU <noreply@<ドメイン>>`) | |
+| `EMAIL_MODE` | `log`(ローカル)/ `resend` | |
+| `ANTHROPIC_API_KEY` | Claude API | ○ |
+| `AI_APP_MONTHLY_LIMIT` | アプリ全体の月の AI の上限([mvp-design §8.4](../specs/mvp-design.md#84-上限)) | |
+
+- 秘密値は `.env`・`.dev.vars` に置き、Claude Code からは読まない(`.claude/settings.json` の deny)。
+- `void secret`・`void deploy`・`void db ... --remote` は実行前に確認が出る設定にしてある。
+
+## 外部サービスの準備(ユーザーが行う)
+
+| サービス | すること |
+|---|---|
+| Google Cloud | OAuth クライアントをつくる。承認済みのリダイレクト URI に `http://localhost:5173/api/auth/callback/google` と本番の `https://<ドメイン>/api/auth/callback/google` |
+| Resend | API キーをつくる。独自ドメインを取ったら、ドメインを登録して DNS を設定する |
+| Anthropic | API キーをつくる。月の上限(コンソールの Spend limit)を設定する |
+| Cloudflare | `CLOUDFLARE_API_TOKEN` を GitHub の Secrets に入れる(済み) |
+
+## 無料枠
+
+| サービス | 無料枠 | 超えたら | 出典 |
+|---|---|---|---|
+| Cloudflare Workers | 1日10万リクエスト、1回あたり CPU 10ms | その日はリクエストが失敗する | [Workers pricing](https://developers.cloudflare.com/workers/platform/pricing/) |
+| Cloudflare D1 | 1日に読み取り500万行・書き込み10万行、保存5GB | その日はクエリが失敗する | [D1 pricing](https://developers.cloudflare.com/d1/platform/pricing/) |
+| Durable Objects(`void/live`) | SQLite の DO だけ。1日にリクエスト10万、起きている時間 13,000 GB 秒(128MB × 経過時間で数える)、行の読み取り500万・書き込み10万、保存5GB。UTC 0時に戻る | その種類の操作がエラーになる(課金はされない) | [Durable Objects pricing](https://developers.cloudflare.com/durable-objects/platform/pricing/)、[limits](https://developers.cloudflare.com/durable-objects/platform/limits/)(2026-12-03 に確認) |
+| Resend | 1日100通、月3,000通 | 送信が失敗する | [Resend sending limits](https://resend.com/docs/knowledge-base/resend-sending-limits) |
+| Claude API | 月100クレジット(ユーザーの枠) | — | — |
+
+数字は技術スタックのドキュメント(2026-12-03 時点)から写した。変わることがあるので、上限に近づいたら出典を開き直す。
+
+## デプロイ
+
+- `main` に push すると本番に出る(migration も流れる)。作業はブランチで行い、`git push` はユーザーの確認を取ってから。
+- migration は、前のバージョンのコードでも壊れない形にする([database-rules](./database-rules.md#スキーマと-migration))。
+- 戻すときは `void project rollback`(確認が出る)。DB の migration は戻らないので、戻したコードが新しい列で壊れないかを先に見る。
+
+### migration の流れ
+
+1. `db/schema.ts`(または `auth.ts` のプラグイン)を変える。
+2. `pnpm void db generate` で migration の SQL を作り、読んでからコミットする。
+3. `pnpm void db migrate` でローカルの D1 に当て、`pnpm dev` で確かめる。
+4. `main` に入ると、`void deploy` が本番の D1 に未適用の migration を当てる。スキーマが変わっているのに migration がないときは、デプロイが止まる。
+
+- `void db push`(migration を作らずに当てる)はローカルで試すときだけ使う。本番に向けては使わない。
+- どの migration が当たっていないかは `void db status` で見る。本番を見るときは `--remote` を付ける(確認が出る)。
+
+### DB を戻す
+
+- `void deploy` は migration を当てる前に D1 の復元点を残し、戻すためのコマンド(`void db restore --bookmark <b>`)をログに出す。デプロイのログから控えておく。
+- `void db restore` で戻すと、復元点より後に書かれたデータ(ユーザーが足した品目など)は消える。migration が壊れたときなど、ほかに手がないときだけ使う。
+- 戻す前に、そのとき本番で動いているコードが、戻した後のスキーマで動くかを見る。動かないなら、先に `void project rollback` でコードを戻す。
+- `void db restore` は `.claude/settings.json` で実行前に確認が出る設定(ask)にしてある。
