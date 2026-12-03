@@ -1,6 +1,7 @@
 import type { ItemMemory } from "./items";
 import { dictionaryEntry } from "./normalize";
 import type { StoreKind } from "./stores";
+import { QUANTITY_MAX } from "./units";
 import type { Unit } from "./units";
 
 /** 売り場の決め方に要る、売り場の値。リストに並べる順(position 順)で渡す。 */
@@ -50,6 +51,26 @@ export function knownPlacement(
     quantity: entry.quantity,
     unit: entry.unit,
     assignedBy: "dictionary",
+  };
+}
+
+/** 品目の数と単位。 */
+export type Amount = { quantity: number; unit: Unit };
+
+/**
+ * 追加で足す数と単位(設計 §6.4)。入力から読み取った数と単位が無ければ、行き先の既定を使う。
+ * 「×N」は数に掛け、上限で止める。サーバー(addItem)と、追加した瞬間に行を出す画面で同じ値にする。
+ */
+export function addedAmount(
+  request: { quantity?: number; unit?: Unit; multiplier?: number },
+  placement: Pick<Placement, "quantity" | "unit">,
+): Amount {
+  return {
+    quantity: Math.min(
+      (request.quantity ?? placement.quantity) * (request.multiplier ?? 1),
+      QUANTITY_MAX,
+    ),
+    unit: request.unit ?? placement.unit,
   };
 }
 

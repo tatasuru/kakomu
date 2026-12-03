@@ -4,6 +4,7 @@ import { and, asc, db, eq, isNull, notExists, sql } from "void/db";
 import type { SQL } from "void/db";
 import type { Item } from "../shared/items";
 import { nameKey } from "../shared/normalize";
+import { addedAmount } from "../shared/placement";
 import type { AddItemRequest } from "../shared/schemas";
 import { QUANTITY_MAX } from "../shared/units";
 import { resolvePlacement } from "./classify";
@@ -60,11 +61,7 @@ export async function addItem({
 
   const key = nameKey(request.name);
   const placement = await resolvePlacement(groupId, key);
-  const unit = request.unit ?? placement.unit;
-  const quantity = Math.min(
-    (request.quantity ?? placement.quantity) * (request.multiplier ?? 1),
-    QUANTITY_MAX,
-  );
+  const { quantity, unit } = addedAmount(request, placement);
   const sameItem = and(
     eq(itemTable.groupId, groupId),
     eq(itemTable.nameKey, key),

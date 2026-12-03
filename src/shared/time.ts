@@ -22,3 +22,8 @@ export function jstDotDate(now: number): string {
 export function jstMonth(now: number): string {
   return new Date(now + JST_OFFSET_MS).toISOString().slice(0, 7);
 }
+
+/** `now` の JST の時刻を、画面に出す `HH:mm` で返す(キャンバスの購入済みの時刻と同じく、時も2桁)。 */
+export function jstTime(now: number): string {
+  return new Date(now + JST_OFFSET_MS).toISOString().slice(11, 16);
+}

@@ -85,10 +85,13 @@ export const ITEM_ERRORS = {
   id_conflict: { status: 409, message: "追加できませんでした。もう一度追加してください。" },
 } as const satisfies Record<ItemError, { status: 404 | 409; message: string }>;
 
-/** API の応答。通ったら品目の行を、断ったら理由ごとの状態と文言を返す。 */
+/**
+ * API の応答。通ったら品目の行を、断ったら理由ごとの状態と文言を返す。
+ * 通ったときは c.json ではなく値で返す。Void が値から応答の型を出し、画面の fetch が `item` を型付きで受け取れる。
+ */
 export function itemResponse(c: CloudContext, result: ItemResult) {
   if (result.ok) {
-    return c.json({ item: result.item });
+    return { item: result.item };
   }
   const { status, message } = ITEM_ERRORS[result.reason];
   return c.json({ message }, status);

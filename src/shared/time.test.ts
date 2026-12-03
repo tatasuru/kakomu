@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { jstDay, jstDayStart, jstDotDate, jstMonth } from "./time";
+import { jstDay, jstDayStart, jstDotDate, jstMonth, jstTime } from "./time";
 
 const utc = (iso: string) => Date.parse(`${iso}Z`);
 
@@ -54,5 +54,16 @@ describe("jstMonth", () => {
   it("年の境目で年も変わる", () => {
     expect(jstMonth(utc("2026-12-31T14:59:59.999"))).toBe("2026-12");
     expect(jstMonth(utc("2026-12-31T15:00:00.000"))).toBe("2027-01");
+  });
+});
+
+describe("jstTime", () => {
+  it("UTC に9時間を足した時刻を、時と分を2桁で返す", () => {
+    expect(jstTime(utc("2026-12-03T09:12:00.000"))).toBe("18:12");
+    expect(jstTime(utc("2026-12-02T23:05:59.999"))).toBe("08:05");
+  });
+
+  it("JST の 0 時は 00:00 になる", () => {
+    expect(jstTime(utc("2026-12-03T15:00:00.000"))).toBe("00:00");
   });
 });
