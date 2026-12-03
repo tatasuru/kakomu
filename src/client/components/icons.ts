@@ -11,6 +11,8 @@ export const ICON_PATHS = {
   // 半径1の円を 2px の線で描き、直径4の点にする。
   more: "M5 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2M12 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2M19 11a1 1 0 1 0 0 2a1 1 0 1 0 0-2",
   plus: "M12 5v14M5 12h14",
+  // 売り場の削除のごみ箱。キャンバスに無いので、ふたと箱と縦の2本の線で描いた。
+  trash: "M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6",
 } as const satisfies Record<string, string>;
 
 export type IconName = keyof typeof ICON_PATHS;

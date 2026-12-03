@@ -3,6 +3,7 @@ import { useParams } from "@void/vue";
 import { FetchError, fetch } from "void/client";
 import { routeUrl } from "void/routes";
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from "vue";
+import AppBottomSheet from "../../../src/client/components/AppBottomSheet.vue";
 import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
 import AppIcon from "../../../src/client/components/AppIcon.vue";
@@ -31,6 +32,8 @@ const back = {
 };
 
 const rows = ref<Array<Row>>(toRows(props.stores));
+/** 最後に保存した売り場。保存のときに、ここにあって rows に無い行を deletedIds にする。 */
+const savedStores = ref<ReadonlyArray<SavedStore>>(props.stores);
 const saved = ref(snapshot(rows.value));
 const dirty = computed(() => snapshot(rows.value) !== saved.value);
 const full = computed(() => rows.value.length >= MAX_STORES);
@@ -69,13 +72,57 @@ function checkRow(key: string) {
   checkedKeys.value = new Set(checkedKeys.value).add(key);
 }
 
-function toggleVisible(row: Row) {
+/** 表示中の最後の1つを非表示にする・消すときは、文言を出して断る。 */
+function keepsVisible(row: Row): boolean {
   if (row.visible && rows.value.filter((other) => other.visible).length <= 1) {
     visibleError.value = "表示する売り場は1つ以上必要です。";
-    return;
+    return false;
   }
   visibleError.value = "";
-  row.visible = !row.visible;
+  return true;
+}
+
+function toggleVisible(row: Row) {
+  if (keepsVisible(row)) {
+    row.visible = !row.visible;
+  }
+}
+
+/** 確かめのシートで消そうとしている、保存済みの行。 */
+const deleting = ref<Row | null>(null);
+const sheetOpen = ref(false);
+
+/** 保存済みの行は、品目が「その他」に移ることをシートで確かめる。足したばかりの行は品目が無いので、すぐ消す。 */
+function askDelete(row: Row) {
+  if (!keepsVisible(row)) {
+    return;
+  }
+  if (row.id === undefined) {
+    void removeRow(row);
+    return;
+  }
+  deleting.value = row;
+  sheetOpen.value = true;
+}
+
+function confirmDelete() {
+  const row = deleting.value;
+  sheetOpen.value = false;
+  if (row) {
+    void removeRow(row);
+  }
+}
+
+/** 行を画面から外す。消えた行のボタンの代わりに、同じ位置(最後なら1つ上)の行の削除のボタンへフォーカスを移す。 */
+async function removeRow(row: Row) {
+  const index = rows.value.indexOf(row);
+  rows.value = rows.value.filter((other) => other !== row);
+  announcement.value = `${row.name.trim()}を消しました。保存すると反映されます。`;
+  await nextTick();
+  const next = rows.value[Math.min(index, rows.value.length - 1)];
+  if (next) {
+    document.getElementById(`delete-${next.key}`)?.focus();
+  }
 }
 
 function move(from: number, to: number) {
@@ -172,6 +219,9 @@ async function requestSave(): Promise<{ stores: Array<SavedStore> } | { message:
         stores: rows.value.map(({ id, name, visible }) =>
           id ? { id, name, visible } : { name, visible },
         ),
+        deletedIds: savedStores.value
+          .filter((store) => !rows.value.some((row) => row.id === store.id))
+          .map((store) => store.id),
       },
     });
   } catch (error) {
@@ -204,6 +254,7 @@ async function save() {
     return;
   }
   rows.value = toRows(result.stores);
+  savedStores.value = result.stores;
   saved.value = snapshot(rows.value);
   checkedKeys.value = new Set();
   showToast("売り場を保存しました");
@@ -213,7 +264,7 @@ const arrowClass =
   "inline-flex size-touch items-center justify-center rounded-full text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:cursor-not-allowed disabled:text-disabled";
 </script>
 
-<!-- C5 / E5。並べ替え・名前・表示・追加は画面の中で変え、「保存する」でまとめて送る(キャンバスと同じ)。 -->
+<!-- C5 / E5。並べ替え・名前・表示・追加・削除は画面の中で変え、「保存する」でまとめて送る(キャンバスと同じ)。 -->
 <template>
   <AppHeader band="navy" band-title="STORES" :title="title" :back="back">
     <p class="text-body">
@@ -281,25 +332,37 @@ const arrowClass =
                 @input="checkedKeys.delete(row.key)"
               />
             </label>
-            <button
-              type="button"
-              role="switch"
-              :aria-checked="row.visible"
-              :aria-label="`${row.name}をリストに表示する`"
-              class="inline-flex h-touch w-13 shrink-0 items-center justify-center rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-              @click="toggleVisible(row)"
-            >
-              <!-- 表示中は ink の地に白いつまみが右、非表示は ink の枠だけでつまみが左。色だけで状態を伝えない。 -->
-              <span
-                :class="row.visible ? 'bg-ink' : 'bg-surface'"
-                class="relative h-6.5 w-11 rounded-pill border-control border-ink transition-colors duration-150"
+            <!-- スマホでは表示と削除を縦に重ね、行の幅を名前に残す。上へ・下へと同じ高さに収まる。 -->
+            <div class="flex shrink-0 flex-col lg:flex-row lg:items-center">
+              <button
+                type="button"
+                role="switch"
+                :aria-checked="row.visible"
+                :aria-label="`${row.name}をリストに表示する`"
+                class="inline-flex h-touch w-13 shrink-0 items-center justify-center rounded-pill focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                @click="toggleVisible(row)"
               >
+                <!-- 表示中は ink の地に白いつまみが右、非表示は ink の枠だけでつまみが左。色だけで状態を伝えない。 -->
                 <span
-                  :class="row.visible ? 'translate-x-4.5 bg-surface' : 'translate-x-0 bg-ink'"
-                  class="absolute top-0.5 left-0.5 size-4.5 rounded-full transition-transform duration-150"
-                />
-              </span>
-            </button>
+                  :class="row.visible ? 'bg-ink' : 'bg-surface'"
+                  class="relative h-6.5 w-11 rounded-pill border-control border-ink transition-colors duration-150"
+                >
+                  <span
+                    :class="row.visible ? 'translate-x-4.5 bg-surface' : 'translate-x-0 bg-ink'"
+                    class="absolute top-0.5 left-0.5 size-4.5 rounded-full transition-transform duration-150"
+                  />
+                </span>
+              </button>
+              <button
+                :id="`delete-${row.key}`"
+                type="button"
+                :aria-label="`${row.name}を削除`"
+                class="inline-flex size-touch items-center justify-center self-center rounded-full text-ink-muted hover:text-error focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                @click="askDelete(row)"
+              >
+                <AppIcon name="trash" :size="20" />
+              </button>
+            </div>
           </div>
           <p
             v-if="rowError(row)"
@@ -313,7 +376,7 @@ const arrowClass =
       </ul>
       <p v-if="visibleError" role="alert" class="text-body text-error">{{ visibleError }}</p>
       <p class="text-caption text-ink-muted">
-        非表示にした売り場の品目は、リストの「{{
+        非表示にした売り場と消した売り場の品目は、リストの「{{
           OTHER_STORE_NAME
         }}」に出ます。名前はタップして直せます。
       </p>
@@ -361,4 +424,20 @@ const arrowClass =
       <p v-if="saveError" role="alert" class="text-body text-error">{{ saveError }}</p>
     </div>
   </main>
+
+  <AppBottomSheet v-model:open="sheetOpen" title-en="DELETE" title="売り場を削除しますか?">
+    <p class="text-body">
+      「{{ deleting?.name.trim() }}」の品目は、リストの「{{
+        OTHER_STORE_NAME
+      }}」に移ります。「保存する」を押すと削除されます。
+    </p>
+    <AppButton variant="danger" label="削除する" @click="confirmDelete" />
+    <button
+      type="button"
+      class="min-h-touch text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      @click="sheetOpen = false"
+    >
+      キャンセル
+    </button>
+  </AppBottomSheet>
 </template>
