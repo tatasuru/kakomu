@@ -11,6 +11,8 @@ export default defineConfig({
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
       // ホーム画面に置いたときの名前(iOS)。
       { name: "apple-mobile-web-app-title", content: "KAKOMU" },
+      // iOS はこれが無いと、下の apple-touch-startup-image を使わず、起動画面が黒いままになるという報告がある(設計 §10.2)。
+      { name: "apple-mobile-web-app-capable", content: "yes" },
       // 端末の上の端(ステータスバーやブラウザの上の枠)の色。下のタブと同じ黒に決める。ホーム画面から開いた iOS は
       // 開いたときの HTML の theme-color しか読まず、画面を移っても色が変わらないので、帯の色には合わせない。
       { name: "theme-color", content: "#101010" },
