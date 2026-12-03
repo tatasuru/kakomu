@@ -9,7 +9,7 @@ type Band = "pink" | "turquoise" | "orange" | "sky" | "navy";
 
 defineProps<{
   band: Band;
-  /** 英字の大見出し(1語)。和文の見出しの対訳なので、読み上げには出さない。 */
+  /** 英字の大見出し。和文の見出しの対訳なので、読み上げには出さない。`\n` の所で改行する。 */
   bandTitle: string;
   /** 和文の見出し。画面の h1 になる。 */
   title: string;
@@ -119,7 +119,7 @@ const belowSafeArea = (px: number) => `calc(env(safe-area-inset-top) + ${px}px)`
               scale: COMPACT_SCALE,
             }
           "
-          class="origin-top-left text-band-title transition-transform duration-300 ease-out will-change-transform"
+          class="origin-top-left text-band-title whitespace-pre-line transition-transform duration-300 ease-out will-change-transform"
         >
           {{ bandTitle }}
         </span>

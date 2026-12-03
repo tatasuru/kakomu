@@ -4,7 +4,7 @@ import AppSidebar from "../../../src/client/components/AppSidebar.vue";
 import AppTabBar from "../../../src/client/components/AppTabBar.vue";
 import AppToast from "../../../src/client/components/AppToast.vue";
 
-// メンバーかの確認(loader)は P1-2 で入れる。それまでは /g/<任意> で枠だけが出る。
+// ログインはページごとの loader で確かめる(Void のレイアウトは loader を持てない)。メンバーかの確認は P1-2 で足す。
 const params = useParams<"/g/[groupId]">();
 </script>
 
