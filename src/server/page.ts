@@ -25,6 +25,13 @@ import { listStores } from "./stores";
 export const pageHeaders = defineMiddleware(async (c, next) => {
   c.header("Content-Security-Policy", "frame-ancestors 'none'");
   await next();
+  // 画面の中の遷移(Void の X-VoidPages の要求)の返事は、先読みして使い回せるようにする。
+  // void/auth はログイン中の返事に no-store を付け、Void の router は no-store の返事を先読みのキャッシュに入れない。
+  // private, no-cache なら void/auth はそのまま通し(Void の auth のドキュメント)、共有のキャッシュにも残らない。
+  // HTML の文書の返事は no-store のままにして、ログアウトした後に戻るで前の人の画面が出ないようにする。
+  if (c.req.header("x-voidpages") === "true" && c.req.method === "GET" && c.res.ok) {
+    c.header("Cache-Control", "private, no-cache");
+  }
 });
 
 /**
@@ -78,6 +85,8 @@ export const listPageLoader = defineHandler(pageHeaders, async (c) => {
     liveEpoch: liveEpoch ?? 0,
     recent,
     me: { id: member.userId, name: member.displayName },
+    // 読んだ時刻。先読みしたデータで画面を出したとき、その間の変更を取りこぼさないよう読み直すのに使う。
+    loadedAt: now,
   };
 });
 

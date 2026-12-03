@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { useParams } from "@void/vue";
-import { FetchError, fetch } from "void/client";
+import { FetchError } from "void/client";
+import { fetch } from "../../../src/client/navCache";
 import { routeUrl } from "void/routes";
 import { computed, nextTick, onBeforeUnmount, ref, useTemplateRef } from "vue";
 import AppBottomSheet from "../../../src/client/components/AppBottomSheet.vue";

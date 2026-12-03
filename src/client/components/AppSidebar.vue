@@ -17,6 +17,7 @@ const { signingOut, signOut } = useSignOut();
      (screen-rules §6)。行き先はアイコンと和文で示す。 -->
 <template>
   <aside
+    data-sidebar
     class="sticky top-0 flex h-dvh w-62 shrink-0 flex-col gap-6 overflow-y-auto overscroll-none bg-ink px-4 py-6"
   >
     <Link

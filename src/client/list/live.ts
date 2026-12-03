@@ -25,6 +25,11 @@ export type GroupLiveOptions = {
   onItems: (items: ReadonlyArray<Item>) => void;
   /** 画面を読み直す(loader をもう一度呼ぶ)。外されていれば loader が `/` へ送る。 */
   reload: () => Promise<void>;
+  /**
+   * 画面のデータが少し前に読んだもの(先読み)か。そうなら、はじめに購読した後にも読み直す。
+   * 読んでから購読するまでの間の変更は、通知では届かないため。
+   */
+  stale?: boolean;
 };
 
 /**
@@ -141,7 +146,7 @@ export function startGroupLive(options: GroupLiveOptions) {
 
   document.addEventListener("visibilitychange", onVisibilityChange);
   if (document.visibilityState === "visible") {
-    void subscribe(false);
+    void subscribe(options.stale ?? false);
   }
 
   return {

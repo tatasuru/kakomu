@@ -71,5 +71,18 @@ export default defineConfig({
     // AI の client を全テストで差し替え、本物の Claude API を呼ばないようにする。
     setupFiles: ["src/server/testing/setup.ts"],
   },
-  plugins: [voidPlugin(), voidVue(), tailwindcss()],
+  plugins: [
+    voidPlugin(),
+    voidVue({
+      // ページの切り替えを View Transition でつなぐ。動きは app.css で短くし、動きを減らす設定では止める。
+      viewTransitions: true,
+      prefetch: {
+        // リンクに指が触れた(PC ではマウスが乗った・フォーカスした)時点で読み始め、押すまでの間を稼ぐ。
+        defaultStrategy: "hover",
+        // 先読みは 30 秒だけ使う。古いデータを出して裏で読み直す形は使わない(src/client/prefetchTabs.ts)。
+        cacheFor: "30s",
+      },
+    }),
+    tailwindcss(),
+  ],
 });

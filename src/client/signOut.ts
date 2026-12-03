@@ -1,6 +1,7 @@
 import { useRouter } from "@void/vue";
 import { ref } from "vue";
 import { authClient } from "./auth";
+import { forgetPages } from "./navCache";
 import { showErrorToast } from "./toast";
 
 /**
@@ -19,6 +20,8 @@ export function useSignOut() {
       showErrorToast("ログアウトできませんでした。もう一度お試しください");
       return;
     }
+    // 先読みした前の人の画面を、次にログインした人に見せない。
+    forgetPages();
     await router.visit("/login");
   }
 

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Link } from "@void/vue";
-import { FetchError, fetch } from "void/client";
+import { FetchError } from "void/client";
+import { fetch } from "../navCache";
 import { routeUrl } from "void/routes";
 import { ref } from "vue";
 import { z } from "zod";

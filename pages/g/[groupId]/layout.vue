@@ -2,9 +2,12 @@
 import { useParams } from "@void/vue";
 import AppSidebar from "../../../src/client/components/AppSidebar.vue";
 import AppTabBar from "../../../src/client/components/AppTabBar.vue";
+import { usePrefetchTabs } from "../../../src/client/prefetchTabs";
 
 // ログインとメンバーかは、ページごとの loader(groupPageLoader)で確かめる。Void のレイアウトは loader を持てない。
 const params = useParams<"/g/[groupId]">();
+// タブを押した瞬間に移れるよう、開いていないタブのデータを先に読んでおく。
+usePrefetchTabs(() => params.groupId);
 </script>
 
 <!-- lg(1024px)以上は左のサイドバー、未満は下のタブ(screen-rules §1)。
