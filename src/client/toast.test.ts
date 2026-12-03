@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import {
   dismissToast,
+  holdToast,
   runToastAction,
   showErrorToast,
   showToast,
@@ -144,6 +145,60 @@ describe("runToastAction", () => {
     runToastAction();
     expect(toast.value?.message).toBe("「牛乳」を買うものに戻しました");
     vi.advanceTimersByTime(3000);
+    expect(toast.value).toBeNull();
+  });
+});
+
+describe("holdToast", () => {
+  it("止めている間は消えず、放すとそこから4秒出る", () => {
+    const id = showToast("「牛乳」を購入済みにしました", undo());
+    vi.advanceTimersByTime(3000);
+    holdToast(id, true);
+    vi.advanceTimersByTime(60_000);
+    expect(toast.value?.id).toBe(id);
+
+    holdToast(id, false);
+    vi.advanceTimersByTime(3999);
+    expect(toast.value?.id).toBe(id);
+    vi.advanceTimersByTime(1);
+    expect(toast.value).toBeNull();
+  });
+
+  it("取り消しの無いトーストは止めない", () => {
+    const id = showToast("お店を保存しました");
+    holdToast(id, true);
+    vi.advanceTimersByTime(3000);
+    expect(toast.value).toBeNull();
+  });
+
+  it("止めている間に言い換えても止めたまま。別のトーストが来たら、そちらは数える", () => {
+    const first = showToast("「マスキングテープ」をその他に追加しました", undo());
+    holdToast(first, true);
+    updateToast(first, "「マスキングテープ」はAIが判定:ドラッグストア", undo());
+    vi.advanceTimersByTime(10_000);
+    expect(toast.value?.id).toBe(first);
+
+    showToast("「牛乳」を購入済みにしました", undo());
+    vi.advanceTimersByTime(4000);
+    expect(toast.value).toBeNull();
+  });
+
+  it("止めている間に取り消しが外れても、放せば消える", () => {
+    const first = showToast("「マスキングテープ」をその他に追加しました", undo());
+    holdToast(first, true);
+    updateToast(first, "「マスキングテープ」はAIが判定:ドラッグストア");
+    holdToast(first, false);
+    vi.advanceTimersByTime(3000);
+    expect(toast.value).toBeNull();
+  });
+
+  it("前のトーストを放しても、いまのトーストの時間は変わらない", () => {
+    const first = showToast("「牛乳」を購入済みにしました", undo());
+    holdToast(first, true);
+    showToast("「卵」を購入済みにしました", undo());
+    vi.advanceTimersByTime(2000);
+    holdToast(first, false);
+    vi.advanceTimersByTime(2000);
     expect(toast.value).toBeNull();
   });
 });

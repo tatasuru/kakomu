@@ -23,7 +23,7 @@ import ItemActions from "../../../src/client/list/ItemActions.vue";
 import ItemEditor from "../../../src/client/list/ItemEditor.vue";
 import ItemMenu from "../../../src/client/list/ItemMenu.vue";
 import { keepBox, retire, useLingeringItem } from "../../../src/client/list/leaving";
-import { nextRowId, rowControl } from "../../../src/client/list/rowFocus";
+import { nextRowId, rowControl, undoAction } from "../../../src/client/list/rowFocus";
 import ToBuyRow from "../../../src/client/list/ToBuyRow.vue";
 import { trackKeyboardInset } from "../../../src/client/keyboardInset";
 import { itemsApi } from "../../../src/client/list/api";
@@ -136,11 +136,9 @@ const tabs = computed(() => [
   { id: "purchased" as const, label: "購入済み", count: purchased.value.length },
 ]);
 
-const undoAction = (undo: Undo | undefined) => undo && { label: "取り消す", run: undo };
-
 /** トーストを出し、あとで言い換えられるよう id を返す。 */
-function toast(message: string, undo: Undo | undefined) {
-  return showToast(message, undoAction(undo));
+function toast(message: string, undo: Undo | undefined, rowId: string | null) {
+  return showToast(message, undoAction(undo, rowId));
 }
 
 // 足した行と、AI が売り場を決めた行を、少しの間だけ地の色で示す。トーストが消えた後も、どこに入ったかを追えるように。
@@ -183,13 +181,14 @@ function add(request: AddItemRequest) {
       ? `「${row.name}」を${formatQuantity(row.quantity, row.unit)}にしました`
       : `「${row.name}」を${shownStoreName(row, props.stores)}に追加しました`,
     undo,
+    merged ? row.id : null,
   );
   // AI が売り場を決めたら、追加した本人にだけ知らせる(F-5.4)。取り消しはそのまま使える。
   // 追加のトーストがまだ出ていれば、そのリボンの文言だけを言い換える。出し直すとリボンが2枚重なる。
   void done.then((saved) => {
     const message = aiPlacementMessage(request.id, saved, props.stores);
     if (message && saved && !undone) {
-      updateToast(shown, message, undoAction(undo));
+      updateToast(shown, message, undoAction(undo, merged ? row.id : null));
       highlight(saved.id);
     }
   });
@@ -218,11 +217,11 @@ function buy(item: Item) {
     }, CHECKED_MS);
     timers.add(timer);
   }
-  toast(`「${item.name}」を購入済みにしました`, undo);
+  toast(`「${item.name}」を購入済みにしました`, undo, item.id);
 }
 
 function unbuy(item: Item) {
-  toast(`「${item.name}」を買うものに戻しました`, list.setStatus(item.id, "to_buy"));
+  toast(`「${item.name}」を買うものに戻しました`, list.setStatus(item.id, "to_buy"), item.id);
 }
 
 // 「…」で開いている品目(F-4.5)。どちらもまず3行のメニュー(ItemActions)を出し、選んだ部分だけを編集する。
@@ -283,13 +282,13 @@ function setQuantity(item: Item, quantity: number, unit: Unit = item.unit) {
 
 function move(item: Item, storeId: string | null, storeName: string) {
   closeEditor();
-  toast(`「${item.name}」を${storeName}に移しました`, list.move(item.id, storeId));
+  toast(`「${item.name}」を${storeName}に移しました`, list.move(item.id, storeId), item.id);
 }
 
 function remove(item: Item) {
   returnId = nextRowId(groups.value, item.id);
   closeEditor();
-  toast(`「${item.name}」を消しました`, list.remove(item.id));
+  toast(`「${item.name}」を消しました`, list.remove(item.id), item.id);
 }
 
 /** 候補(F-3.2)。いまの品目を見て「リストにあり」を決める。 */
@@ -439,6 +438,7 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
             <li
               v-for="item in purchased"
               :key="item.id"
+              :data-item-id="item.id"
               class="border-b border-line last:border-b-0"
             >
               <button

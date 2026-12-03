@@ -1,4 +1,6 @@
+import type { ToastAction } from "../toast";
 import type { StoreGroup } from "./model";
+import type { Undo } from "./state";
 
 /**
  * 品目の行の中のボタンを、品目の id で探す(買うもの・購入済みのどちらの行も data-item-id を持つ)。
@@ -22,4 +24,18 @@ export function nextRowId(groups: ReadonlyArray<StoreGroup>, itemId: string): st
     return null;
   }
   return ids[index + 1] ?? ids[index - 1] ?? null;
+}
+
+/**
+ * 品目の操作のトーストの「取り消す」。取り消したら、戻った行の最初のボタンにフォーカスを置く。
+ * 行が残らない取り消し(足した行を消す)は rowId を null にし、トーストに入る前の場所へ戻す(AppToast)。
+ */
+export function undoAction(undo: Undo | undefined, rowId: string | null): ToastAction | undefined {
+  return (
+    undo && {
+      label: "取り消す",
+      run: undo,
+      returnFocus: () => (rowId ? rowControl(rowId, "button") : null),
+    }
+  );
 }
