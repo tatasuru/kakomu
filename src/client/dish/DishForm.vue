@@ -15,11 +15,13 @@ import { TEXT_FIELD_CLASS } from "../formStyles";
 
 // 料理を入れる(B2・D2 の左)。料理名・人数(F-6.1)・今月の残りの回数(F-6.8)・最近つくった料理(F-6.7)。
 // initial は履歴の「また作る」(F-7.3)で渡す料理名と人数。入れるだけで、AI は人が押すまで呼ばない。
+// submitVariant は「材料を調べる」の形。PC で右の列に「リストに追加」が並ぶ間は secondary にする(主ボタンは1つ)。
 const props = defineProps<{
   recent: Array<RecentDish>;
   quota: DishQuota;
   busy: boolean;
   initial: DishRequest | null;
+  submitVariant: "primary" | "secondary";
 }>();
 const emit = defineEmits<{ submit: [request: DishRequest] }>();
 
@@ -114,7 +116,7 @@ const stepClass =
 
     <div class="flex flex-col items-center gap-2">
       <AppButton
-        variant="primary"
+        :variant="submitVariant"
         type="submit"
         label="材料を調べる"
         busy-label="材料を調べています…"
