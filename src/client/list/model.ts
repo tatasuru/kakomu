@@ -1,4 +1,6 @@
 import type { Item, ItemMemory } from "../../shared/items";
+import { LEFT_MEMBER_NAME, RECENTLY_BOUGHT_LIMIT } from "../../shared/log";
+import type { LogItem } from "../../shared/log";
 import { nameKey } from "../../shared/normalize";
 import {
   FALLBACK_PLACEMENT,
@@ -70,6 +72,48 @@ export function purchasedItems(items: ReadonlyArray<Item>): Array<Item> {
   return items
     .filter((item) => item.status === "purchased")
     .sort((a, b) => (b.purchasedAt ?? 0) - (a.purchasedAt ?? 0) || a.id.localeCompare(b.id));
+}
+
+/** 最近買ったもの(F-8.2)の1行。`buyer` は買った人の表示名で、分からなければ null(出さない)。 */
+export type RecentItem = Omit<LogItem, "purchasedBy"> & { buyer: string | null };
+
+/**
+ * PC の右の列の最近買ったもの(F-8.2)。loader が読んだ新しい10件に、画面の品目(今日の分)を重ねる。
+ * 画面の品目はその場の状態を正とするので、いま買ったものはすぐ出て、買うものに戻したものは消える。
+ * 買った人は、自分(返事を待つ間は null)なら自分の表示名、loader の行にあればその名前。
+ * 画面を開いた後にほかのメンバーが買ったものは、名前を持たないので null にする。
+ */
+export function recentlyBought(
+  items: ReadonlyArray<Item>,
+  loaded: ReadonlyArray<LogItem>,
+  me: { id: string; name: string | null },
+): Array<RecentItem> {
+  const onScreen = new Set(items.map((item) => item.id));
+  const loadedBuyer = new Map(loaded.map((row) => [row.id, row.purchasedBy ?? LEFT_MEMBER_NAME]));
+  const bought = purchasedItems(items).flatMap(
+    ({ id, name, quantity, unit, purchasedAt, purchasedBy }) =>
+      purchasedAt === null
+        ? []
+        : [
+            {
+              id,
+              name,
+              quantity,
+              unit,
+              purchasedAt,
+              buyer:
+                purchasedBy === null || purchasedBy === me.id
+                  ? me.name
+                  : (loadedBuyer.get(id) ?? null),
+            },
+          ],
+  );
+  const earlier = loaded.flatMap(({ purchasedBy, ...row }) =>
+    onScreen.has(row.id) ? [] : [{ ...row, buyer: purchasedBy ?? LEFT_MEMBER_NAME }],
+  );
+  return [...bought, ...earlier]
+    .sort((a, b) => b.purchasedAt - a.purchasedAt || a.id.localeCompare(b.id))
+    .slice(0, RECENTLY_BOUGHT_LIMIT);
 }
 
 /** 品目を出している売り場の名前。非表示の売り場とグループに無い売り場は「その他」。 */
