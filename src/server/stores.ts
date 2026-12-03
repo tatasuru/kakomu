@@ -7,7 +7,7 @@ import type { StoreKind } from "../shared/stores";
 import { detachStores } from "./items";
 import { groupLiveEpoch, publishToGroup } from "./live";
 
-/** kind は辞書の振り分け(設計 §6.3)に使う。自分で足した売り場は null。 */
+/** kind は辞書の振り分け(設計 §6.3)とリストの英字の見出しに使う。種類の無い売り場は null。 */
 export type Store = { id: string; name: string; kind: StoreKind | null; visible: boolean };
 
 /** グループの売り場を、リストに並べる順で返す。position が同じ行(同時の保存で起きうる)は、つくった順にする。 */
@@ -39,7 +39,9 @@ export type SaveStoresResult =
  * - 表示は1つ以上: batch の最後に、表示中の行が無ければ name を null にした行を入れ、NOT NULL で batch ごと失敗させる。
  *   送られた行がほかの人に同時に消されていると、送られた行の表示だけでは守れないため。
  * - 名前を入れ替える(A→B、B→A)と、1行ずつ書く途中で一意の索引に当たる。先に送られた行の名前を id にしてから付け直す。
- * - 足す行の名前が初期の売り場の名前と同じで、その種類の売り場がまだ無ければ、kind を戻す(消してから足し直したとき)。
+ * - kind が送られたら、その種類にする。同じ種類の売り場がいくつあってもよい。
+ * - kind を送らない古い画面の保存では、保存済みの行の kind を変えない。足す行は、名前が初期の売り場の名前と同じで、
+ *   その種類の売り場がまだ無ければ kind を戻す(消してから足し直したとき)。
  */
 export async function saveStores(
   groupId: string,
@@ -70,14 +72,20 @@ export async function saveStores(
     ...existing.map((store) =>
       db.update(storeTable).set({ name: store.id }).where(ofGroup(store.id)),
     ),
-    ...existing.map((store) =>
-      db
-        .update(storeTable)
-        .set({ name: store.name, visible: store.visible, position: store.position })
-        .where(ofGroup(store.id)),
-    ),
+    ...existing.map((store) => {
+      const values: Partial<typeof storeTable.$inferInsert> = {
+        name: store.name,
+        visible: store.visible,
+        position: store.position,
+      };
+      // kind を送らない古い画面の保存では、kind を変えない。
+      if (store.kind !== undefined) {
+        values.kind = store.kind;
+      }
+      return db.update(storeTable).set(values).where(ofGroup(store.id));
+    }),
     ...added.map((store) => {
-      const kind = storeKindOfName(store.name);
+      const kind = store.kind === undefined ? storeKindOfName(store.name) : store.kind;
       return db.insert(storeTable).select(
         // 1行だけ返す organization から選び、値を組み立てる(drizzle の select は from が要る)。
         db
@@ -87,7 +95,9 @@ export async function saveStores(
             name: sql<string>`${store.name}`.as("name"),
             kind: (kind === null
               ? sql<null>`null`
-              : sql<string>`case when not exists (select 1 from ${storeTable} where ${storeTable.groupId} = ${groupId} and ${storeTable.kind} = ${kind}) then ${kind} end`
+              : store.kind !== undefined
+                ? sql<string>`${kind}`
+                : sql<string>`case when not exists (select 1 from ${storeTable} where ${storeTable.groupId} = ${groupId} and ${storeTable.kind} = ${kind}) then ${kind} end`
             ).as("kind"),
             position:
               sql<number>`case when (select count(*) from ${storeTable} where ${storeTable.groupId} = ${groupId}) < ${MAX_STORES} then ${store.position} end`.as(

@@ -77,12 +77,17 @@ describe("saveStoresRequestSchema", () => {
       ],
     ],
     ["知らない項目", [{ ...store("A"), position: 3 }]],
+    ["知らない種類", [{ ...store("A"), kind: "costco" }]],
   ])("%s は断る", (_, stores) => {
     expect(parse(stores).success).toBe(false);
   });
 
   it("8つまでは受け付ける", () => {
     expect(parse(Array.from({ length: 8 }, (_, i) => store(`売り場${i}`))).success).toBe(true);
+  });
+
+  it.each([["supermarket"], [null], [undefined]])("kind が %s なら受け付ける", (kind) => {
+    expect(parse([{ ...store("A"), kind }]).success).toBe(true);
   });
 
   it("deletedIds を省くと、消す売り場は無い", () => {
