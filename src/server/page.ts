@@ -31,11 +31,12 @@ export const pageHeaders = defineMiddleware(async (c, next) => {
 async function loadGroupPage(c: CloudContext) {
   const user = requirePageUser(c);
   const groupId = c.req.param("groupId") ?? "";
-  const member = await findMember(groupId, user.id);
+  // D1 は北米東部にあり、日本からはクエリ1つごとに往復の時間が掛かる(Issue #43)。待つ回数を減らすため、並べて読む。
+  const [member, groups] = await Promise.all([findMember(groupId, user.id), myGroups(user.id)]);
   if (!member) {
     throw new HTTPException(302, { res: c.redirect(routeUrl("/")) });
   }
-  c.set("shared", { ...c.get("shared"), myGroups: await myGroups(user.id) });
+  c.set("shared", { ...c.get("shared"), myGroups: groups });
   return { user, member, groupId };
 }
 
@@ -50,9 +51,13 @@ export const groupPageLoader = defineHandler(pageHeaders, async (c) => {
  * 覚えた品目(追加した瞬間の行き先を画面で決めるため。設計 §6.5)を返す。
  */
 export const listPageLoader = defineHandler(pageHeaders, async (c) => {
-  const { groupId } = await loadGroupPage(c);
+  // メンバーかを確かめるのと同時に、リストの中身も読み始める。メンバーでなければ読んだものは返さない。
+  // ログインしていない人の要求では読まないよう、ログインだけは先に確かめる。
+  requirePageUser(c);
+  const groupId = c.req.param("groupId") ?? "";
   const now = Date.now();
-  const [stores, { items, memory }, purchases] = await Promise.all([
+  const [, stores, { items, memory }, purchases] = await Promise.all([
+    loadGroupPage(c),
     listStores(groupId),
     listItems(groupId, now),
     purchaseCounts(groupId, now),
