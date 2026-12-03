@@ -295,21 +295,38 @@ flowchart LR
 
 ### P1-1 ログイン(F-1)
 
-**Files:** `pages/login/index.vue`、`pages/login/email.vue`、`src/shared/redirect.ts`
+Google の資格情報がまだないので、2本の PR に分ける(2026-12-03)。`auth.providers` に `google` を入れて資格情報が無いと、Void は `/` を含むすべてのリクエストを 500 にする([ADR 0001](../adr/0001-use-void-auth.md))。
 
-- [ ] C1/E1: Google のボタンと「メールでログイン」
-- [ ] C1-2/E1-2: メールアドレス → コードの入力(`inputmode="numeric"`・`autocomplete="one-time-code"`)。再送は60秒止める(F-1.3)。期限切れ・打ち間違いの上限の文言
+#### P1-1a メールのコードでのログイン
+
+**Files:** `pages/login/index.vue`・`email.vue`(と `.server.ts`)、`src/client/components/LoginFrame.vue`・`AppSidebar.vue`、`src/client/loginMessages.ts`、`src/shared/redirect.ts`、`src/server/page.ts`、各ページの `.server.ts`
+
+- [x] C1/E1: 「メールアドレスで続ける」。Google のボタンは P1-1b で、キャンバスどおりこのリンクの上に主のボタンとして入れる
+- [x] C1-2/E1-2: メールアドレス → コードの入力(`inputmode="numeric"`・`autocomplete="one-time-code"`)。再送は60秒止める(F-1.3)。期限切れと打ち間違いの上限では文言を出し、再送するまでログインのボタンを止める
+- [x] 要ログインのページは、loader で `requireAuth(c, { throwRedirect })` を呼ぶ。戻り先は今の URL で、ログインの画面の loader が `safeRedirect` に通す。`safeRedirect` は `new URL` で解釈し、オリジンが同じで、パスが `//` で始まらないものだけを通す(`/.//evil.example` は解釈すると `//evil.example` になる)
+- [x] ログアウト(F-1.5): PC はサイドバーの下端(キャンバス D1・E4 で設定のリンクを置く場所)。スマホはキャンバスどおり P1-4 のメンバー管理(C4)に置く
+- [x] 送信の上限(アドレスごと・1日・IP ごと)に当たったときは、`/api/login/code` が返す文言をフォームに出す
+- [x] すべてのページの応答に `Content-Security-Policy: frame-ancestors 'none'` を付ける(設計 §10.1)。付け方は下の「決めたこと」
+- [x] 確かめたこと(`pnpm dev`、2026-12-03): 新しいアドレスでログインすると `user` の行ができ、戻り先(`/g/x?tab=1`)に戻る(F-1.4)。違うコードで「コードが違います」、期限を過ぎたコード(ローカル D1 の `expiresAt` を過去にした)で期限切れの文言、6回目で打ち間違いの上限の文言が出る。再送は60秒止まる。続けて送ると IP ごとの上限の文言が出る。ログアウトすると `/login` へ移り、`/g/x/log` を開くと `/login?redirect=%2Fg%2Fx%2Flog` に送られる。ログイン中に `/login?redirect=//evil.example` を開くと `/` に送られる
+
+決めたこと:
+
+- **CSP はページの loader で付ける。** `middleware/` だけでなく `void.config.ts` の `routing.headers` も、静的ファイルの Worker の迂回を止める(`node_modules/void/dist/headers-*.mjs` の `resolveAssetWorkerBypass` が `headerRuleCount > 0` でも迂回しない)。`routing.headers` を足してビルドすると、`dist/ssr/wrangler.json` の `run_worker_first` が `["/**"]` になり、ハッシュ付きの JS の `_headers` も出なくなった。`<meta http-equiv>` では `frame-ancestors` が効かない。そこで `src/server/page.ts` の `pageHeaders` を loader のミドルウェアにして付ける。loader のないページには付かないので、`src/server/page.test.ts` で、`pages/` の本番のページすべてに `page.ts` の loader があるかを確かめる
+- **ログインの確認はページごとの loader で行う。** Void のレイアウトは `.server.ts` を持てない(`node_modules/void/dist/scan-*.mjs` の `scanPages` は `layout` に loader を探さない)。`/g/:groupId` の下のページは、どれも `authPageLoader` を使う。P1-2 の `requireMember` も同じ所に足す
+
+#### P1-1b Google でのログイン
+
+ユーザーが Google の OAuth クライアントを作り、本番に `AUTH_GOOGLE_CLIENT_ID`・`AUTH_GOOGLE_CLIENT_SECRET` を入れてから進める([environments](../guidelines/environments.md#外部サービスの準備ユーザーが行う))。
+
 - [ ] `void.config.ts` の `auth.providers` に `google`。ローカルのリダイレクト URI で通す
-- [ ] 要ログインのページは `requireAuth(c, { throwRedirect })`。戻り先は `safeRedirect(path)` で、`new URL` で解釈してオリジンが同じものだけ([architecture](../guidelines/architecture.md#認証と権限)。単体テストは [testing-strategy](../guidelines/testing-strategy.md#必ず書くテスト) の表)
-- [ ] ログアウト(F-1.5)
-- [ ] 送信の上限(アドレスごと・1日・IP ごと。P0-2b の `/api/login/code` が返す)に当たったときの文言を画面に出す。コードの送信は `authClient.emailOtp` ではなく `/api/login/code` を呼ぶ
-- [ ] 全ページの応答に `Content-Security-Policy: frame-ancestors 'none'` を付ける(設計 §10.1)。`middleware/` に置くと静的ファイルもすべて Worker を通るようになるので、ページの応答だけに付く方法を先に探す
+- [ ] 許可リストに `/sign-in/social` と `/callback/google` を足す(設計 §4.2)
+- [ ] C1/E1 に「Googleで続ける」の主のボタンを足す。ログイン後は `safeRedirect` で確かめた戻り先へ送る
 
-**確かめること:** 新しいアドレスでログインすると登録される(F-1.4)。10分を過ぎたコードが通らない。Google で入れる。
+**確かめること:** Google で入れる。資格情報を入れた本番で、`/` が 500 にならない。
 
 ### P1-2 グループをつくる・権限(F-2.1〜F-2.3、F-2.9)
 
-**Files:** `db/schema.ts`(`store`)、`src/server/access.ts`、`src/server/groups.ts`、`routes/api/groups.ts`、`pages/groups/new.vue`、`pages/index.server.ts`、`pages/g/[groupId]/_layout.server.ts`
+**Files:** `db/schema.ts`(`store`)、`src/server/access.ts`、`src/server/groups.ts`、`routes/api/groups.ts`、`pages/groups/new.vue`、`pages/index.server.ts`、`src/server/page.ts`(`authPageLoader`)
 
 - [ ] `store` の表と migration
 - [ ] `requireMember` / `requireOwner`(ほかのグループで 404・オーナーでなければ 403。単体テスト)
@@ -317,7 +334,7 @@ flowchart LR
 - [ ] `POST /api/groups`: 名前・表示名・使う売り場 → グループ・メンバーの表示名・`store` の行。途中で失敗したらグループを消す
 - [ ] C2/E2 の「つくる」: ボタンは一度押したら止め、結果のカードまでスクロールする(F-2.9)
 - [ ] `/`: 最後に開いたグループへ。グループが0なら `/groups/new`
-- [ ] `/g/:groupId` のレイアウトの loader で `requireMember`
+- [ ] `/g/:groupId` の下のページの loader(`authPageLoader`)で `requireMember`。Void のレイアウトは loader を持てない(P1-1a)
 
 **確かめること:** 4つ目のグループをつくれない。ほかの人のグループの URL を開くと 404。
 

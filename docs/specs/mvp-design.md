@@ -75,7 +75,7 @@ flowchart LR
 | `/g/:groupId/stores` | C5 / E5 | `navy` | F-5.2 | 要・メンバー |
 
 - グループは URL に持つ。セッションの「アクティブなグループ」(`activeOrganizationId`)は `/` の行き先を決めるためだけに使い、権限の判定には使わない。タブごとに別のグループを開けるようにするため。
-- `/g/:groupId` 以下は、レイアウトの loader でメンバーかを確かめる(§4.3)。メンバーでなければ 404 を返す。グループがあることを、メンバーでない人に知らせないため。
+- `/g/:groupId` 以下は、各ページの loader でメンバーかを確かめる(§4.3)。メンバーでなければ 404 を返す。グループがあることを、メンバーでない人に知らせないため。
 - PC かスマホかは画面の幅で切り替える(CSS)。URL は分けない。境目は Tailwind の `lg`(1024px)。
 
 ## 4. 認証とグループ
@@ -153,7 +153,7 @@ Better Auth の organization の表を使う。グループに足す列は `sche
 - 判定は `src/server/access.ts` の `requireMember(c, groupId)` 1つにまとめる。`requireAuth(c)` で人を取り、`member` 表を `groupId` と `userId` で引く。無ければ 404。戻り値は `{ user, member }`。
 - オーナーだけの操作は `requireOwner(c, groupId)`。`member.role !== "owner"` なら 403。
 - グループにぶら下がる表を読み書きするクエリには、必ず `where group_id = ?` を付ける。品目の id だけで引かない(ほかのグループの id を渡されても触れないように)。
-- `/g/:groupId` のレイアウトの loader と、`routes/api/g/[groupId]/` 以下の各ハンドラの最初で `requireMember` を呼ぶ。ディレクトリ単位でミドルウェアを掛ける仕組みが Void にあれば、それに寄せる(`node_modules/void/docs/guide/server-routing.md` の Middleware を P1-2 で読む)。どちらの場合も、クエリには `group_id` の条件を付ける(二重にする)。
+- `/g/:groupId` の下の各ページの loader と、`routes/api/g/[groupId]/` 以下の各ハンドラの最初で `requireMember` を呼ぶ。Void のレイアウトは loader を持てないので、ページの loader は `src/server/page.ts` の `authPageLoader` にまとめる(P1-1a で確かめた)。ディレクトリ単位でミドルウェアを掛ける仕組みが Void にあれば、それに寄せる(`node_modules/void/docs/guide/server-routing.md` の Middleware を P1-2 で読む)。どちらの場合も、クエリには `group_id` の条件を付ける(二重にする)。
 
 ### 4.4 招待コード(F-2.4〜F-2.6)
 
@@ -550,7 +550,8 @@ z.object({
 
 ### 10.1 画面の安全のための決まり
 
-- ほかのサイトの中に画面を埋め込ませない。全ページの応答に `Content-Security-Policy: frame-ancestors 'none'` を付ける。付け方は P1-1 で決める。`middleware/` にファイルを置くと、Void が静的ファイルも Worker に通す([ADR 0001](../adr/0001-use-void-auth.md) の「断る場所を `middleware/` から `hooks.before` に移した」)。グループの削除やメンバーを外す操作を、ほかのページの中で押させる攻撃(クリックジャッキング)を防ぐため。
+- ほかのサイトの中に画面を埋め込ませない。全ページの応答に `Content-Security-Policy: frame-ancestors 'none'` を付ける。グループの削除やメンバーを外す操作を、ほかのページの中で押させる攻撃(クリックジャッキング)を防ぐため。
+  - 付け方: 各ページの loader に `src/server/page.ts` の `pageHeaders` を掛ける。`middleware/` にファイルを置いても `routing.headers` を書いても、Void が静的ファイルも Worker に通すようになるため([ADR 0001](../adr/0001-use-void-auth.md) の「断る場所を `middleware/` から `hooks.before` に移した」、計画の P1-1a)。loader の付け忘れは `src/server/page.test.ts` が捕まえる。
 - 利用者や AI が入れた文字(品目名・売り場名・表示名・グループ名・料理名・AI の返事)は、Vue のテンプレートの `{{ }}` で出す。`v-html` は使わない([screen-rules §10](../guidelines/screen-rules.md#10-文言))。
 - ログイン後の戻り先(`redirect`)の確かめ方は [architecture](../guidelines/architecture.md#認証と権限)。
 
