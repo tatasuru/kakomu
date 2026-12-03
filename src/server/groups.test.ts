@@ -1,11 +1,11 @@
-import { memberTable, organizationTable, userTable } from "@auth-schema";
+import { memberTable, organizationTable } from "@auth-schema";
 import { storeTable } from "@schema";
 import { APIError } from "better-auth/api";
 import { asc, db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createGroup, homeGroupId } from "./groups";
 import type { CreateGroupInput } from "./groups";
-import { insertGroup, insertMember, insertUser } from "./testing/groupRows";
+import { insertGroup, insertMember, insertUser, resetGroupRows } from "./testing/groupRows";
 
 vi.mock("void/db", async (importOriginal) =>
   (await import("./testing/sqliteD1")).withSqliteDb(importOriginal),
@@ -34,12 +34,7 @@ const groupIds = async () =>
   (await db.select({ id: organizationTable.id }).from(organizationTable)).map((row) => row.id);
 
 beforeEach(async () => {
-  await db.delete(storeTable);
-  await db.delete(memberTable);
-  await db.delete(organizationTable);
-  await db.delete(userTable);
-  await insertUser("tatsu");
-  await insertUser("other");
+  await resetGroupRows();
   created = 0;
   createOrganization.mockClear();
 });

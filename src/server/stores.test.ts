@@ -1,10 +1,9 @@
-import { memberTable, organizationTable, userTable } from "@auth-schema";
 import { storeTable } from "@schema";
 import { db } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MAX_STORES } from "../shared/stores";
 import { listStores, saveStores } from "./stores";
-import { insertGroup, insertUser } from "./testing/groupRows";
+import { insertGroup, resetGroupRows } from "./testing/groupRows";
 
 vi.mock("void/db", async (importOriginal) =>
   (await import("./testing/sqliteD1")).withSqliteDb(importOriginal),
@@ -33,12 +32,7 @@ const names = async (groupId: string) => (await listStores(groupId)).map((store)
 let ids: Array<string>;
 
 beforeEach(async () => {
-  await db.delete(storeTable);
-  await db.delete(memberTable);
-  await db.delete(organizationTable);
-  await db.delete(userTable);
-  await insertUser("tatsu");
-  await insertUser("other");
+  await resetGroupRows();
   await insertGroup("home", "tatsu");
   await insertGroup("others", "other");
   ids = await insertStores("home", ["スーパー", "ドラッグストア", "ネット通販"]);
@@ -48,26 +42,14 @@ const [a, b, c] = [0, 1, 2];
 
 describe("saveStores", () => {
   it("送った順に並べ、名前と表示を変え、id の無い行を足す", async () => {
-    const result = await saveStores(
-      "home",
-      [
-        { id: ids[c], name: "通販", visible: true },
-        { id: ids[a], name: "スーパー", visible: false },
-        { name: "八百屋", visible: true },
-        { id: ids[b], name: "ドラッグストア", visible: true },
-      ],
-      NOW,
-    );
+    const sent = [
+      { id: ids[c], name: "通販", visible: true },
+      { id: ids[a], name: "スーパー", visible: false },
+      { name: "八百屋", visible: true },
+      { id: ids[b], name: "ドラッグストア", visible: true },
+    ];
 
-    expect(result).toMatchObject({
-      ok: true,
-      stores: [
-        { id: ids[c], name: "通販", visible: true },
-        { id: ids[a], name: "スーパー", visible: false },
-        { name: "八百屋", visible: true },
-        { id: ids[b], name: "ドラッグストア", visible: true },
-      ],
-    });
+    expect(await saveStores("home", sent, NOW)).toMatchObject({ ok: true, stores: sent });
     expect(await names("home")).toEqual(["通販", "スーパー", "八百屋", "ドラッグストア"]);
   });
 

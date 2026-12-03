@@ -1,4 +1,5 @@
 import { memberTable, organizationTable, userTable } from "@auth-schema";
+import { storeTable } from "@schema";
 import { db } from "void/db";
 
 /**
@@ -37,4 +38,14 @@ export async function insertMember(
     role,
     createdAt,
   });
+}
+
+/** 表を空にして、人を2人(tatsu・other)入れる。グループと売り場を使うテストの beforeEach で呼ぶ。 */
+export async function resetGroupRows(): Promise<void> {
+  await db.delete(storeTable);
+  await db.delete(memberTable);
+  await db.delete(organizationTable);
+  await db.delete(userTable);
+  await insertUser("tatsu");
+  await insertUser("other");
 }
