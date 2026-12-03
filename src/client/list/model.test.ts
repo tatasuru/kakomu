@@ -7,7 +7,6 @@ import {
   moveTargets,
   predictAdd,
   purchasedItems,
-  recentlyBought,
   quantityForUnit,
   shownStoreName,
   storeHeadingEn,
@@ -65,66 +64,6 @@ describe("purchasedItems", () => {
       item({ id: "second", status: "purchased", purchasedAt: NOW + 2 }),
     ];
     expect(purchasedItems(items).map((i) => i.id)).toEqual(["second", "first"]);
-  });
-});
-
-/** loader が返す、前に買ったものの行。 */
-const logged = (id: string, purchasedAt: number, purchasedBy: string | null = "パートナー") => ({
-  id,
-  name: id,
-  quantity: 1,
-  unit: "" as const,
-  purchasedAt,
-  purchasedBy,
-});
-
-describe("recentlyBought", () => {
-  const ME = { id: "tatsu", name: "たつ" };
-  const DAY = 24 * 60 * 60 * 1000;
-  const rows = (
-    items: Parameters<typeof recentlyBought>[0],
-    loaded: Parameters<typeof recentlyBought>[1],
-  ) => recentlyBought(items, loaded, ME).map(({ id, buyer }) => [id, buyer]);
-
-  it("いま買ったもの(返事を待つ間も)を、前の日に買ったものより上に出す", () => {
-    const items = [
-      item({ id: "egg", status: "purchased", purchasedAt: NOW, purchasedBy: null }),
-      item({ id: "toBuy" }),
-    ];
-    expect(rows(items, [logged("milk", NOW - DAY)])).toEqual([
-      ["egg", "たつ"],
-      ["milk", "パートナー"],
-    ]);
-  });
-
-  it("買うものに戻した品目は、loader の行にあっても出さない", () => {
-    const items = [item({ id: "milk", status: "to_buy" })];
-    expect(rows(items, [logged("milk", NOW)])).toEqual([]);
-  });
-
-  it("ほかの人が今日買った品目は loader の名前を使い、画面を開いた後の分は名前を出さない", () => {
-    const items = [
-      item({ id: "milk", status: "purchased", purchasedAt: NOW, purchasedBy: "other" }),
-      item({ id: "egg", status: "purchased", purchasedAt: NOW + 1, purchasedBy: "other" }),
-    ];
-    expect(rows(items, [logged("milk", NOW)])).toEqual([
-      ["egg", null],
-      ["milk", "パートナー"],
-    ]);
-  });
-
-  it("抜けた人が買ったものは「抜けたメンバー」と出し、新しい10件だけを返す", () => {
-    const loaded = Array.from({ length: 10 }, (_, i) =>
-      logged(`old${i}`, NOW - (i + 1) * DAY, null),
-    );
-    const items = [
-      item({ id: "egg", status: "purchased", purchasedAt: NOW, purchasedBy: "tatsu" }),
-    ];
-    const recent = rows(items, loaded);
-    expect(recent).toHaveLength(10);
-    expect(recent[0]).toEqual(["egg", "たつ"]);
-    expect(recent[1]).toEqual(["old0", "抜けたメンバー"]);
-    expect(recent.at(-1)).toEqual(["old8", "抜けたメンバー"]);
   });
 });
 
