@@ -1,4 +1,4 @@
-import { aiUsageTable } from "@schema";
+import { aiUsageTable, aiUserUsageTable } from "@schema";
 import { and, db, eq, sql } from "void/db";
 import { jstDay, jstMonth } from "../../shared/time";
 
@@ -102,4 +102,121 @@ function releaseGroupDay({ groupId, month, day }: ClassifyClaim) {
       classifyDayCount: sql`case when ${u.classifyDay} = ${day} then ${u.classifyDayCount} - 1 else ${u.classifyDayCount} end`,
     })
     .where(and(eq(u.groupId, groupId), eq(u.month, month)));
+}
+
+/** 料理からの、グループごとと1人あたりの月(JST)の上限(設計 §8.4)。 */
+export const DISH_GROUP_MONTHLY_LIMIT = 30;
+export const DISH_USER_MONTHLY_LIMIT = 30;
+
+/** 料理からで数えた枠。戻すときに、数えた月の行を指す。 */
+export type DishClaim = { groupId: string; userId: string; month: string };
+
+const uu = aiUserUsageTable;
+
+/**
+ * 料理からの回数を、グループ → 本人 → アプリ全体の順に1つずつ増やす(設計 §8.4)。
+ * どれも1つの upsert の条件で上限を見るので、同時に押されても上限を超えない。
+ * 途中で断られたら、先に増やした行を戻して null を返す。
+ */
+export async function claimDish(
+  groupId: string,
+  userId: string,
+  now: number,
+  appMonthlyLimit: number,
+): Promise<DishClaim | null> {
+  if (appMonthlyLimit < 1) {
+    return null;
+  }
+  const claim = { groupId, userId, month: jstMonth(now) };
+  if (!(await claimDishRow(groupId, claim.month, DISH_GROUP_MONTHLY_LIMIT))) {
+    return null;
+  }
+  if (!(await claimDishUser(claim))) {
+    await releaseDishRow(groupId, claim.month).run();
+    return null;
+  }
+  if (!(await claimDishRow(APP_USAGE_ID, claim.month, appMonthlyLimit))) {
+    await db.batch([releaseDishRow(groupId, claim.month), releaseDishUser(claim)]);
+    return null;
+  }
+  return claim;
+}
+
+/** 数えた枠を戻す。Anthropic の API が返事の前にエラーを返したときだけ呼ぶ(設計 §8.4)。 */
+export async function releaseDish(claim: DishClaim): Promise<void> {
+  await db.batch([
+    releaseDishRow(claim.groupId, claim.month),
+    releaseDishUser(claim),
+    releaseDishRow(APP_USAGE_ID, claim.month),
+  ]);
+}
+
+/** 今月の残りの回数(F-6.8)。グループと本人の、少ないほう。アプリ全体の枠は運営の都合なので出さない。 */
+export async function dishRemaining(groupId: string, userId: string, now: number): Promise<number> {
+  const month = jstMonth(now);
+  const [[group], [user]] = await Promise.all([
+    db
+      .select({ count: u.dishCount })
+      .from(u)
+      .where(and(eq(u.groupId, groupId), eq(u.month, month))),
+    db
+      .select({ count: uu.dishCount })
+      .from(uu)
+      .where(and(eq(uu.userId, userId), eq(uu.month, month))),
+  ]);
+  return Math.max(
+    0,
+    Math.min(
+      DISH_GROUP_MONTHLY_LIMIT - (group?.count ?? 0),
+      DISH_USER_MONTHLY_LIMIT - (user?.count ?? 0),
+    ),
+  );
+}
+
+/** グループかアプリ全体の行の dish_count を、上限の手前なら1つ増やす。 */
+async function claimDishRow(groupId: string, month: string, limit: number): Promise<boolean> {
+  const rows = await db
+    .insert(u)
+    .values({
+      groupId,
+      month,
+      dishCount: 1,
+      classifyCount: 0,
+      classifyDay: null,
+      classifyDayCount: 0,
+    })
+    .onConflictDoUpdate({
+      target: [u.groupId, u.month],
+      set: { dishCount: sql`${u.dishCount} + 1` },
+      setWhere: sql`${u.dishCount} < ${limit}`,
+    })
+    .returning({ groupId: u.groupId });
+  return rows.length > 0;
+}
+
+async function claimDishUser({ userId, month }: DishClaim): Promise<boolean> {
+  const rows = await db
+    .insert(uu)
+    .values({ userId, month, dishCount: 1 })
+    .onConflictDoUpdate({
+      target: [uu.userId, uu.month],
+      set: { dishCount: sql`${uu.dishCount} + 1` },
+      setWhere: sql`${uu.dishCount} < ${DISH_USER_MONTHLY_LIMIT}`,
+    })
+    .returning({ userId: uu.userId });
+  return rows.length > 0;
+}
+
+function releaseDishRow(groupId: string, month: string) {
+  return db
+    .update(u)
+    .set({ dishCount: sql`${u.dishCount} - 1` })
+    .where(and(eq(u.groupId, groupId), eq(u.month, month)));
+}
+
+function releaseDishUser({ userId, month }: DishClaim) {
+  return db
+    .update(uu)
+    .set({ dishCount: sql`${uu.dishCount} - 1` })
+    .where(and(eq(uu.userId, userId), eq(uu.month, month)));
 }

@@ -6,6 +6,7 @@ import { z } from "zod";
 import type { Placement } from "../../shared/placement";
 import { QUANTITY_MAX, UNITS } from "../../shared/units";
 import { claudeModel } from "./client";
+import { aiErrorFields } from "./errorLog";
 import { claimClassify, releaseClassify } from "./usage";
 
 /** 振り分けのモデル(設計 §8.1)。 */
@@ -93,14 +94,11 @@ export async function classifyWithAi({
     if (refunded) {
       await releaseClassify(claim);
     }
-    // 品目名は書かない。理由を追えるよう、エラーの種類と API の返事だけを書く。
+    // 品目名は書かない。
     logger.warn("ai: 振り分けに失敗したので「その他」にする", {
       timedOut: timeout.aborted,
       refunded,
-      error: error instanceof Error ? error.name : typeof error,
-      message: error instanceof Error ? error.message.slice(0, 500) : undefined,
-      statusCode: APICallError.isInstance(error) ? error.statusCode : undefined,
-      responseBody: APICallError.isInstance(error) ? error.responseBody?.slice(0, 1000) : undefined,
+      ...aiErrorFields(error),
     });
     return null;
   }

@@ -1,12 +1,11 @@
 import { aiUsageTable, itemMemoryTable, storeTable } from "@schema";
-import { APICallError } from "ai";
 import { MockLanguageModelV4 } from "ai/test";
 import { db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { nameKey } from "../shared/normalize";
 import { CLASSIFY_TIMEOUT_MS } from "./ai/classify";
 import { APP_USAGE_ID } from "./ai/usage";
-import { useAiModel } from "./testing/aiModel";
+import { apiError, rejectOnAbort, shortenTimeouts, useAiModel } from "./testing/aiModel";
 import { NOW, add, itemOf, memoryOf, resetItemRows } from "./testing/itemRows";
 
 vi.mock("void/db", async (importOriginal) =>
@@ -38,15 +37,6 @@ function useModel(doGenerate: DoGenerate): MockLanguageModelV4 {
   const model = new MockLanguageModelV4({ doGenerate });
   useAiModel(model);
   return model;
-}
-
-function apiError(): APICallError {
-  return new APICallError({
-    message: "Overloaded",
-    url: "https://api.anthropic.com/v1/messages",
-    requestBodyValues: {},
-    statusCode: 529,
-  });
 }
 
 /** 振り分けの回数。[グループの日次, アプリ全体の月]。 */
@@ -189,18 +179,8 @@ describe("resolvePlacement: AI が使えないときは「その他」にして�
   });
 
   it("8秒で打ち切る。打ち切ったときは、エラーが API のものでも回数を戻さない", async () => {
-    const timeout = AbortSignal.timeout.bind(AbortSignal);
-    const requested: Array<number> = [];
-    vi.spyOn(AbortSignal, "timeout").mockImplementation((ms) => {
-      requested.push(ms);
-      return timeout(10);
-    });
-    useModel(
-      ({ abortSignal }) =>
-        new Promise((_, reject) => {
-          abortSignal?.addEventListener("abort", () => reject(apiError()));
-        }),
-    );
+    const requested = shortenTimeouts();
+    useModel(rejectOnAbort);
 
     expect(itemOf(await add("切手"))).toMatchObject(fallback);
     expect(requested).toEqual([CLASSIFY_TIMEOUT_MS]);

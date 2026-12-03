@@ -9,7 +9,7 @@ type NavDestination = {
   ja: string;
   /** 行き先の画面の帯の色(mvp-design §3)。選ばれている行き先の点をこの色にする。 */
   band: NavBand;
-  /** prefix なら、下の階層(/dish/result)でも選ばれている見た目にする。aria-current は自分のページだけに付く。 */
+  /** prefix なら、下の階層でも選ばれている見た目にする。aria-current は自分のページだけに付く。 */
   match: "exact" | "prefix";
   href: (groupId: string) => RouteUrl;
 };

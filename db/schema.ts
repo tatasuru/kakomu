@@ -179,3 +179,42 @@ export const aiUsageTable = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.groupId, table.month] })],
 );
+
+/** 料理からの1人あたりの回数(設計 §8.4)。人と JST の月で1行。どのグループで使ったかを問わず数える。 */
+export const aiUserUsageTable = sqliteTable(
+  "ai_user_usage",
+  {
+    userId: text("user_id")
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    month: text("month").notNull(),
+    dishCount: integer("dish_count").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.userId, table.month] })],
+);
+
+/** つくった料理(設計 §5.1。F-6.7・F-7.3)。料理からでリストに入れたときに1行入れる。 */
+export const dishLogTable = sqliteTable(
+  "dish_log",
+  {
+    id: text("id").primaryKey(),
+    groupId: groupIdColumn(),
+    dishName: text("dish_name").notNull(),
+    dishKey: text("dish_key").notNull(),
+    servings: integer("servings").notNull(),
+    itemCount: integer("item_count").notNull(),
+    createdBy: text("created_by").references(() => userTable.id, { onDelete: "set null" }),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [index("dish_log_group_id_created_at_idx").on(table.groupId, table.createdAt)],
+);
+
+/**
+ * 料理からの結果(設計 §5.1・§8.3)。キーは料理名・人数・売り場の名前の並び。グループをまたいで使い回す。
+ * 結果に個人の情報は入らない。30日を過ぎた行は使わない。
+ */
+export const dishCacheTable = sqliteTable("dish_cache", {
+  cacheKey: text("cache_key").primaryKey(),
+  result: text("result").notNull(),
+  createdAt: integer("created_at").notNull(),
+});
