@@ -1,7 +1,7 @@
 /**
  * iOS の起動画像(設計 §10.2)。iOS はホーム画面のアプリの起動画面を manifest から作らず、`apple-touch-startup-image` の
  * 画像のうち、画面の大きさと完全に合うものだけを出す。合うものが無ければ何もない画面になる。
- * `void.config.ts` の `<link>` と、`scripts/generate-startup-images.ts` が作る画像は、どちらもこの一覧から作る。
+ * `void.config.ts` の `<link>` と、`scripts/generate-launch-screen.ts` が作る画像と起動用のページは、どちらもこの一覧から作る。
  * 新しい端末が出たらここに足し、スクリプトで画像を作り直す。
  */
 
