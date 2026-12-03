@@ -14,11 +14,17 @@ import AppIcon from "../components/AppIcon.vue";
 import { TEXT_FIELD_CLASS } from "../formStyles";
 
 // 料理を入れる(B2・D2 の左)。料理名・人数(F-6.1)・今月の残りの回数(F-6.8)・最近つくった料理(F-6.7)。
-const props = defineProps<{ recent: Array<RecentDish>; quota: DishQuota; busy: boolean }>();
+// initial は履歴の「また作る」(F-7.3)で渡す料理名と人数。入れるだけで、AI は人が押すまで呼ばない。
+const props = defineProps<{
+  recent: Array<RecentDish>;
+  quota: DishQuota;
+  busy: boolean;
+  initial: DishRequest | null;
+}>();
 const emit = defineEmits<{ submit: [request: DishRequest] }>();
 
-const dishName = ref("");
-const servings = ref(2);
+const dishName = ref(props.initial?.dishName ?? "");
+const servings = ref(props.initial?.servings ?? 2);
 const nameError = ref("");
 
 /** 残りが少なくなったら色と文で知らせる(設計 §8.4)。 */

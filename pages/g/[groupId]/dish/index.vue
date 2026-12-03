@@ -198,7 +198,13 @@ const listHref = computed(() => routeUrl("/g/[groupId]", { params: { groupId: pa
 
   <main class="flex flex-1 flex-col gap-8 px-4 pt-8 pb-8 lg:flex-row lg:items-start lg:px-8">
     <div :class="{ 'max-lg:hidden': step === 'pick' }" class="lg:w-96 lg:shrink-0">
-      <DishForm :recent="recentDishes" :quota="quota" :busy="isLoading ?? false" @submit="search" />
+      <DishForm
+        :recent="recentDishes"
+        :quota="quota"
+        :busy="isLoading ?? false"
+        :initial="prefill"
+        @submit="search"
+      />
     </div>
 
     <section

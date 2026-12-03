@@ -2,15 +2,17 @@
 import { useParams, useRouter } from "@void/vue";
 import { FetchError, fetch } from "void/client";
 import { routeUrl } from "void/routes";
-import { onBeforeUnmount, reactive, ref, shallowRef, watch } from "vue";
+import { computed, onBeforeUnmount, reactive, ref, shallowRef, watch } from "vue";
 import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
 import AppIcon from "../../../src/client/components/AppIcon.vue";
+import AppPillTabs from "../../../src/client/components/AppPillTabs.vue";
 import { reportGroupError } from "../../../src/client/groupErrors";
 import { itemsApi } from "../../../src/client/list/api";
 import { formatQuantity } from "../../../src/client/list/model";
 import { createListState } from "../../../src/client/list/state";
 import { showToast } from "../../../src/client/toast";
+import type { CookedDish } from "../../../src/shared/dish";
 import { LEFT_MEMBER_NAME } from "../../../src/shared/log";
 import type { LogDay, LogItem } from "../../../src/shared/log";
 import { jstDotDate, jstTime, jstWeekdayEn } from "../../../src/shared/time";
@@ -102,15 +104,47 @@ function addAgain(item: LogItem) {
 }
 
 const buyer = (item: LogItem) => item.purchasedBy ?? LEFT_MEMBER_NAME;
+
+// スマホは「買ったもの / 作った料理」をタブで切り替え、PC(lg 以上)は左右に並べてタブを出さない(キャンバス B4・D3)。
+type Tab = "bought" | "cooked";
+const tab = ref<Tab>("bought");
+const tabs = computed(() => [
+  {
+    id: "bought" as const,
+    label: "買ったもの",
+    count: days.value.reduce((n, d) => n + d.items.length, 0),
+  },
+  { id: "cooked" as const, label: "作った料理", count: props.dishes.length },
+]);
+
+const dishHref = routeUrl("/g/[groupId]/dish", { params: { groupId: params.groupId } });
+
+/** また作る(F-7.3)。料理からの画面を、料理名と人数を入れた状態で開く。AI は人が「材料を調べる」を押すまで呼ばない。 */
+const cookAgainHref = (dish: CookedDish) =>
+  routeUrl("/g/[groupId]/dish", {
+    params: { groupId: params.groupId },
+    query: { dish: dish.dishName, servings: String(dish.servings) },
+  });
 </script>
 
-<!-- B4 / D3。作った料理(F-7.3)は料理から(P3-2)の dish_log ができてから足す。 -->
+<!-- B4 / D3。スマホはタブで切り替え、PC は買ったものと作った料理を左右に並べる。 -->
 <template>
   <AppHeader band="sky" band-title="LOG" title="履歴" />
 
-  <main class="flex flex-1 flex-col gap-6 px-4 pt-8 pb-8 lg:max-w-3xl lg:px-8">
-    <section aria-labelledby="bought-title" class="flex flex-col gap-6">
-      <div class="flex flex-col items-center lg:flex-row lg:items-baseline lg:gap-3">
+  <main
+    class="flex flex-1 flex-col gap-6 px-4 pt-8 pb-8 lg:flex-row lg:items-start lg:gap-8 lg:px-8"
+  >
+    <AppPillTabs v-model="tab" :tabs="tabs" class="lg:hidden" />
+
+    <!-- 見出しはスマホではタブと重なるので、読み上げにだけ残す。 -->
+    <section
+      id="bought-panel"
+      role="tabpanel"
+      aria-labelledby="bought-title"
+      :class="{ 'max-lg:hidden': tab !== 'bought' }"
+      class="flex flex-col gap-6 lg:max-w-3xl lg:min-w-0 lg:flex-1"
+    >
+      <div class="flex flex-col items-center max-lg:sr-only lg:flex-row lg:items-baseline lg:gap-3">
         <span aria-hidden="true" class="text-section-title lg:text-compact-title">BOUGHT</span>
         <h2 id="bought-title" class="text-title">買ったもの</h2>
       </div>
@@ -192,6 +226,52 @@ const buyer = (item: LogItem) => item.purchasedBy ?? LEFT_MEMBER_NAME;
           busy-label="読み込んでいます…"
           @click="loadMore"
         />
+      </div>
+    </section>
+
+    <section
+      id="cooked-panel"
+      role="tabpanel"
+      aria-labelledby="cooked-title"
+      :class="{ 'max-lg:hidden': tab !== 'cooked' }"
+      class="flex flex-col gap-6 lg:w-96 lg:shrink-0"
+    >
+      <div class="flex flex-col items-center max-lg:sr-only lg:flex-row lg:items-baseline lg:gap-3">
+        <span aria-hidden="true" class="text-section-title lg:text-compact-title">COOKED</span>
+        <h2 id="cooked-title" class="text-title">作った料理</h2>
+      </div>
+
+      <ul
+        v-if="dishes.length > 0"
+        class="flex flex-col rounded-card bg-surface px-4 lg:gap-3 lg:bg-transparent lg:px-0"
+      >
+        <li
+          v-for="dish in dishes"
+          :key="dish.id"
+          class="flex min-h-row items-center gap-3 border-b border-line py-2 last:border-b-0 lg:rounded-card lg:border-b-0 lg:bg-surface lg:px-4 lg:py-3"
+        >
+          <span class="flex min-w-0 flex-1 flex-col">
+            <span class="text-item break-words">{{ dish.dishName }}</span>
+            <span class="text-caption text-ink-muted">
+              <span class="font-display">{{ jstDotDate(dish.createdAt) }}</span>・{{
+                dish.servings
+              }}人分・{{ dish.itemCount }}品を追加
+            </span>
+          </span>
+          <AppButton
+            variant="secondary"
+            :href="cookAgainHref(dish)"
+            label="また作る"
+            :aria-label="`${dish.dishName}・${dish.servings}人分をまた作る`"
+            class="shrink-0"
+          />
+        </li>
+      </ul>
+
+      <div v-else class="flex flex-col items-center gap-3 py-8 text-center">
+        <p class="text-item">まだ作った料理はありません。</p>
+        <p class="text-body text-ink-muted">料理からで材料をリストに追加すると、ここに残ります。</p>
+        <AppButton variant="secondary" :href="dishHref" label="料理からを開く" />
       </div>
     </section>
   </main>
