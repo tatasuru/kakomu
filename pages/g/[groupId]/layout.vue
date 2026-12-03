@@ -1,0 +1,19 @@
+<script setup lang="ts">
+import { useParams } from "@void/vue";
+import AppSidebar from "../../../src/client/components/AppSidebar.vue";
+import AppTabBar from "../../../src/client/components/AppTabBar.vue";
+
+// メンバーかの確認(loader)は P1-2 で入れる。それまでは /g/<任意> で枠だけが出る。
+const params = useParams<"/g/[groupId]">();
+</script>
+
+<!-- lg(1024px)以上は左のサイドバー、未満は下のタブ(screen-rules §1)。 -->
+<template>
+  <div class="lg:flex">
+    <AppSidebar :group-id="params.groupId" class="max-lg:hidden" />
+    <div class="flex min-h-dvh min-w-0 flex-1 flex-col">
+      <slot />
+      <AppTabBar :group-id="params.groupId" class="sticky bottom-0 z-10 mt-auto lg:hidden" />
+    </div>
+  </div>
+</template>
