@@ -6,6 +6,7 @@ import { computed, ref, watch } from "vue";
 import AppBottomSheet from "../../../src/client/components/AppBottomSheet.vue";
 import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
+import NavIcon from "../../../src/client/components/NavIcon.vue";
 import AppIcon from "../../../src/client/components/AppIcon.vue";
 import { TEXT_FIELD_CLASS } from "../../../src/client/formStyles";
 import { reportGroupError } from "../../../src/client/groupErrors";
@@ -363,10 +364,13 @@ async function rename() {
           type="button"
           :disabled="signingOut"
           :aria-busy="signingOut || undefined"
-          class="mt-4 min-h-touch text-title underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:text-ink-muted lg:hidden"
+          class="group mt-4 inline-flex min-h-touch items-center justify-center gap-2 self-center text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:text-ink-muted lg:hidden"
           @click="signOut"
         >
-          {{ signingOut ? "ログアウトしています…" : "ログアウト" }}
+          <NavIcon name="logout" />
+          <span class="underline underline-offset-4">{{
+            signingOut ? "ログアウトしています…" : "ログアウト"
+          }}</span>
         </button>
       </section>
     </div>
