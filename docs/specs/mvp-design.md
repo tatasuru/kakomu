@@ -88,20 +88,21 @@ flowchart LR
 |---|---|---|
 | メールのパスワード | 使わない。`void.config.ts` の `auth.providers` を `["google"]` にして `email` を入れない(Void は `email` を入れたときだけメールとパスワードのログインを有効にする。`node_modules/void/docs/reference/config.md` の auth) | F-1.2 |
 | Google | `auth.providers` の `google`。`AUTH_GOOGLE_CLIENT_ID` / `AUTH_GOOGLE_CLIENT_SECRET` | F-1.1 |
-| メールのコード | `emailOTP({ otpLength: 6, expiresIn: 600, allowedAttempts: 5, storeOTP: "hashed", sendVerificationOTP })` | F-1.2〜F-1.4 |
+| メールのコード | `emailOTP({ otpLength: 6, expiresIn: 600, allowedAttempts: 5, storeOTP: "hashed" })`。コードは自前の `POST /api/login/code` が `createVerificationOTP` で受け取って送る(下) | F-1.2〜F-1.4 |
 | はじめてのメールアドレス | `disableSignUp: false`(既定)。コードでログインすると登録される | F-1.4 |
 | 再送の間隔 | 画面でボタンを60秒止める。サーバーでは3つで絞る(下の「メールの送りすぎを防ぐ」) | F-1.3 |
 | パスワードの再設定 | 使わない。emailOTP のパスワード再設定の3つのパスを閉じる(§4.2 の許可リストに入れない) | — |
 | グループ | `organization({ creatorRole: "owner", organizationLimit, schema })`(§4.2) | F-2 |
 
-- `sendVerificationOTP` は Resend に件名「KAKOMU のログインコード」と6桁のコードを送る。送信に失敗したら例外にして、画面に「送れませんでした。時間をおいてもう一度」と出す。
+- **コードは自前の `POST /api/login/code` で送る。** 下の上限を確かめてから `getAuth(c).api.createVerificationOTP({ body: { email, type: "sign-in" } })` でコードを受け取り、`src/server/email.ts` で Resend に件名「KAKOMU のログインコード」と6桁のコードを送る。送れなければ 502 を返し、画面に「送れませんでした。時間をおいてもう一度」と出す。ログインは Better Auth の `/sign-in/email-otp` を使う。
+  - `sendVerificationOTP` の中では確かめない。中で投げた例外は Better Auth がバックグラウンドの処理として握りつぶし、HTTP は `200 {"success":true}` になる。また、呼ばれた時点で新しいコードの行がもう `verification` 表に入っている(2026-12-03 の P0 の試作で確かめた)。
 - **メールの送りすぎを防ぐ。** Resend の無料枠は1日100通で、使い切るとメールでのログインが全員止まる。また、知らない人のアドレスにコードを送りつける道具にされないようにする。
-  - コードのメールを送る経路は、`sendVerificationOTP` 1つに集まる。emailOTP には `/email-otp/send-verification-otp` のほかに、パスワード再設定の `/email-otp/request-password-reset` と `/forget-password/email-otp` も `sendVerificationOTP` を呼ぶ経路がある(Better Auth 1.7.29 の `plugins/email-otp/routes.mjs` で確かめた。2026-12-03)。パスワード再設定の経路は閉じ(§4.2)、下の確認はパスではなく `sendVerificationOTP` の中で行う。
-  - アドレスごと: 同じアドレスに60秒以内に送らない。`verification` 表でそのアドレスの最後のコードの作成時刻を見る。
+  - コードのメールを送る経路は `/api/login/code` 1つにする。emailOTP が持つ送信の経路(`/email-otp/send-verification-otp`、パスワード再設定の `/email-otp/request-password-reset` と `/forget-password/email-otp`)は、どれも許可リストに入れない(§4.2)。
+  - アドレスごと: 同じアドレスに60秒以内に送らない。`login_code_send`(§5.1)でそのアドレスの最後の送信時刻を見る。
   - アプリ全体: 1日(JST)に80通まで(仮決め。Resend の100通に余裕を残す)。D1 の `email_quota`(§5.1)で、`update ... where sent_count < 80 returning` の1文で数え、増やせたときだけ送る。超えたら「いまはコードを送れません。時間をおいてもう一度」と出す。
-  - IP ごと: `rateLimit.customRules` で `/email-otp/send-verification-otp` を60秒に1回にする。`rateLimit.storage` は `"database"` にする。Void の既定ではレート制限の回数を Worker のインスタンスごとに数えるので、インスタンスが替わると数え直しになる(`node_modules/void/docs/guide/auth.md` の "Each Worker instance keeps its own count")。`"database"` にすると D1 の書き込みが増えるので、P0-2 で量を見る。
+  - IP ごと: 同じ IP(`cf-connecting-ip`)から60秒に1回まで。`login_code_send` で数える。Better Auth の `rateLimit` は自前の API に効かない。`rateLimit.storage: "database"` にもしない。ブラウザから届くすべての `/api/auth/*` に D1 の読み1・書き1が足されるため(P0 の試作で確かめた)。家族が同じ Wi-Fi から続けてログインすると2人目が60秒待つので、P1-1 で文言を見て回数を決め直す。
   - 送信のボタンの前に Cloudflare Turnstile を置くかは、リリース前に上の上限で足りるかを見て決める。
-- `EMAIL_MODE=log` はローカル専用。本番で `log` になっていると、コードが Workers のログに出る。本番では `resend` 以外を受け付けないようにする(書き方は P0-2 で `node_modules/void/docs/guide/env-vars.md` を読んで決める)。
+- `EMAIL_MODE=log` はローカル専用。本番で `log` になっていると、コードが Workers のログに出る。`env.ts` で `import.meta.env?.PROD === true ? oneOf(["resend"]) : oneOf(["log", "resend"])` とし、本番のビルドでは Worker の起動時に `log` を断る(P0 の試作で、`log` なら 500、`resend` なら 200 を確かめた)。`resend` のときは、コードをログに出さない。
 - `allowedAttempts` は Better Auth の既定が3。家族が打ち間違えることを考えて5にする(出典のある数値ではない)。
 - 表示名: `user.name` は Google の名前、またはメールアドレスの @ より前。グループの中での名前は `member.displayName`(§4.2)を使う。
 - ログアウト(F-1.5)は `auth.signOut()` の後に `/login` へ送る。
@@ -125,15 +126,16 @@ Better Auth の organization の表を使う。グループに足す列は `sche
 | `organization` | グループ。`name` がグループの名前。`slug` は必須だが使わないので、`crypto.randomUUID()` を入れる(`createOrganization` の時点では id が決まっていないため) | `liveEpoch`(integer、既定0、`input: false`。§7.1) |
 | `member` | 誰がどのグループにいるか。`role` は `owner` か `member` だけ。`admin` は使わない | `displayName`(text、1〜20文字、`input: false`) |
 
+`input: false` の列は、`createOrganization`・`addMember` の body に入れても捨てられる。値は作った直後に drizzle で入れる(2段になる)。`liveEpoch` は最初の migration から `required: true`・`defaultValue: 0` にし、あとで変えない。`organization` の列を変えると表を作り直す migration が出て、D1 では外部キーを切れないため、子の `member`・`store` の行が cascade で全部消える(P0 の試作で確かめた)。`defaultValue` は SQL の DEFAULT にならない。
+
 足す列には `input: false` を付け、Better Auth のエンドポイントの入力からは書けないようにする。値は自前の API がサーバーで入れる。万一 Better Auth のエンドポイントが開いていても、`liveEpoch` を書き換えられないようにするため。
 | `invitation` | 使わない(メール宛ての招待) | — |
 
 - **グループの操作は、すべて自前の API を通す。** organization プラグインを入れると、`/api/auth/organization/create`・`add-member`・`update-member-role`・`remove-member`・`invite-member`・`accept-invitation`・`leave`・`update`・`delete` などがブラウザから呼べる。直接呼ばれると、売り場も表示名もないグループができたり、招待コードと3つまでの上限を通らずにメンバーが増えたりする。また `get-full-organization`・`list-members` は、メンバー全員のメールアドレスを返す(この設計は、グループの中では表示名だけを見せる)。
-- **Better Auth のパスは許可リストで開ける。** 1.7.29 の organization プラグインは `/organization/*` に36のパスを持つ(2026-12-03 に数えた)。`disabledPaths` は完全一致の禁止リストなので(`better-auth/dist/api/index.mjs` の `disabledPaths.includes(normalizedPath)`)、閉じ忘れや、版を上げて増えたパスがそのまま開く。そこで、`/api/auth/` の下は次だけを通し、ほかはすべて 404 にする。
-  - Google のログイン(サインインとコールバック)、メールのコードの送信(`/email-otp/send-verification-otp`)とログイン(`/sign-in/email-otp`)、セッションの取得、ログアウト
-  - `/organization/set-active`・`/organization/list`
-  - 実際に必要なパスは P0-2 で、画面の `authClient` が呼ぶパスを見て決め、一覧を ADR 0001 に残す。
-  - 断る場所は `hooks.before`(パスで判定)か、Better Auth の手前のミドルウェア。サーバーの `getAuth(c).api` からの呼び出しは HTTP を通らないので、断られないことを P0-2 で確かめる。
+- **Better Auth のパスは許可リストで開ける。** 1.7.29 の organization プラグインは HTTP の `/organization/*` を21持つ(全体で65。P0 の試作で数えた。2026-12-03)。`disabledPaths` は完全一致の禁止リストなので(`better-auth/dist/api/index.mjs` の `disabledPaths.includes(normalizedPath)`)、閉じ忘れや、版を上げて増えたパスがそのまま開く。そこで、`/api/auth/` の下は次だけを通し、ほかはすべて 404 にする。
+  - `/sign-in/email-otp`・`/get-session`・`/sign-out`・`/organization/set-active`・`/organization/list`。Google を入れたら `/sign-in/social` と `/callback/google`
+  - `useActiveOrganization` は `get-full-organization` を呼ぶので使わない
+  - 断る場所は `middleware/01.auth-allowlist.ts`。Void は `middleware/` を Better Auth のルートより先に通す。サーバーの `getAuth(c).api` からの呼び出しは HTTP を通らないので断られない。`hooks.before` でも断れるが、レート制限が先に D1 に書くので1回あたりの文が倍になる。`routes/api/auth/...` にファイルを置いて上書きする方法は効かない(どれも P0 の試作で確かめた)。
 - 1人3つまで(F-2.3): つくる・参加するを合わせた `member` の行数で数える。`organizationLimit` に関数を渡して、つくるときに数える。参加は自前の処理(§4.4)で同じ関数を使う。関数は `src/server/groups.ts` の `countMyGroups(userId)` 1つにまとめる。
 - グループをつくる(F-2.1・F-2.2): `routes/api/groups.ts` の POST が、名前・自分の表示名・使う売り場(初期の5つから1つ以上)を受け取り、`getAuth(c).api.createOrganization` の後に `member.displayName` と `store` の行を入れる。D1 はトランザクションを使えないので、`db.batch` で `store` をまとめて入れ、失敗したらグループを消す。
 - オーナーの操作(F-2.8): 外す=`removeMember`、グループの削除=`deleteOrganization`。最後のオーナーは外せず、抜けられない(引き継いでから抜ける)。
@@ -279,6 +281,15 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 |---|---|---|
 | day | text PK | JST の `YYYY-MM-DD` |
 | sent_count | integer | その日に送った数 |
+
+**login_code_send**(ログインのコードを送った記録。§4.1。1日で消す)
+
+| 列 | 型 | 内容 |
+|---|---|---|
+| id | text PK | |
+| email_hash | text | 正規化したメールアドレスの sha256。アドレスそのものは持たない |
+| ip | text | `cf-connecting-ip` |
+| created_at | integer | 索引(`email_hash, created_at`)・(`ip, created_at`) |
 
 **group_invite**(招待コード。§4.4)
 
