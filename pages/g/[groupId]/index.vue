@@ -37,7 +37,7 @@ import type { ItemEditorSection } from "../../../src/client/list/model";
 import { createListState } from "../../../src/client/list/state";
 import { suggestItems } from "../../../src/client/list/suggest";
 import type { Undo } from "../../../src/client/list/state";
-import { showToast } from "../../../src/client/toast";
+import { showToast, updateToast } from "../../../src/client/toast";
 import type { Item } from "../../../src/shared/items";
 import type { AddItemRequest } from "../../../src/shared/schemas";
 import { jstTime } from "../../../src/shared/time";
@@ -124,8 +124,11 @@ const tabs = computed(() => [
   { id: "purchased" as const, label: "購入済み", count: purchased.value.length },
 ]);
 
+const undoAction = (undo: Undo | undefined) => undo && { label: "取り消す", run: undo };
+
+/** トーストを出し、あとで言い換えられるよう id を返す。 */
 function toast(message: string, undo: Undo | undefined) {
-  showToast(message, undo && { label: "取り消す", run: undo });
+  return showToast(message, undoAction(undo));
 }
 
 // 足した行と、AI が売り場を決めた行を、少しの間だけ地の色で示す。トーストが消えた後も、どこに入ったかを追えるように。
@@ -155,17 +158,18 @@ function add(request: AddItemRequest) {
   const { row, merged } = prediction;
   tab.value = "to-buy";
   highlight(row.id);
-  toast(
+  const shown = toast(
     merged
       ? `「${row.name}」を${formatQuantity(row.quantity, row.unit)}にしました`
       : `「${row.name}」を${shownStoreName(row, props.stores)}に追加しました`,
     undo,
   );
   // AI が売り場を決めたら、追加した本人にだけ知らせる(F-5.4)。取り消しはそのまま使える。
+  // 追加のトーストがまだ出ていれば、そのリボンの文言だけを言い換える。出し直すとリボンが2枚重なる。
   void done.then((saved) => {
     const message = aiPlacementMessage(request.id, saved, props.stores);
     if (message && saved) {
-      toast(message, undo);
+      updateToast(shown, message, undoAction(undo));
       highlight(saved.id);
     }
   });
@@ -290,59 +294,87 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
       id="to-buy-panel"
       role="tabpanel"
       aria-labelledby="to-buy-tab"
-      class="flex basis-full flex-col gap-6 px-4 lg:grid lg:grid-cols-2 lg:items-start lg:px-0"
+      class="relative isolate flex basis-full flex-col gap-6 px-4 lg:grid lg:grid-cols-2 lg:items-start lg:px-0"
     >
-      <section
-        v-for="group in groups"
-        :key="group.storeId ?? 'other'"
-        :aria-labelledby="`store-${group.storeId ?? 'other'}`"
-        class="flex flex-col gap-3"
+      <!-- relative は、消えていくまとまりを流れから外して置くための基準。
+           isolate は、下のまとまりに付ける重なりの層をこの中に閉じるため。売り場が増えても、
+           貼り付いた入力欄(z-10)より上に出ないようにする。 -->
+      <!-- 売り場のまとまりごと出入りする動き。AI が売り場を決めると、行は「その他」から別の見出しの下へ動き、
+           品目の無くなった「その他」は消える。入れ替えを一息の動きに見せるため、まとまりは薄くなってから消し、
+           その間に下のまとまりは transform でずれる(screen-rules §7)。 -->
+      <TransitionGroup
+        enter-active-class="transition-[opacity,translate] duration-250 ease-out motion-reduce:transition-none"
+        enter-from-class="translate-y-3 opacity-0"
+        leave-active-class="absolute inset-x-4 transition-opacity duration-250 motion-reduce:transition-none lg:inset-x-0"
+        leave-to-class="opacity-0"
+        move-class="transition-transform duration-250 motion-reduce:transition-none"
       >
-        <div class="flex flex-col items-center lg:flex-row lg:items-baseline lg:gap-3">
-          <span
-            v-if="storeHeadingEn(group)"
-            aria-hidden="true"
-            class="text-section-title lg:text-compact-title"
+        <!-- 上のまとまりを上の層に置く。ずれている間、下のまとまりの見出しが、品目の増えたカードの上に乗らないように。
+             ずれる間は transform が付いて、まとまりごとに重なりの層ができるので、層はまとまりに持たせる。 -->
+        <section
+          v-for="(group, index) in groups"
+          :key="group.storeId ?? 'other'"
+          :aria-labelledby="`store-${group.storeId ?? 'other'}`"
+          :style="{ zIndex: groups.length - index }"
+          class="flex flex-col gap-3"
+        >
+          <div class="flex flex-col items-center lg:flex-row lg:items-baseline lg:gap-3">
+            <span
+              v-if="storeHeadingEn(group)"
+              aria-hidden="true"
+              class="text-section-title lg:text-compact-title"
+            >
+              {{ storeHeadingEn(group) }}
+            </span>
+            <h2 :id="`store-${group.storeId ?? 'other'}`" class="text-title">{{ group.name }}</h2>
+            <span class="font-display text-title text-ink-muted max-lg:hidden lg:ml-auto">
+              {{ group.items.length }}
+            </span>
+          </div>
+          <!-- 入ってくる行はふわっと出す。別の売り場から動いてきた行も、ここに現れるので同じ動きになる。
+               duration は ! を付ける。行そのものが地の色の 500ms の transition を持っていて(ToBuyRow)、
+               付けないと出入りの 250ms がその 500ms に負ける(2026-12-03 に実測)。 -->
+          <TransitionGroup
+            tag="ul"
+            class="relative rounded-card bg-surface px-4"
+            enter-active-class="transition-[opacity,translate] duration-250! ease-out motion-reduce:transition-none"
+            enter-from-class="translate-y-2 opacity-0"
+            move-class="transition-transform duration-250! motion-reduce:transition-none"
+            leave-active-class="absolute inset-x-4 transition-opacity duration-250! motion-reduce:transition-none"
+            leave-to-class="opacity-0"
           >
-            {{ storeHeadingEn(group) }}
-          </span>
-          <h2 :id="`store-${group.storeId ?? 'other'}`" class="text-title">{{ group.name }}</h2>
-          <span class="font-display text-title text-ink-muted max-lg:hidden lg:ml-auto">
-            {{ group.items.length }}
-          </span>
-        </div>
-        <TransitionGroup
-          tag="ul"
-          class="relative rounded-card bg-surface px-4"
-          move-class="transition-transform duration-250"
-          leave-active-class="absolute inset-x-4 transition-opacity duration-250"
-          leave-to-class="opacity-0"
-        >
-          <ToBuyRow
-            v-for="item in group.items"
-            :key="item.id"
-            :item="item"
-            :checked="isChecked(item)"
-            :highlighted="highlightedId === item.id"
-            @buy="buy(item)"
-            @quantity="(quantity) => setQuantity(item, quantity)"
-            @menu="(opener) => openEditor(item, opener)"
-          />
-        </TransitionGroup>
-      </section>
-      <div
-        v-if="groups.length === 0"
-        class="flex flex-col items-center gap-3 py-8 text-center lg:col-span-2"
+            <ToBuyRow
+              v-for="item in group.items"
+              :key="item.id"
+              :item="item"
+              :checked="isChecked(item)"
+              :highlighted="highlightedId === item.id"
+              @buy="buy(item)"
+              @quantity="(quantity) => setQuantity(item, quantity)"
+              @menu="(opener) => openEditor(item, opener)"
+            />
+          </TransitionGroup>
+        </section>
+      </TransitionGroup>
+      <!-- 最後のまとまりが薄くなって消えるのを待ってから出す(delay)。待たないと、消えかけのまとまりに重なる。 -->
+      <Transition
+        enter-from-class="opacity-0"
+        enter-active-class="transition-opacity delay-250 duration-250 motion-reduce:transition-none"
       >
-        <p class="text-item">買うものはありません。</p>
-        <button
-          type="button"
-          class="min-h-touch rounded-pill border-control border-ink px-6 text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          @click="composer?.focus()"
+        <div
+          v-if="groups.length === 0"
+          class="flex flex-col items-center gap-3 py-8 text-center lg:col-span-2"
         >
-          品目を入力する
-        </button>
-      </div>
+          <p class="text-item">買うものはありません。</p>
+          <button
+            type="button"
+            class="min-h-touch rounded-pill border-control border-ink px-6 text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            @click="composer?.focus()"
+          >
+            品目を入力する
+          </button>
+        </div>
+      </Transition>
     </section>
 
     <section

@@ -23,9 +23,9 @@ let lastId = 0;
 
 export const toast = readonly(current);
 
-/** 操作が通ったことを知らせる。取り消せる操作なら action に「取り消す」を渡す。 */
-export function showToast(message: string, action?: ToastAction): void {
-  show({ tone: "success", message, action });
+/** 操作が通ったことを知らせる。取り消せる操作なら action に「取り消す」を渡す。返す id は updateToast に渡す。 */
+export function showToast(message: string, action?: ToastAction): number {
+  return show({ tone: "success", message, action });
 }
 
 /** 操作が失敗したことを知らせる。画面の状態は呼ぶ側が元に戻す。 */
@@ -33,12 +33,34 @@ export function showErrorToast(message: string): void {
   show({ tone: "error", message });
 }
 
-function show(next: { tone: ToastTone; message: string; action?: ToastAction }): void {
-  const durationMs = next.action ? TOAST_MS.withAction : TOAST_MS.plain;
-  clearTimeout(timer);
+/**
+ * 同じ知らせを言い換える(追加したあとに AI が売り場を決めたときなど)。
+ * そのトーストがまだ出ていれば、id を変えずに文言だけ差し替え、出ている時間を数え直す。
+ * id が同じなので、出し直しの動き(上から降りて上へ戻る)は起きず、リボンは1枚のまま入れ替わる。
+ * すでに消えている・別のトーストに替わっているなら、新しいトーストとして出す。
+ */
+export function updateToast(id: number, message: string, action?: ToastAction): number {
+  const shown = current.value;
+  if (shown?.id !== id) {
+    return showToast(message, action);
+  }
+  return put({ ...shown, message, action, durationMs: durationFor(action) });
+}
+
+// 取り消せるトーストは長く出す(screen-rules §4)。
+const durationFor = (action?: ToastAction) => (action ? TOAST_MS.withAction : TOAST_MS.plain);
+
+function show(next: { tone: ToastTone; message: string; action?: ToastAction }): number {
   lastId += 1;
-  current.value = { id: lastId, ...next, durationMs };
-  timer = setTimeout(dismissToast, durationMs);
+  return put({ id: lastId, ...next, durationMs: durationFor(next.action) });
+}
+
+/** 出すトーストを1つに決め、消えるまでを数え直す。 */
+function put(next: Toast): number {
+  clearTimeout(timer);
+  current.value = next;
+  timer = setTimeout(dismissToast, next.durationMs);
+  return next.id;
 }
 
 export function dismissToast(): void {
