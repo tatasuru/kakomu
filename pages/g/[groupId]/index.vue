@@ -314,13 +314,16 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
     <!-- PC では入力欄(h-input)と同じ高さにし、タブを上下の中央にそろえる。 -->
     <AppPillTabs v-model="tab" :tabs="tabs" class="px-4 lg:h-input lg:items-center lg:px-0" />
 
-    <!-- タブバーの上端(タブバーの上の余白・押せる高さ・下の余白)に下端を合わせて貼り付ける。 -->
+    <!-- タブバーの上端(タブバーの上の余白・押せる高さ・下の余白)に下端を合わせて貼り付ける。
+         PC は xl より狭いとタブの次の段に、xl からはタブの横に置く。並ぶかどうかを入る幅に任せると、タブの文字の幅で
+         決まり、Web フォントが届く前後で入れ替わって、下の売り場が跳ねる(1280px で起きた)。xl より狭いときの幅は中で
+         抑える(この箱に max-w を付けると、また入る幅で並んでしまう)。 -->
     <div
       data-composer
       data-above-tabbar
-      class="sticky bottom-[calc(var(--spacing)*3+var(--spacing-touch)+var(--spacing-safe-bottom))] z-10 order-last mt-auto rounded-t-sheet bg-surface px-4 py-3 lg:static lg:order-none lg:mt-0 lg:w-full lg:max-w-2xl lg:min-w-0 lg:rounded-none lg:bg-transparent lg:p-0"
+      class="sticky bottom-[calc(var(--spacing)*3+var(--spacing-touch)+var(--spacing-safe-bottom))] z-10 order-last mt-auto rounded-t-sheet bg-surface px-4 py-3 lg:static lg:order-none lg:mt-0 lg:min-w-0 lg:basis-full lg:rounded-none lg:bg-transparent lg:p-0 xl:max-w-2xl xl:flex-1"
     >
-      <ItemComposer ref="composer" :suggest="suggest" @add="add" />
+      <ItemComposer ref="composer" :suggest="suggest" class="lg:max-w-2xl" @add="add" />
     </div>
 
     <!-- PC は、売り場のカードと右の列の最近買ったもの(F-8.2)を横に並べる。スマホでは囲みを無いものとして扱う。
