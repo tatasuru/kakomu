@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { parseInviteCode } from "./inviteCode";
-import { STORE_KINDS } from "./stores";
+import { MAX_STORES, OTHER_STORE_NAME, STORE_KINDS } from "./stores";
 
 /**
  * メールアドレス。前後の空白を取り、小文字にそろえてから形を確かめる。
@@ -49,3 +49,40 @@ export const inviteCodeSchema = z
 export const joinRequestSchema = z
   .object({ code: inviteCodeSchema, displayName: displayNameSchema })
   .strict();
+
+/** 売り場の名前(設計 §5.1)。前後の空白を取ってから数える。「その他」は品目の行き先の名前なので使えない。 */
+export const storeNameSchema = z
+  .string()
+  .trim()
+  .min(1)
+  .max(12)
+  .refine((name) => name !== OTHER_STORE_NAME);
+
+/**
+ * PUT /api/g/:groupId/stores の body。売り場の全部を、並べたい順に送る(F-5.1・F-5.2)。
+ * id の無い行は新しい売り場。8つまで、表示は1つ以上、名前と id は重ねない。
+ */
+export const saveStoresRequestSchema = z
+  .object({
+    stores: z
+      .array(
+        z
+          .object({
+            id: z.string().min(1).max(64).optional(),
+            name: storeNameSchema,
+            visible: z.boolean(),
+          })
+          .strict(),
+      )
+      .min(1)
+      .max(MAX_STORES)
+      .refine((stores) => stores.some((store) => store.visible))
+      .refine((stores) => new Set(stores.map((store) => store.name)).size === stores.length)
+      .refine((stores) => {
+        const ids = stores.flatMap((store) => (store.id ? [store.id] : []));
+        return new Set(ids).size === ids.length;
+      }),
+  })
+  .strict();
+
+export type SaveStoresRequest = z.infer<typeof saveStoresRequestSchema>;

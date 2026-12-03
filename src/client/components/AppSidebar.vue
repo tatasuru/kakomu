@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { Link, useRouter } from "@void/vue";
+import { routeUrl } from "void/routes";
 import { ref } from "vue";
 import { authClient } from "../auth";
 import { BAND_DOT_CLASS, NAV_DESTINATIONS } from "../nav";
@@ -64,8 +65,15 @@ async function signOut() {
       </ul>
     </nav>
 
-    <!-- キャンバス D1・E4 のサイドバーの下端の区切り。設定のリンク(P1-4・P1-5)もここに入る。 -->
-    <div class="mt-auto border-t border-ink-raised pt-4">
+    <!-- キャンバス D1・E4・E5 のサイドバーの下端の区切り。設定のリンクとログアウト。
+         メンバー・グループの設定(E4)へのリンクは、そのページができる P1-4 で売り場の編集の上に足す。 -->
+    <div class="mt-auto flex flex-col gap-1 border-t border-ink-raised pt-4">
+      <Link
+        :href="routeUrl('/g/[groupId]/stores', { params: { groupId } })"
+        class="flex min-h-touch items-center rounded-card px-4 text-title text-ink-on-dark-muted hover:bg-ink-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse data-void-active:bg-ink-raised data-void-active:text-ink-inverse"
+      >
+        売り場の編集
+      </Link>
       <button
         type="button"
         :disabled="signingOut"
