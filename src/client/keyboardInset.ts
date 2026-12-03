@@ -20,12 +20,17 @@ export function trackKeyboardInset(): () => void {
   }
   const root = document.documentElement;
   let inset = 0;
-  /** 入力を始めたときの、見えている範囲の高さ。キーボードが出たかは、ここからどれだけ縮んだかで見る。 */
-  let heightBeforeKeyboard: number | undefined;
+  /**
+   * キーボードが出ていないときの、見えている範囲の高さ。キーボードが出たかは、ここからどれだけ縮んだかで見る。
+   * 入力しておらず、キーボードが閉じきるのを待ってもいないときにだけ測り直す。閉じきる前にまた入力を始めると、
+   * そのときの高さはまだ縮んでいて、基準にするとキーボードが出たと分からなくなる。
+   */
+  let fullHeight = viewport.height;
+  let inputting = false;
   /** 入力を始めたときのスクロール位置。入力中に指でスクロールしたら undefined にし、戻さない。 */
   let scrollBeforeInput: number | undefined;
   /** 入力を終えた後、キーボードが閉じきったら戻す位置。 */
-  let pendingRestore: { y: number; height: number; until: number } | undefined;
+  let pendingRestore: { y: number; until: number } | undefined;
   let touchStartY = 0;
   const apply = (next: number) => {
     inset = next;
@@ -34,26 +39,27 @@ export function trackKeyboardInset(): () => void {
   const sync = () => {
     const composer = document.querySelector<HTMLElement>("[data-composer]:focus-within");
     if (!composer) {
-      if (heightBeforeKeyboard !== undefined && scrollBeforeInput !== undefined) {
-        pendingRestore = {
-          y: scrollBeforeInput,
-          height: heightBeforeKeyboard,
-          until: Date.now() + RESTORE_WAIT_MS,
-        };
+      if (inputting && scrollBeforeInput !== undefined) {
+        pendingRestore = { y: scrollBeforeInput, until: Date.now() + RESTORE_WAIT_MS };
       }
-      heightBeforeKeyboard = undefined;
+      inputting = false;
       scrollBeforeInput = undefined;
       root.removeAttribute("data-keyboard-open");
       apply(0);
       restoreScrollOnceKeyboardCloses();
+      if (!pendingRestore) {
+        fullHeight = viewport.height;
+      }
       return;
     }
-    pendingRestore = undefined;
-    if (heightBeforeKeyboard === undefined) {
-      heightBeforeKeyboard = viewport.height;
-      scrollBeforeInput = window.scrollY;
+    if (!inputting) {
+      inputting = true;
+      // 戻す前にまた入力を始めたら、iOS が動かした後の位置ではなく、初めに覚えた位置を引き継ぐ。
+      scrollBeforeInput =
+        pendingRestore && Date.now() <= pendingRestore.until ? pendingRestore.y : window.scrollY;
+      pendingRestore = undefined;
     }
-    if (!isKeyboardOpen(heightBeforeKeyboard, viewport.height)) {
+    if (!isKeyboardOpen(fullHeight, viewport.height)) {
       root.removeAttribute("data-keyboard-open");
       apply(0);
       return;
@@ -82,7 +88,7 @@ export function trackKeyboardInset(): () => void {
       pendingRestore = undefined;
       return;
     }
-    if (isKeyboardOpen(pendingRestore.height, viewport.height)) {
+    if (isKeyboardOpen(fullHeight, viewport.height)) {
       return;
     }
     window.scrollTo({ top: pendingRestore.y, behavior: "instant" });
@@ -94,7 +100,7 @@ export function trackKeyboardInset(): () => void {
   };
   const forgetScrollOnTouchMove = (event: TouchEvent) => {
     const y = event.touches[0]?.clientY ?? touchStartY;
-    if (heightBeforeKeyboard !== undefined && Math.abs(y - touchStartY) > TAP_SLOP) {
+    if (inputting && Math.abs(y - touchStartY) > TAP_SLOP) {
       scrollBeforeInput = undefined;
     }
   };
@@ -130,9 +136,9 @@ const RESTORE_WAIT_MS = 1000;
 /** タップとみなす指の揺れの幅。これより動いたらスクロールとみなす。 */
 const TAP_SLOP = 10;
 
-/** 入力を始めたときの見えている範囲の高さから、今の高さがキーボードほど縮んでいれば true。 */
-export function isKeyboardOpen(heightBeforeKeyboard: number, height: number): boolean {
-  return heightBeforeKeyboard - height >= KEYBOARD_MIN_HEIGHT;
+/** キーボードが出ていないときの見えている範囲の高さから、今の高さがキーボードほど縮んでいれば true。 */
+export function isKeyboardOpen(fullHeight: number, height: number): boolean {
+  return fullHeight - height >= KEYBOARD_MIN_HEIGHT;
 }
 
 /**
