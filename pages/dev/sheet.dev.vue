@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from "vue";
 import AppBottomSheet from "../../src/client/components/AppBottomSheet.vue";
+import AppButton from "../../src/client/components/AppButton.vue";
 
 const groups = ["わが家", "実家", "シェアハウス"];
 const currentGroup = ref("わが家");
@@ -27,14 +28,12 @@ function confirm(answer: string) {
       <h2 class="text-label-en">SELECT</h2>
       <p class="text-body">いまのグループ: {{ currentGroup }}</p>
       <div>
-        <button
-          type="button"
-          class="min-h-touch rounded-pill border border-ink px-4 text-title"
+        <AppButton
+          variant="secondary"
+          label="グループを切り替える"
           aria-haspopup="dialog"
           @click="switchOpen = true"
-        >
-          グループを切り替える
-        </button>
+        />
       </div>
     </section>
 
@@ -42,14 +41,12 @@ function confirm(answer: string) {
       <h2 class="text-label-en">CONFIRM</h2>
       <p class="text-body">戻せない操作の確認。{{ result }}</p>
       <div>
-        <button
-          type="button"
-          class="min-h-touch rounded-pill border border-ink px-4 text-title text-error"
+        <AppButton
+          variant="danger"
+          label="パートナーさんを外す"
           aria-haspopup="dialog"
           @click="confirmOpen = true"
-        >
-          パートナーさんを外す
-        </button>
+        />
       </div>
     </section>
   </main>
@@ -73,15 +70,7 @@ function confirm(answer: string) {
     <p class="text-body">
       パートナーさんはこのグループのリストを見られなくなります。もう一度入るには招待が必要です。
     </p>
-    <button
-      type="button"
-      class="min-h-input rounded-pill bg-error text-title text-ink-inverse"
-      @click="confirm('外しました')"
-    >
-      外す
-    </button>
-    <button type="button" class="min-h-touch text-title" @click="confirm('キャンセルしました')">
-      キャンセル
-    </button>
+    <AppButton variant="danger" label="外す" @click="confirm('外しました')" />
+    <AppButton variant="secondary" label="キャンセル" @click="confirm('キャンセルしました')" />
   </AppBottomSheet>
 </template>
