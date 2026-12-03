@@ -1,6 +1,13 @@
-import { emailQuotaTable, itemAddTable, joinAttemptTable, loginCodeSendTable } from "@schema";
+import {
+  dishCacheTable,
+  emailQuotaTable,
+  itemAddTable,
+  joinAttemptTable,
+  loginCodeSendTable,
+} from "@schema";
 import { db } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { DISH_CACHE_MS } from "./ai/dish";
 import { deleteItem } from "./items";
 import { ATTEMPT_RETENTION_MS, ITEM_RETENTION_MS, purgeOld } from "./purge";
 import { NOW, add, itemOf, resetItemRows, rowsOf, update } from "./testing/itemRows";
@@ -17,6 +24,7 @@ beforeEach(async () => {
   await db.delete(joinAttemptTable);
   await db.delete(loginCodeSendTable);
   await db.delete(emailQuotaTable);
+  await db.delete(dishCacheTable);
 });
 
 describe("purgeOld", () => {
@@ -73,6 +81,17 @@ describe("purgeOld", () => {
     expect((await db.select().from(joinAttemptTable)).map((row) => row.id)).toEqual(["new"]);
     expect((await db.select().from(loginCodeSendTable)).map((row) => row.id)).toEqual(["new"]);
     expect((await db.select().from(emailQuotaTable)).map((row) => row.day)).toEqual(["2026-12-03"]);
+  });
+
+  it("料理の結果は、使わなくなった(30日を過ぎた)行だけを消す", async () => {
+    await db.insert(dishCacheTable).values([
+      { cacheKey: "old", result: "{}", createdAt: NOW - DISH_CACHE_MS },
+      { cacheKey: "new", result: "{}", createdAt: NOW - DISH_CACHE_MS + 1 },
+    ]);
+
+    await purgeOld(NOW);
+
+    expect((await db.select().from(dishCacheTable)).map((row) => row.cacheKey)).toEqual(["new"]);
   });
 
   it("2回続けて呼んでも同じ結果になる", async () => {

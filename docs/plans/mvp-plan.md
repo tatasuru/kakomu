@@ -745,8 +745,7 @@ Google の資格情報がまだないので、2本の PR に分ける(2026-12-03
 
 - [x] manifest とアイコン(`public/manifest.webmanifest`・`public/icons/`)。head に manifest・favicon・apple-touch-icon を足した
 - [x] Service Worker は置かないことにした(下の「決めたこと」)
-- [x] `crons/purge.ts`: 30日を過ぎた削除済みの品目(先にその品目を指す `item_add` の行)・30日を過ぎた `item_add`、1日を過ぎた `join_attempt`・`login_code_send`、前日以前の `email_quota` を消す。毎日 JST 4:00(UTC 19:00)。中身は `src/server/purge.ts`
-- [ ] `dish_cache` の30日を過ぎた行も消す(P3-2 で表ができてから `purgeOld` に足す)
+- [x] `crons/purge.ts`: 30日を過ぎた削除済みの品目(先にその品目を指す `item_add` の行)・30日を過ぎた `item_add`・使わなくなった `dish_cache`、1日を過ぎた `join_attempt`・`login_code_send`、前日以前の `email_quota` を消す。毎日 JST 4:00(UTC 19:00)。中身は `src/server/purge.ts`
 - [ ] 本番の環境変数とシークレットを入れる(ユーザーと一緒に)
 - [ ] iOS Safari・Android Chrome でホーム画面に追加して、ログイン → グループ → 追加 → 購入済み → 料理から → 履歴、を通す
 - [ ] 要件の未決事項のうち、商標・ロゴ・規約が決まっているかをユーザーに確かめる
