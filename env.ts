@@ -13,6 +13,8 @@ export default defineEnv({
   RESEND_API_KEY: string(),
   // 無くても動く。無ければ AI を呼ばず、振り分けは「その他」にする(設計 §8.5)。
   ANTHROPIC_API_KEY: string().optional(),
-  // アプリ全体の月の振り分けの上限(設計 §8.4)。入れるまでは0で、AI を呼ばない。値の決め方は docs/guidelines/environments.md。
+  // アプリ全体の月の上限(設計 §8.4)。入れるまでは0で、AI を呼ばない。値の決め方は docs/guidelines/environments.md。
+  // DISH(料理から)は P3-2 で使う。先に宣言して、void secret put で2つとも入れられるようにしておく。
   AI_APP_MONTHLY_LIMIT_CLASSIFY: number().default(0),
+  AI_APP_MONTHLY_LIMIT_DISH: number().default(0),
 });

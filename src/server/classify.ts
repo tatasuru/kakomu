@@ -1,8 +1,9 @@
-import { itemMemoryTable, storeTable } from "@schema";
-import { and, asc, db, eq } from "void/db";
+import { itemMemoryTable } from "@schema";
+import { and, db, eq } from "void/db";
 import { FALLBACK_PLACEMENT, knownPlacement } from "../shared/placement";
 import type { Placement } from "../shared/placement";
 import { classifyWithAi } from "./ai/classify";
+import { listStores } from "./stores";
 
 export type ResolvePlacementInput = {
   groupId: string;
@@ -32,16 +33,7 @@ export async function resolvePlacement({
       })
       .from(itemMemoryTable)
       .where(and(eq(itemMemoryTable.groupId, groupId), eq(itemMemoryTable.nameKey, key))),
-    db
-      .select({
-        id: storeTable.id,
-        name: storeTable.name,
-        kind: storeTable.kind,
-        visible: storeTable.visible,
-      })
-      .from(storeTable)
-      .where(eq(storeTable.groupId, groupId))
-      .orderBy(asc(storeTable.position), asc(storeTable.createdAt), asc(storeTable.id)),
+    listStores(groupId),
   ]);
   const known = knownPlacement(key, memory, stores);
   if (known) {
