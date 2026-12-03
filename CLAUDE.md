@@ -14,7 +14,7 @@
 
 ## 社内ドキュメント
 
-[architecture](docs/guidelines/architecture.md) / [database-rules](docs/guidelines/database-rules.md) / [screen-rules](docs/guidelines/screen-rules.md)(画面の共通ルール) / [testing-strategy](docs/guidelines/testing-strategy.md) / [environments](docs/guidelines/environments.md) / 設計書 [docs/specs/mvp-design.md](docs/specs/mvp-design.md) / 実装計画 [docs/plans/mvp-plan.md](docs/plans/mvp-plan.md) / [docs/adr/](docs/adr/)
+[architecture](docs/guidelines/architecture.md) / [database-rules](docs/guidelines/database-rules.md) / [screen-rules](docs/guidelines/screen-rules.md)(画面の共通ルール) / [testing-strategy](docs/guidelines/testing-strategy.md) / [environments](docs/guidelines/environments.md) / [performance](docs/guidelines/performance.md)(速さの測り方) / 設計書 [docs/specs/mvp-design.md](docs/specs/mvp-design.md) / 実装計画 [docs/plans/mvp-plan.md](docs/plans/mvp-plan.md) / [docs/adr/](docs/adr/)
 
 デザインの資料は次の2つ。どちらも Claude の artifact で、claude-artifacts の MCP の `read_file` で読む。使い分けは [screen-rules §0](docs/guidelines/screen-rules.md#0-見た目の元) に書いた。
 
