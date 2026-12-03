@@ -10,35 +10,7 @@ import {
   shownStoreName,
   storeHeadingEn,
 } from "./model";
-import type { ListStore } from "./model";
-
-const NOW = Date.parse("2026-12-03T03:00:00Z");
-
-const STORES: Array<ListStore> = [
-  { id: "super", name: "スーパー", kind: "supermarket", visible: true },
-  { id: "drug", name: "ドラッグストア", kind: "drugstore", visible: true },
-  { id: "hidden", name: "100円ショップ", kind: "hundred_yen", visible: false },
-];
-
-function item(overrides: Partial<Item> & Pick<Item, "id">): Item {
-  return {
-    name: overrides.id,
-    nameKey: overrides.id,
-    quantity: 1,
-    unit: "",
-    storeId: null,
-    status: "to_buy",
-    dishName: null,
-    assignedBy: "user",
-    addedBy: "tatsu",
-    addedAt: NOW,
-    purchasedBy: null,
-    purchasedAt: null,
-    deletedAt: null,
-    updatedAt: NOW,
-    ...overrides,
-  };
-}
+import { NOW, STORES, item } from "./testItems";
 
 const groupNames = (items: Array<Item>) =>
   groupToBuy(items, STORES).map((group) => [group.name, group.items.map((i) => i.id)]);

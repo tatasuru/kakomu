@@ -1,34 +1,8 @@
 import { describe, expect, it, vi } from "vite-plus/test";
 import type { Item } from "../../shared/items";
-import type { ListStore } from "./model";
 import { createListState } from "./state";
 import type { ListApi } from "./state";
-
-const NOW = Date.parse("2026-12-03T03:00:00Z");
-const STORES: Array<ListStore> = [
-  { id: "super", name: "スーパー", kind: "supermarket", visible: true },
-  { id: "drug", name: "ドラッグストア", kind: "drugstore", visible: true },
-];
-
-function item(overrides: Partial<Item> & Pick<Item, "id">): Item {
-  return {
-    name: overrides.id,
-    nameKey: overrides.id,
-    quantity: 1,
-    unit: "",
-    storeId: "super",
-    status: "to_buy",
-    dishName: null,
-    assignedBy: "user",
-    addedBy: "tatsu",
-    addedAt: NOW,
-    purchasedBy: null,
-    purchasedAt: null,
-    deletedAt: null,
-    updatedAt: NOW,
-    ...overrides,
-  };
-}
+import { NOW, STORES, item } from "./testItems";
 
 /** 要求を止めておき、テストが1つずつ返事か失敗を返す API。 */
 function pendingApi() {
@@ -82,7 +56,7 @@ describe("楽観的更新", () => {
   });
 
   it("失敗したら前の行に戻し、onError を呼ぶ", async () => {
-    const { state, calls, onError, row } = setup([item({ id: "milk" })]);
+    const { state, calls, onError, row } = setup([item({ id: "milk", storeId: "super" })]);
     state.move("milk", "drug");
     expect(row("milk")?.storeId).toBe("drug");
 
