@@ -53,6 +53,8 @@ function send(fields: { name: string; quantity?: number; unit?: string }) {
     return;
   }
   emit("add", request.data);
+  // 足したら候補を閉じる。打つか ↓ を押せば、また開く。
+  dismissed.value = true;
   text.value = "";
   multiplier.value = 1;
   multiplierOpen.value = false;
@@ -68,29 +70,23 @@ function submit() {
 
 function pick(index: number) {
   const option = options.value[index];
-  if (option && !option.inList) {
+  if (option) {
     send({ name: option.name });
   }
 }
 
-/** ↑↓ で押せる候補の間を回る(WAI-ARIA の combobox)。閉じていれば開く。 */
+/** ↑↓ で候補の間を回る(WAI-ARIA の combobox)。閉じていれば開く。 */
 function moveActive(delta: 1 | -1) {
   if (!open.value) {
     reopen();
     return;
   }
-  const enabled = options.value.flatMap((option, index) => (option.inList ? [] : [index]));
-  if (enabled.length === 0) {
+  const count = options.value.length;
+  if (count === 0) {
     return;
   }
-  const at = enabled.indexOf(active.value);
-  const next =
-    at === -1
-      ? delta === 1
-        ? 0
-        : enabled.length - 1
-      : (at + delta + enabled.length) % enabled.length;
-  active.value = enabled[next] ?? -1;
+  active.value =
+    active.value === -1 ? (delta === 1 ? 0 : count - 1) : (active.value + delta + count) % count;
   document
     .getElementById(`${ids.suggestions}-${active.value}`)
     ?.scrollIntoView({ block: "nearest", inline: "nearest" });

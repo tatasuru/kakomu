@@ -25,7 +25,7 @@ export type Suggestion = {
   amount: Amount | null;
   /** 入る売り場の名前。amount と同じく、決まっていなければ null。 */
   storeName: string | null;
-  /** いま買うものに入っている。押せなくし、「リストにあり」と出す。 */
+  /** いま買うものに入っている。「リストにあり」と出し、押すとその行に数を足す(F-4.4)。 */
   inList: boolean;
 };
 
