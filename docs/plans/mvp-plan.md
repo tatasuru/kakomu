@@ -400,7 +400,7 @@ Google の資格情報がまだないので、2本の PR に分ける(2026-12-03
 - [x] C4 に「売り場の編集」のカードを置き、C5 の戻るを C4 に向けた。サイドバーでは「メンバー・グループの設定」を「売り場の編集」の上に置いた(P1-5 から持ち越し)
 - [x] 確かめたこと(`pnpm dev`、2026-12-03。3人を API と2つのブラウザで動かした): 外したメンバーの行が消え、`liveEpoch` が1上がり、有効な招待コードが0になる。外された人の次のページは `/` へ送られ、API は 404、手元のリンクでの再参加は「取り消されました」。開いたままの画面で保存を押すと `/` へ移る(グループが0なら `/groups/new`)。D1 に「オーナーを member に戻す更新」だけを断るトリガーを入れて引き継ぐと 500 になり、オーナーは元の1人のまま。トリガーを消すと引き継げる。オーナー1人のグループで抜けると 409、メンバーは抜けられ `liveEpoch` が上がる。メンバーの外す・削除は 403。招待コードを2つ出したグループを消すと、`organization`・`member`・`store`・`group_invite` にそのグループの行が残らない。切り替えでほかのグループを選ぶと、`/` の行き先がそのグループになる(行き来の両方で確かめた)。表示名は13文字で 400
 
-**確かめること:** 外された人の画面は、次の操作で `/` に戻る。消したグループの品目が D1 に残っていない(品目の表はまだ無い。P2 で表を足したら `deleteGroup` にも足す)。
+**確かめること:** 外された人の画面は、次の操作で `/` に戻る。消したグループの品目が D1 に残っていない(品目の表はまだ無い。P2 で表を足したら `deleteGroup` にも足す。P2-2 で足した)。
 
 決めたこと:
 
@@ -491,20 +491,33 @@ Google の資格情報がまだないので、2本の PR に分ける(2026-12-03
 
 ### P2-2 品目の API(F-3、F-4、F-5.3、F-5.5)
 
-**Files:** `db/schema.ts`(`item`・`item_memory`)、`src/server/items.ts`、`src/server/classify.ts`、`routes/api/g/[groupId]/items/`
+**Files:** `db/schema.ts`(`item`・`item_add`・`item_memory`)、`src/shared/items.ts`・`placement.ts`、`src/server/items.ts`・`addItem.ts`・`classify.ts`、`routes/api/g/[groupId]/items/`
 
-- [ ] 表・索引と migration
-- [ ] 覚えた品目と辞書の判定を `src/shared/placement.ts` に純関数で置く(画面とサーバーで共有。設計 §6.5)
-- [ ] `resolvePlacement`(覚えた品目 → 辞書 → 「その他」。AI は P3-1 で足す。差し込む場所だけ作る)
-- [ ] `POST items`(画面のつくった id で二重にしない・同じ品目はまとめる F-4.4)。既にあるかは `id` と `group_id` で引き、ほかのグループの id と衝突したら 409。`onConflictDoUpdate` を使わない(設計 §6.6)
-- [ ] `PATCH items/:id`(状態・売り場・数量)。売り場・数量を変えたら `item_memory` を `user` で上書き(F-5.5)
-- [ ] 入力の Zod は `.strict()`。作った人・買った人・時刻はサーバーが入れる。`storeId` は同じグループの売り場かを確かめる(設計 §6.6)
-- [ ] `DELETE items/:id` と `POST items/:id/restore`
-- [ ] 売り場の削除(P1-5)で、消す売り場を指す `item.store_id`(削除済み・購入済みの行も)と `item_memory.store_id` を null にする。`src/server/stores.ts` の `saveStores` の batch で、`deleted` の前に入れる(コメントの場所)。D1 は外部キーを効かせるので、`item` が残っていると売り場の delete が断られる。cascade(`set null`)には頼らない。テストは「品目のある売り場を消すと、品目の `store_id` が null になり、batch が通る」
-- [ ] `GET items`(買うもの全部と、今日の購入済み)と `item_memory`
-- [ ] どのクエリにも `group_id` の条件があることを、ほかのグループの id を使ったテストで確かめる
+- [x] 表・索引と migration
+- [x] 覚えた品目と辞書の判定を `src/shared/placement.ts` に純関数で置く(画面とサーバーで共有。設計 §6.5)
+- [x] `resolvePlacement`(覚えた品目 → 辞書 → 「その他」。AI は P3-1 で足す。差し込む場所だけ作る)
+- [x] `POST items`(画面のつくった id で二重にしない・同じ品目はまとめる F-4.4)。既にあるかは `id` と `group_id` で引き、ほかのグループの id と衝突したら 409。`onConflictDoUpdate` を使わない(設計 §6.6)
+- [x] `PATCH items/:id`(状態・売り場・数量)。売り場・数量を変えたら `item_memory` を `user` で上書き(F-5.5)
+- [x] 入力の Zod は `.strict()`。作った人・買った人・時刻はサーバーが入れる。`storeId` は同じグループの売り場かを確かめる(設計 §6.6)
+- [x] `DELETE items/:id` と `POST items/:id/restore`
+- [x] 売り場の削除(P1-5)で、消す売り場を指す `item.store_id`(削除済み・購入済みの行も)と `item_memory.store_id` を null にする。`src/server/stores.ts` の `saveStores` の batch で、`deleted` の前に入れる(コメントの場所)。D1 は外部キーを効かせるので、`item` が残っていると売り場の delete が断られる。cascade(`set null`)には頼らない。テストは「品目のある売り場を消すと、品目の `store_id` が null になり、batch が通る」
+- [x] `GET items`(買うもの全部と、今日の購入済み)と `item_memory`
+- [x] どのクエリにも `group_id` の条件があることを、ほかのグループの id を使ったテストで確かめる
 
 **確かめること:** 単体テストと、`curl` でほかのグループの品目を触れないこと。
+
+決めたこと:
+
+- **追加の id を `item_add` の表に残す。** まとめた追加(F-4.4)は品目の行に id が残らないので、品目の表だけでは送り直しを見分けられず、数を二重に足してしまう。新しい行をつくった追加も同じ表に入れ、既にあるかを確かめるのは、`item_add` を `id` と `group_id` で引く1か所だけにした。30日を過ぎた行の掃除は P4-3 の `crons/purge.ts` に足す
+- **まとめ・新しい行・`item_add` を1つの `db.batch` で書く。** まとめる先があるかを insert の `not exists` で決めるので、同じ品目を2人が同時に追加しても行は1つになる(database-rules の「先に update、0行なら insert」を、1回の batch にした)
+- **「×N」は、まとめるときにも掛けた数を足す。** 足した結果も上限の9999で止める
+- **追加では `item_memory` の行をつくらない。** 行があるときだけ、回数・最後に使った時刻・表示名を更新する。行をつくるのは人が売り場か数量を変えたとき(`user`)と、P3-1 の AI(`ai`)。辞書や「その他」で決まった品目まで覚えると、「その他」に決まった品目は次から覚えた品目に当たり、P3-1 の AI が呼ばれなくなるため。そのため辞書の品目は、人が変えるまで「よく買うもの」(P2-4)に出ない。P2-4 で困るなら、そこで決め直す
+- **覚えた品目の上書きは、変えた値だけ。** 売り場を移したら売り場だけ、数量を変えたら数と単位だけを書き、`source` を `user` にする。行が無ければ、品目の今の値で行をつくる。`item_memory` の主キーは `(group_id, name_key)` なので、ここでは `onConflictDoUpdate` を使っても、ほかのグループの行には当たらない
+- **`storeId` は、先に引いて無ければ 404 にし、更新の SQL にも `exists` を入れる。** 引いた後に売り場が消されても、消えた売り場を指さない
+- **非表示の売り場の品目は、読むときに「その他」に出す。** `item.store_id` は書き換えず、`src/shared/placement.ts` の `shownStoreId` で決める(P2-3 の画面で使う)。売り場を表示に戻せば、品目も戻る
+- **売り場の削除(別のブランチで進めている)は、`detachStore(groupId, storeId, now)` が返す2つの文を、売り場を消す batch の前に入れる。** その売り場の品目と覚えた品目の `store_id` を null(「その他」)にする。覚えた品目は消さずに残し、数・単位・回数を使い続ける。外部キーにも `on delete set null` を付けたが、アプリはそれに頼らない
+- **消した品目の変更は断る(404)。** 2回目の削除は、最初の削除の時刻のまま同じ行を返す
+- **書き込みを `src/server/items.ts` と `addItem.ts` に分けた。** 1ファイルの行数の上限(oxlint の `max-lines`、300行)を超えたため。P3-3 の publish はこの2つの書き込み関数の中で呼ぶ
 
 ### P2-3 リストの画面(F-3.1、F-3.4〜F-3.9、F-4)
 
@@ -568,7 +581,7 @@ Google の資格情報がまだないので、2本の PR に分ける(2026-12-03
 
 - [ ] `defineLiveStream` と `onSubscribe`。トピックは `group:<groupId>:<liveEpoch>` で、メンバーかと `liveEpoch` が今の値かを確かめる(設計 §7.1)
 - [ ] メンバーを外したら、`liveEpoch` を上げて `member` を消した後に、古いトピックに最後の通知(新しい `liveEpoch`)を流す(設計 §7.2)。残るメンバーの画面は購読し直す
-- [ ] 品目の API が保存の後に publish する。publish は `src/server/items.ts` の書き込み関数の中で呼ぶ(ハンドラから `item` 表を直接書かない)。`mutationId` で自分の操作を無視する
+- [ ] 品目の API が保存の後に publish する。publish は `src/server/items.ts`・`addItem.ts` の書き込み関数の中で呼ぶ(ハンドラから `item` 表を直接書かない)。`mutationId` で自分の操作を無視する
 - [ ] 売り場・メンバーの変更の通知
 - [ ] 画面が前面にある間だけつなぐ。`hidden` で SSE を閉じ、`visible` で読み直してからつなぎ直す(設計 §7.1)。`updated_at` の新しいほうを残す
 - [ ] 本番で、2人が1日使ったときのリクエスト数と Durable Objects の起きている時間(GB 秒)を見て、[environments](../guidelines/environments.md#無料枠) と ADR 0003 に書く
@@ -604,7 +617,7 @@ Google の資格情報がまだないので、2本の PR に分ける(2026-12-03
 **Files:** `public/manifest.webmanifest`、`public/sw.js`、`public/icons/`、`crons/purge.ts`
 
 - [ ] manifest と Service Worker(ビルドしたファイルだけをキャッシュ。設計 §10)
-- [ ] `crons/purge.ts`: 30日を過ぎた削除済みの品目・`dish_cache`、1日を過ぎた `join_attempt`・`login_code_send`、前日以前の `email_quota` を消す
+- [ ] `crons/purge.ts`: 30日を過ぎた削除済みの品目(先にその品目を指す `item_add` の行)・30日を過ぎた `item_add`・`dish_cache`、1日を過ぎた `join_attempt`・`login_code_send`、前日以前の `email_quota` を消す
 - [ ] 本番の環境変数とシークレットを入れる(ユーザーと一緒に)
 - [ ] iOS Safari・Android Chrome でホーム画面に追加して、ログイン → グループ → 追加 → 購入済み → 料理から → 履歴、を通す
 - [ ] 要件の未決事項のうち、商標・ロゴ・規約が決まっているかをユーザーに確かめる

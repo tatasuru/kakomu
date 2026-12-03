@@ -63,7 +63,7 @@ tests/                  # テスト(routes/ と pages/ に置くとルートに�
 ## リアルタイム
 
 - `void/live` を使う。トピックは `group:<groupId>:<liveEpoch>` の1種類。`onSubscribe` でメンバーかと `liveEpoch` が今の値かを確かめる。メンバーを外したら `liveEpoch` を上げ、外された人の古い購読に何も届かないようにする。
-- void/live は D1 を見張らない。品目を書き換えたら、`src/server/items.ts` の書き込み関数の中で必ず publish する。ハンドラから `item` 表を直接書かない。
+- void/live は D1 を見張らない。品目を書き換えたら、`src/server/items.ts`・`addItem.ts` の書き込み関数の中で必ず publish する。ハンドラから `item` 表を直接書かない。
 - SSE は画面が前面にある間だけつなぐ(`visibilitychange`)。つないでいる間は Durable Objects の無料枠を使うため([mvp-design §7.4](../specs/mvp-design.md#74-費用))。
 - 届くのは「最大1回」。画面は再接続時とタブが前面に戻ったときに読み直す。通知だけに頼る作りにしない。
 - 詳細は [mvp-design §7](../specs/mvp-design.md#7-ほかのメンバーへの反映f-310)。
