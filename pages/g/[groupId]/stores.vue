@@ -88,6 +88,13 @@ function toggleVisible(row: Row) {
   }
 }
 
+/** 鉛筆のボタン。名前の欄に入り、カーソルを名前の後ろに置く。 */
+function editName(key: string) {
+  const input = document.querySelector<HTMLInputElement>(`#name-${CSS.escape(key)}`);
+  input?.focus();
+  input?.setSelectionRange(input.value.length, input.value.length);
+}
+
 /** 確かめのシートで消そうとしている、保存済みの行。 */
 const deleting = ref<Row | null>(null);
 const sheetOpen = ref(false);
@@ -316,22 +323,42 @@ const arrowClass =
                 <AppIcon name="chevron-down" :size="16" />
               </button>
             </div>
-            <label class="min-w-0 flex-1">
-              <span class="sr-only">売り場の名前</span>
-              <input
-                :id="`name-${row.key}`"
-                v-model="row.name"
-                type="text"
-                maxlength="12"
-                autocomplete="off"
-                :aria-invalid="rowError(row) ? 'true' : undefined"
-                :aria-describedby="rowError(row) ? `name-error-${row.key}` : undefined"
-                :class="row.visible ? 'text-ink' : 'text-ink-muted'"
-                class="h-touch w-full rounded-pill bg-transparent px-2 text-item focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                @blur="checkRow(row.key)"
-                @input="checkedKeys.delete(row.key)"
-              />
-            </label>
+            <!-- 名前は押すと直せる。点線の下線と鉛筆のボタンをいつも出し、ホバーに頼らずに伝える。
+                 隠した span に同じ名前を入れて欄の幅を名前に合わせ、鉛筆を名前のすぐ後ろに置く。
+                 欄の既定の幅(size)が列を広げないよう、size は 1 にする。 -->
+            <div class="flex min-w-0 flex-1 items-center">
+              <label class="grid h-touch min-w-0 cursor-text items-center">
+                <span class="sr-only">売り場の名前</span>
+                <span
+                  aria-hidden="true"
+                  class="invisible col-start-1 row-start-1 overflow-hidden pr-1 text-item whitespace-pre"
+                  >{{ row.name || " " }}</span
+                >
+                <input
+                  :id="`name-${row.key}`"
+                  v-model="row.name"
+                  type="text"
+                  size="1"
+                  maxlength="12"
+                  autocomplete="off"
+                  :aria-invalid="rowError(row) ? 'true' : undefined"
+                  :aria-describedby="rowError(row) ? `name-error-${row.key}` : undefined"
+                  :class="row.visible ? 'text-ink' : 'text-ink-muted'"
+                  class="col-start-1 row-start-1 h-8 w-full min-w-0 border-b border-dashed border-ink-muted bg-transparent text-item focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                  @blur="checkRow(row.key)"
+                  @input="checkedKeys.delete(row.key)"
+                />
+              </label>
+              <!-- 左の 8px は名前の欄と重なるが、どちらを押しても名前の欄に入るので困らない。 -->
+              <button
+                type="button"
+                :aria-label="`${row.name}の名前を変える`"
+                class="-ml-2 inline-flex size-touch shrink-0 items-center justify-center rounded-full text-ink-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                @click="editName(row.key)"
+              >
+                <AppIcon name="pencil" :size="16" />
+              </button>
+            </div>
             <!-- スマホでは表示と削除を縦に重ね、行の幅を名前に残す。上へ・下へと同じ高さに収まる。 -->
             <div class="flex shrink-0 flex-col lg:flex-row lg:items-center">
               <button
