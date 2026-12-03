@@ -5,7 +5,7 @@ import { routeUrl } from "void/routes";
 import { ref } from "vue";
 import { z } from "zod";
 import { TEXT_FIELD_CLASS } from "../formStyles";
-import { displayNameSchema, inviteCodeSchema } from "../../shared/schemas";
+import { DISPLAY_NAME_MAX, displayNameSchema, inviteCodeSchema } from "../../shared/schemas";
 import AppButton from "./AppButton.vue";
 import GroupResultCard from "./GroupResultCard.vue";
 
@@ -18,7 +18,8 @@ const props = defineProps<{
 
 const code = ref(props.initialCode ?? "");
 const codeError = ref("");
-const displayName = ref(props.initialDisplayName.slice(0, 20));
+// user.name(メールアドレスの @ より前など)は上限より長いことがあるので、上限で切って入れる。
+const displayName = ref(props.initialDisplayName.slice(0, DISPLAY_NAME_MAX));
 const displayNameError = ref("");
 const submitError = ref("");
 /** すでにメンバーだったグループ。断りの文の下に、そのグループを開くリンクを出す。 */
@@ -127,7 +128,7 @@ function welcomeBody(group: { ownerName: string | null; memberCount: number }): 
         id="join-display-name"
         v-model="displayName"
         type="text"
-        maxlength="20"
+        :maxlength="DISPLAY_NAME_MAX"
         autocomplete="nickname"
         placeholder="例: はな"
         :disabled="joined !== null"

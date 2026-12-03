@@ -126,7 +126,7 @@ Better Auth の organization の表を使う。グループに足す列は `sche
 | 表(Better Auth) | 使い方 | 足す列 |
 |---|---|---|
 | `organization` | グループ。`name` がグループの名前。`slug` は必須だが使わないので、`crypto.randomUUID()` を入れる(`createOrganization` の時点では id が決まっていないため) | `liveEpoch`(integer、既定0、`input: false`。§7.1) |
-| `member` | 誰がどのグループにいるか。`role` は `owner` か `member` だけ。`admin` は使わない | `displayName`(text、1〜20文字、`input: false`) |
+| `member` | 誰がどのグループにいるか。`role` は `owner` か `member` だけ。`admin` は使わない | `displayName`(text、1〜12文字、`input: false`) |
 
 `input: false` の列は、`createOrganization`・`addMember` の body に入れても捨てられる。値は作った直後に drizzle で入れる(2段になる)。`liveEpoch` は最初の migration から `required: true`・`defaultValue: 0` にし、あとで変えない。`organization` の列を変えると表を作り直す migration が出て、D1 では外部キーを切れないため、子の `member`・`store` の行が cascade で全部消える(P0 の試作で確かめた)。`defaultValue` は SQL の DEFAULT にならない。
 
@@ -166,7 +166,7 @@ Better Auth の organization の表を使う。グループに足す列は `sche
 | 総当たり対策 | 参加の API はログイン済みの人だけ。同じ人から10分に10回まで、アプリ全体で1時間に300回まで(仮決め)。参加の API は Better Auth の外にあり `rateLimit` が効かないので、D1 の `join_attempt` で数える。試行は、成功・失敗を問わずコードを引く前に1行入れる。人ごとの上限だけだと、アカウントを増やせば試せる回数も増えるため、アプリ全体でも数える。32^8 は約1.1兆通りで、有効なコードが1万個あっても1回で当たる確率は約1億分の1 |
 | リンク | `https://<ドメイン>/join/<コード>`。共有は Web Share API(使えないときはコピー) |
 
-参加は `routes/api/join.ts` の POST。コードと自分の表示名(1〜20文字)を受け取る。コードを引き、`countMyGroups < 3` を確かめ、`getAuth(c).api.addMember` で `member` を入れ、表示名を入れ、アクティブなグループをそのグループにする。
+参加は `routes/api/join.ts` の POST。コードと自分の表示名(1〜12文字)を受け取る。コードを引き、`countMyGroups < 3` を確かめ、`getAuth(c).api.addMember` で `member` を入れ、表示名を入れ、アクティブなグループをそのグループにする。
 
 C2 の参加のタブには、コードと表示名の2つの入力欄を置く。表示名の初期値は `user.name`。
 

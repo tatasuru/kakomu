@@ -14,8 +14,10 @@ export const loginCodeRequestSchema = z.object({ email: emailSchema }).strict();
 /** グループの名前。前後の空白を取ってから数える。 */
 export const groupNameSchema = z.string().trim().min(1).max(20);
 
-/** グループの中の表示名(設計 §4.2 の member.displayName)。 */
-export const displayNameSchema = z.string().trim().min(1).max(20);
+/** グループの中の表示名の上限(設計 §4.2 の member.displayName。2026-12-03 にユーザーが12文字に決めた)。 */
+export const DISPLAY_NAME_MAX = 12;
+/** グループの中の表示名。前後の空白を取ってから数える。 */
+export const displayNameSchema = z.string().trim().min(1).max(DISPLAY_NAME_MAX);
 
 /** POST /api/groups の body。売り場は初期の5つから1つ以上、重ねずに選ぶ。 */
 export const createGroupRequestSchema = z

@@ -7,7 +7,7 @@ import BandFrame from "../../src/client/components/BandFrame.vue";
 import GroupResultCard from "../../src/client/components/GroupResultCard.vue";
 import JoinGroupForm from "../../src/client/components/JoinGroupForm.vue";
 import { TEXT_FIELD_CLASS } from "../../src/client/formStyles";
-import { displayNameSchema, groupNameSchema } from "../../src/shared/schemas";
+import { DISPLAY_NAME_MAX, displayNameSchema, groupNameSchema } from "../../src/shared/schemas";
 import { STORE_KIND_NAMES, STORE_KINDS } from "../../src/shared/stores";
 import type { StoreKind } from "../../src/shared/stores";
 import type { Props } from "./new.server";
@@ -218,7 +218,7 @@ function chipClass(kind: StoreKind): string {
           id="display-name"
           v-model="displayName"
           type="text"
-          maxlength="20"
+          :maxlength="DISPLAY_NAME_MAX"
           autocomplete="nickname"
           placeholder="例: たつ"
           :disabled="created !== null"
