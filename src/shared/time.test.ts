@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { jstDayStart, jstMonth } from "./time";
+import { jstDay, jstDayStart, jstMonth } from "./time";
 
 const utc = (iso: string) => Date.parse(`${iso}Z`);
 
@@ -19,6 +19,22 @@ describe("jstDayStart", () => {
   it("月末から月初への境目で日が変わる", () => {
     expect(jstDayStart(utc("2026-11-30T14:59:59.999"))).toBe(utc("2026-11-29T15:00:00.000"));
     expect(jstDayStart(utc("2026-11-30T15:00:00.000"))).toBe(utc("2026-11-30T15:00:00.000"));
+  });
+});
+
+describe("jstDay", () => {
+  it("JST の 23:59:59.999 と翌日の 0:00 で日が変わる", () => {
+    expect(jstDay(utc("2026-12-03T14:59:59.999"))).toBe("2026-12-03");
+    expect(jstDay(utc("2026-12-03T15:00:00.000"))).toBe("2026-12-04");
+  });
+
+  it("UTC では前日でも、JST の朝ならその日を返す", () => {
+    expect(jstDay(utc("2026-12-02T23:30:00.000"))).toBe("2026-12-03");
+  });
+
+  it("年の境目で年も変わる", () => {
+    expect(jstDay(utc("2026-12-31T14:59:59.999"))).toBe("2026-12-31");
+    expect(jstDay(utc("2026-12-31T15:00:00.000"))).toBe("2027-01-01");
   });
 });
 
