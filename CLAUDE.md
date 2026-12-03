@@ -8,9 +8,9 @@
 
 ## 技術スタック
 
-導入済み: Void 1.12(Vite+ / Cloudflare Workers)、Vue 3 + TypeScript、Hono、D1 + Drizzle(`void/db`)、Zod 4、oxlint(`@cloudflare/oxlint-config`)、`void/auth`(Better Auth 1.7.29。`auth.ts` で emailOTP と organization のプラグインを使う。[ADR 0001](docs/adr/0001-use-void-auth.md))。
+導入済み: Void 1.12(Vite+ / Cloudflare Workers)、Vue 3 + TypeScript、Hono、D1 + Drizzle(`void/db`)、Zod 4、oxlint(`@cloudflare/oxlint-config`)、Tailwind CSS v4、`void/auth`(Better Auth 1.7.29。`auth.ts` で emailOTP と organization のプラグインを使う。[ADR 0001](docs/adr/0001-use-void-auth.md))。
 
-予定: Google のログイン、`void/live`(リアルタイム)、Resend(HTTP API を直接呼ぶ)、AI SDK 経由の Claude API、Tailwind CSS v4。入れるときは Void のドキュメント(`node_modules/void/docs/guide/`)を先に読み、Void の機能で済むかを確かめる。
+予定: Google のログイン、`void/live`(リアルタイム)、Resend(HTTP API を直接呼ぶ)、AI SDK 経由の Claude API。入れるときは Void のドキュメント(`node_modules/void/docs/guide/`)を先に読み、Void の機能で済むかを確かめる。
 
 ## 社内ドキュメント
 

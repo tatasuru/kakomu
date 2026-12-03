@@ -97,7 +97,7 @@ flowchart LR
 | P0-1c | 1b | `package.json`、`CLAUDE.md`、`scripts/claude-stop-check.sh` | |
 | P0-1d | 1c | `pages/`、`routes/api/hello.ts`、`db/schema.ts`、`db/seed.ts`、`db/migrations/`、`vite.config.ts`(fmt の除外) | マージ前(本番の `messages` 表が消える) |
 | P0-1e | 1d | `package.json`、`vite.config.ts`、`pages/layout.vue`、`src/client/styles/app.css` | |
-| P0-2a | 1d | `package.json`、`auth.ts`、`void.config.ts`、`middleware/01.auth-allowlist.ts`、`src/server/authAllowlist.ts`、`src/client/auth.ts`、`db/migrations/`、`docs/adr/0001-use-void-auth.md` | |
+| P0-2a | 1d | `package.json`、`auth.ts`、`src/server/authAllowlist.ts`、`src/server/groups.ts`、`src/client/auth.ts`、`db/migrations/`、`docs/adr/0001-use-void-auth.md` | |
 | P0-2b | 2a | `env.ts`、`tsconfig.json`、`db/schema.ts`、`db/migrations/`、`src/server/email.ts`、`src/server/loginCode.ts`、`routes/api/login/code.ts` | マージ前(本番に `EMAIL_MODE` などの secret を入れる) |
 | P0-3a | 1e | `src/client/styles/app.css`、`package.json`(`@fontsource`)、`pages/dev/tokens.dev.vue`、`docs/guidelines/screen-rules.md` | |
 | P0-3b | 3a | `src/client/components/AppButton.vue`・`AppHeader.vue`、`pages/dev/button.dev.vue`・`header.dev.vue` | 見た目(操作が変わる) |
@@ -171,7 +171,7 @@ flowchart LR
 - [ ] 変更:
   - `better-auth` を `1.7.29` に固定して直接の依存に足す。Void の `package.json` は `^1.7.27` で固定していないので、Void を上げるときは一緒に上げる
   - `auth.ts`: `emailOTP`(設計 §4.1)と `organization`(`creatorRole: "owner"`、`organizationLimit`)。`organization.liveEpoch` は最初から `required: true`・`defaultValue: 0`・`input: false`、`member.displayName` は `input: false`。`emailAndPassword: { enabled: false }`。新しく登録した人の `user.name` が `""` になるので、`databaseHooks.user.create.before` でメールアドレスの @ より前を入れる
-  - `middleware/01.auth-allowlist.ts`: `/api/auth/` の下は許可リストのパスだけを通し、ほかは 404 にする(設計 §4.2)
+  - `auth.ts` の `hooks.before`: ブラウザから届いた `/api/auth/` の下は許可リストのパスだけを通し、ほかは 404 にする(設計 §4.2)。`middleware/` には置かない。置くと Void が静的ファイルもすべて Worker に通すようになる([ADR 0001](../adr/0001-use-void-auth.md))
   - `src/client/auth.ts`: `createAuthClient({ plugins: [emailOTPClient(), organizationClient()] })`
   - Better Auth の表の migration を作る
 - [ ] 見える結果: 許可リストのパスだけが答える
@@ -292,7 +292,7 @@ flowchart LR
 
 ### P1-1 ログイン(F-1)
 
-**Files:** `pages/login/index.vue`、`pages/login/email.vue`、`middleware/`、`src/shared/redirect.ts`
+**Files:** `pages/login/index.vue`、`pages/login/email.vue`、`src/shared/redirect.ts`
 
 - [ ] C1/E1: Google のボタンと「メールでログイン」
 - [ ] C1-2/E1-2: メールアドレス → コードの入力(`inputmode="numeric"`・`autocomplete="one-time-code"`)。再送は60秒止める(F-1.3)。期限切れ・打ち間違いの上限の文言
@@ -300,7 +300,7 @@ flowchart LR
 - [ ] 要ログインのページは `requireAuth(c, { throwRedirect })`。戻り先は `safeRedirect(path)` で、`new URL` で解釈してオリジンが同じものだけ([architecture](../guidelines/architecture.md#認証と権限)。単体テストは [testing-strategy](../guidelines/testing-strategy.md#必ず書くテスト) の表)
 - [ ] ログアウト(F-1.5)
 - [ ] 送信の上限(アドレスごと・1日・IP ごと。P0-2b の `/api/login/code` が返す)に当たったときの文言を画面に出す。コードの送信は `authClient.emailOtp` ではなく `/api/login/code` を呼ぶ
-- [ ] `middleware/` で全ページの応答に `Content-Security-Policy: frame-ancestors 'none'` を付ける(設計 §10.1)
+- [ ] 全ページの応答に `Content-Security-Policy: frame-ancestors 'none'` を付ける(設計 §10.1)。`middleware/` に置くと静的ファイルもすべて Worker を通るようになるので、ページの応答だけに付く方法を先に探す
 
 **確かめること:** 新しいアドレスでログインすると登録される(F-1.4)。10分を過ぎたコードが通らない。Google で入れる。
 
