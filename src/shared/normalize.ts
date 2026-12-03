@@ -5,7 +5,7 @@ import type { DictionaryEntry } from "../dictionary/data";
 const KATAKANA_TO_HIRAGANA = 0x60;
 
 /** 設計 §6.2 の 1〜3: NFKC で全角・半角をそろえ、カタカナをひらがなに、空白を除き、英字を小文字にする。 */
-function foldName(name: string): string {
+export function foldName(name: string): string {
   return name
     .normalize("NFKC")
     .replaceAll(/[ァ-ヶヽヾ]/g, (char) =>
