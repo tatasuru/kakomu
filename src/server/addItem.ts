@@ -60,7 +60,7 @@ export async function addItem({
   }
 
   const key = nameKey(request.name);
-  const placement = await resolvePlacement(groupId, key);
+  const placement = await resolvePlacement({ groupId, name: request.name, key, now });
   const { quantity, unit } = addedAmount(request, placement);
   const sameItem = and(
     eq(itemTable.groupId, groupId),

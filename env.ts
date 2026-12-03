@@ -1,4 +1,4 @@
-import { defineEnv, oneOf, string } from "void/env";
+import { defineEnv, number, oneOf, string } from "void/env";
 
 // vp build で作った Worker でだけ true になる。vp dev と、void の CLI(deploy の前の確認を含む)は
 // Node で env.ts を読むので、import.meta.env が無く true にならない。
@@ -11,4 +11,8 @@ export default defineEnv({
   // 「resend のときだけ必須」にすると、値を入れずに deploy が通り、本番でコードを送れなくなる。
   EMAIL_FROM: string(),
   RESEND_API_KEY: string(),
+  // 無くても動く。無ければ AI を呼ばず、振り分けは「その他」にする(設計 §8.5)。
+  ANTHROPIC_API_KEY: string().optional(),
+  // アプリ全体の月の振り分けの上限(設計 §8.4)。入れるまでは0で、AI を呼ばない。値の決め方は docs/guidelines/environments.md。
+  AI_APP_MONTHLY_LIMIT_CLASSIFY: number().default(0),
 });
