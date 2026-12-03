@@ -4,6 +4,9 @@
 @import "@fontsource-variable/noto-sans-jp/wght.css";
 @source not "../../../docs";
 
+/* ホーム画面から開いたとき(PWA)だけ。ブラウザのタブでは、ブラウザが上の枠を自分で描く。 */
+@custom-variant standalone (@media (display-mode: standalone));
+
 /* 値はデザインシステムの tokens.json から取る(docs/guidelines/screen-rules.md §0.2)。 */
 @theme {
   --color-*: initial;
@@ -152,9 +155,11 @@
    入力欄の「×N」の操作に移っても入力の続きなので、入力欄の枠(data-composer)の中にフォーカスがあるかで見る。
    Tailwind の bottom-[…] より強くするため、レイヤーの外に置く。 */
 @media (width < 64rem) {
-  /* AppHeader の上の端の黒い帯の高さ(h-3)。縮んだ帯の見出しやマークを、この下から置く。 */
-  :root {
-    --status-strip: 12px;
+  /* AppHeader の上の端の黒い帯の高さ(h-3)。縮んだ帯の見出しやマークを、この下から置く。帯はホーム画面のアプリだけに出す。 */
+  @media (display-mode: standalone) {
+    :root {
+      --status-strip: 12px;
+    }
   }
 
   /* 下へスクロールしたら下のタブを隠し、上へスクロールしたら出す(AppTabBar.vue)。
@@ -206,4 +211,10 @@
 
 [data-sidebar] {
   view-transition-name: sidebar;
+}
+
+/* 切り替えの間、名前を付けた部分はシートやポップオーバー(最上位の層)よりも上に描かれる。
+   開いている間に移ると、タブだけがシートの上に一瞬出る。開いている間は名前を外し、ページの一部として描く。 */
+html:has(dialog[open], :popover-open) :is([data-tabbar], [data-sidebar]) {
+  view-transition-name: none;
 }

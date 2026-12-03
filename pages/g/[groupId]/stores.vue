@@ -288,7 +288,7 @@ const arrowClass =
   </AppHeader>
 
   <main
-    class="flex flex-col gap-8 px-4 py-8 lg:max-w-3xl lg:px-8 lg:**:scroll-mb-[calc(var(--spacing-button)+var(--spacing)*10)]"
+    class="flex flex-col gap-8 px-4 py-8 **:scroll-mb-[calc(var(--spacing-button)+var(--spacing)*9+var(--spacing-touch)+var(--spacing-safe-bottom))] lg:max-w-3xl lg:px-8 lg:**:scroll-mb-[calc(var(--spacing-button)+var(--spacing)*10)]"
   >
     <section aria-labelledby="stores-title" class="flex flex-col gap-3">
       <div class="flex items-baseline justify-between">
@@ -448,7 +448,11 @@ const arrowClass =
       <p v-else-if="full" class="text-caption text-ink-muted">お店は{{ MAX_STORES }}つまでです。</p>
     </form>
 
-    <div class="flex flex-col gap-2 lg:sticky lg:bottom-0 lg:bg-cream lg:pt-4 lg:pb-6">
+    <!-- 料理・食材の「リストに追加」と同じく、SP はタブバーの上端に、PC は画面の下端に貼り付ける。 -->
+    <div
+      data-above-tabbar
+      class="sticky bottom-[calc(var(--spacing)*3+var(--spacing-touch)+var(--spacing-safe-bottom))] z-10 flex flex-col gap-2 bg-cream py-3 lg:bottom-0 lg:pt-4 lg:pb-6"
+    >
       <AppButton
         variant="primary"
         :label="dirty ? '保存する' : '保存済み'"

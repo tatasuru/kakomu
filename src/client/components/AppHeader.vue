@@ -88,8 +88,13 @@ const belowSafeArea = (px: number) =>
          (上から 4px・横の中央)にある幅いっぱいの fixed の要素の背景色を拾う。拾うのはページを読み込んだときだけで、
          画面を移っても(要素を作り直しても、高さを揺らしても)拾い直さないので、帯の色には合わせず1色に決める。
          10px より高くないと背景色で読まれない。縮んだ帯の見出しは上から 12px に来るので、高さ 12px までなら重ならない。
-         WebKit は押下の判定と同じ方法で上の端の要素を探すので、pointer-events-none にはしない(上の 12px は押せる物が無い)。 -->
-    <div aria-hidden="true" class="fixed inset-x-0 top-0 z-10 h-3 bg-ink lg:hidden" />
+         WebKit は押下の判定と同じ方法で上の端の要素を探すので、pointer-events-none にはしない(上の 12px は押せる物が無い)。
+         ホーム画面から開いたときだけ出す。iPhone の Chrome などは上に自分の枠を描き、帯が枠の下に黒い線として見えるだけになる。
+         Safari のタブでは、ステータスバーは読み込んだ画面の帯の色のまま残る。 -->
+    <div
+      aria-hidden="true"
+      class="fixed inset-x-0 top-0 z-10 hidden h-3 bg-ink standalone:block lg:hidden"
+    />
     <!-- 帯の地。縮んだ帯より下は透けるので、下の内容を押せるよう帯の地と戻るボタンだけが押下を受ける。 -->
     <div
       aria-hidden="true"
@@ -119,15 +124,15 @@ const belowSafeArea = (px: number) =>
       <BrandLogo size="sm" mark-only />
     </div>
 
-    <!-- SP はロゴの行が上の余白を兼ねるので、上はセーフエリアだけ空ける。ロゴの行の上は、黒い帯(12px)の下に
-         12px 空くよう pt-6 にする。PC は今までどおり。 -->
+    <!-- SP はロゴの行が上の余白を兼ねるので、上はセーフエリアだけ空ける。ホーム画面のアプリでは、ロゴの行の上を
+         黒い帯(12px)の下に 12px 空くよう pt-6 にする。PC は今までどおり。 -->
     <div
       class="relative flex items-end justify-between gap-4 px-4 pt-[env(safe-area-inset-top)] pb-8 lg:pt-safe-top"
     >
       <div class="flex min-w-0 flex-col gap-1">
         <div
           :class="{ 'opacity-0': collapsed }"
-          class="mb-4 pt-6 transition-opacity duration-200 will-change-opacity lg:hidden"
+          class="mb-4 pt-3 transition-opacity standalone:pt-6 duration-200 will-change-opacity lg:hidden"
         >
           <BrandLogo size="sm" />
         </div>
