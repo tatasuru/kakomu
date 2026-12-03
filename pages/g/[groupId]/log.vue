@@ -211,7 +211,10 @@ const cookAgainHref = (dish: CookedDish) =>
         </ul>
       </section>
 
-      <div v-if="days.length === 0" class="flex flex-col items-center gap-3 py-8 text-center">
+      <div
+        v-if="days.length === 0"
+        class="flex flex-col items-center gap-3 py-8 text-center lg:items-start lg:text-left"
+      >
         <p class="text-item">まだ買ったものはありません。</p>
         <p class="text-body text-ink-muted">購入済みにした品目が、日付ごとに残ります。</p>
         <AppButton variant="secondary" :href="listHref" label="リストを開く" />
@@ -268,7 +271,10 @@ const cookAgainHref = (dish: CookedDish) =>
         </li>
       </ul>
 
-      <div v-else class="flex flex-col items-center gap-3 py-8 text-center">
+      <div
+        v-else
+        class="flex flex-col items-center gap-3 py-8 text-center lg:items-start lg:text-left"
+      >
         <p class="text-item">まだ作った料理はありません。</p>
         <p class="text-body text-ink-muted">
           料理・食材で材料をリストに追加すると、ここに残ります。
