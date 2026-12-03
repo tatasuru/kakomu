@@ -55,9 +55,9 @@ export async function createGroup(
   }
 
   try {
-    // organizationLimit は数えてから作るので、同時に2つ送られると4つ目ができる。作った後に数え直して消す。
-    // 2つとも消えることはあるが、上限は超えない。
-    if ((await countMyGroups(input.userId)) > MAX_GROUPS_PER_USER) {
+    // organizationLimit は数えてから作るので、同時に送られると4つ目ができる。作った後に順番を数え、
+    // 4番目以降に入ったものだけを消す。どの要求から数えても順番は同じなので、上限までは残る。
+    if ((await membershipRank(input.userId, groupId)) > MAX_GROUPS_PER_USER) {
       await deleteGroup(groupId);
       return { ok: false, reason: "group_limit" };
     }
@@ -85,6 +85,27 @@ export async function createGroup(
     throw error;
   }
   return { ok: true, groupId };
+}
+
+/**
+ * そのグループが、その人の何番目に入ったグループか(1から)。入った時刻、同じなら member の id で並べる。
+ * 抜けたグループは数えないので、上限の判定と同じものを数える。
+ */
+async function membershipRank(userId: string, groupId: string): Promise<number> {
+  const mine = db
+    .select({ createdAt: memberTable.createdAt, id: memberTable.id })
+    .from(memberTable)
+    .where(and(eq(memberTable.organizationId, groupId), eq(memberTable.userId, userId)));
+  const [row] = await db
+    .select({ rank: count() })
+    .from(memberTable)
+    .where(
+      and(
+        eq(memberTable.userId, userId),
+        sql`(${memberTable.createdAt}, ${memberTable.id}) <= (${mine})`,
+      ),
+    );
+  return row?.rank ?? 0;
 }
 
 function isGroupLimitError(error: unknown): boolean {

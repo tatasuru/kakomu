@@ -91,6 +91,16 @@ describe("createGroup", () => {
     expect((await groupIds()).sort()).toEqual(["a", "b", "c"]);
   });
 
+  it("同時に送られても、先に入った3つ目は残す", async () => {
+    await insertGroup("a", "tatsu", new Date(0));
+    await insertGroup("b", "tatsu", new Date(0));
+    // 同時に送られたもう1つの要求が、後から作ったグループ。消すのはそちらの要求。
+    await insertGroup("later", "tatsu", new Date(Date.now() + 60_000));
+
+    expect(await createGroup(input, createOrganization)).toEqual({ ok: true, groupId: "new-1" });
+    expect((await groupIds()).sort()).toEqual(["a", "b", "later", "new-1"]);
+  });
+
   it("表示名と売り場を入れられなければ、グループを消して投げる", async () => {
     await insertGroup("kept", "other");
     vi.spyOn(db, "batch").mockRejectedValueOnce(new Error("D1 が落ちた"));
