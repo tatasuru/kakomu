@@ -6,6 +6,14 @@
 // app.css の [data-collapse="slot"] と同じ値。
 export const SLOT_FADE = 32;
 
+/**
+ * 縮めてよいページか。縮み切るには縮む量(range)だけスクロールできる必要がある。足りない短いページ(PC のお店など)で
+ * 縮めると、帯は途中まで縮んだまま止まり、戻るボタンと見出しの間も半端になるので、広がったまま動かさない。
+ */
+export function canCollapse(scrollable: number, range: number): boolean {
+  return range > 0 && scrollable >= range;
+}
+
 /** 縮み具合。0 は広がった帯、1 は縮んだ帯。 */
 export function collapseProgress(scrollY: number, range: number): number {
   if (range <= 0) {

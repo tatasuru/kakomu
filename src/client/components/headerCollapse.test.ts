@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { COMPACT_SCALE, collapseProgress, collapsedShift } from "./headerCollapse";
+import { COMPACT_SCALE, canCollapse, collapseProgress, collapsedShift } from "./headerCollapse";
 
 describe("collapseProgress", () => {
   it("上端では 0、縮む量の半分で 0.5、縮む量で 1", () => {
@@ -15,6 +15,20 @@ describe("collapseProgress", () => {
 
   it("寸法をまだ測っていない(縮む量が 0)ときは広がったまま", () => {
     expect(collapseProgress(100, 0)).toBe(0);
+  });
+});
+
+describe("canCollapse", () => {
+  it("縮む量だけスクロールできるページは縮める", () => {
+    expect(canCollapse(234, 234)).toBe(true);
+  });
+
+  it("縮む量よりスクロールできない短いページは縮めない(途中まで縮んで止まるため)", () => {
+    expect(canCollapse(64, 234)).toBe(false);
+  });
+
+  it("寸法をまだ測っていない(縮む量が 0)ときは縮めない", () => {
+    expect(canCollapse(500, 0)).toBe(false);
   });
 });
 
