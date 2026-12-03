@@ -7,6 +7,7 @@ import {
   onMounted,
   reactive,
   ref,
+  shallowRef,
   useTemplateRef,
   watch,
 } from "vue";
@@ -218,7 +219,20 @@ function unbuy(item: Item) {
 // 「…」で開いている品目(F-4.5)。どちらもまず3行のメニュー(ItemActions)を出し、選んだ部分だけを編集する。
 // スマホはシートの中で切り替え、PC はメニューから中央のダイアログ(PC のシート)を開く。
 const editingId = ref<string | null>(null);
-const editing = computed(() => list.items.value.find((item) => item.id === editingId.value));
+const liveEditing = computed(() => list.items.value.find((item) => item.id === editingId.value));
+// 消した品目は、メニューとシートが閉じ終わるまで中身に残す。先に中身が消えると、空の枠だけが閉じる動きをする。
+// 開いている間に品目が無くなったら(自分で消した・ほかの人が消した)、閉じる。
+const lastEditing = shallowRef<Item>();
+watch(liveEditing, (item) => {
+  if (item) {
+    lastEditing.value = item;
+  } else if (editingId.value) {
+    closeEditor();
+  }
+});
+const editing = computed(
+  () => liveEditing.value ?? (editingId.value ? lastEditing.value : undefined),
+);
 const sheetOpen = ref(false);
 type SheetView = "actions" | ItemEditorSection;
 const sheetView = ref<SheetView>("actions");
@@ -273,6 +287,19 @@ function move(item: Item, storeId: string | null, storeName: string) {
 function remove(item: Item) {
   closeEditor();
   toast(`「${item.name}」を消しました`, list.remove(item.id));
+}
+
+/**
+ * 消えていくまとまりを、流れから外す前の位置と幅のまま置く。PC は売り場が列に並ぶので、
+ * 外しただけでは左上に寄って幅いっぱいに広がり、薄くなる間だけ形が変わって見える。
+ */
+function keepBox(el: Element) {
+  const box = el as HTMLElement;
+  Object.assign(box.style, {
+    top: `${box.offsetTop}px`,
+    left: `${box.offsetLeft}px`,
+    width: `${box.offsetWidth}px`,
+  });
 }
 
 /** 候補(F-3.2)。いまの品目を見て「リストにあり」を決める。 */
@@ -331,9 +358,10 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
           <TransitionGroup
             enter-active-class="transition-[opacity,translate] duration-250 ease-out motion-reduce:transition-none"
             enter-from-class="translate-y-3 opacity-0"
-            leave-active-class="absolute inset-x-4 transition-opacity duration-250 motion-reduce:transition-none lg:inset-x-0"
+            leave-active-class="absolute transition-opacity duration-250 motion-reduce:transition-none"
             leave-to-class="opacity-0"
             move-class="transition-transform duration-250 motion-reduce:transition-none"
+            @before-leave="keepBox"
           >
             <!-- 上のまとまりを上の層に置く。ずれている間、下のまとまりの見出しが、品目の増えたカードの上に乗らないように。
              ずれる間は transform が付いて、まとまりごとに重なりの層ができるので、層はまとまりに持たせる。 -->
