@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, useId, useTemplateRef, watch } from "vue";
+import { onBeforeUnmount, onMounted, useId, useTemplateRef, watch } from "vue";
 
 defineProps<{ title: string; titleEn: string }>();
 
@@ -8,19 +8,45 @@ const dialog = useTemplateRef<HTMLDialogElement>("dialog");
 const titleId = useId();
 
 // フォーカスを中へ移すのと、閉じたら開いたボタンへ戻すのは <dialog> の showModal() と close() がする。
+// ただし Safari はクリックでボタンにフォーカスを移さないので、開く時点のフォーカスが body になり、
+// 閉じても戻る先がない。そのときは直前に押した要素を覚えておき、閉じたらそこへ戻す。
+let lastPressed: HTMLElement | null = null;
+let opener: HTMLElement | null = null;
+
+function rememberPressed(event: PointerEvent) {
+  const target = event.target as Element | null;
+  lastPressed = target?.closest<HTMLElement>("button, a") ?? null;
+}
+
 function sync(isOpen: boolean) {
   const el = dialog.value;
   if (!el || el.open === isOpen) {
     return;
   }
   if (isOpen) {
+    const active = document.activeElement as HTMLElement | null;
+    opener = active && active !== document.body ? active : lastPressed;
     el.showModal();
   } else {
     el.close();
   }
 }
 
-onMounted(() => sync(open.value));
+function onClose() {
+  open.value = false;
+  if (!document.activeElement || document.activeElement === document.body) {
+    opener?.focus();
+  }
+  opener = null;
+}
+
+onMounted(() => {
+  document.addEventListener("pointerdown", rememberPressed, { capture: true });
+  sync(open.value);
+});
+onBeforeUnmount(() =>
+  document.removeEventListener("pointerdown", rememberPressed, { capture: true }),
+);
 watch(open, sync);
 
 // 背面(::backdrop)を押したときだけ target が <dialog> になる。中身は内側の div が覆っている。
@@ -36,7 +62,7 @@ function closeOnBackdrop(event: MouseEvent) {
     ref="dialog"
     :aria-labelledby="titleId"
     class="mt-auto w-full max-w-none bg-transparent text-ink backdrop:bg-scrim lg:m-auto lg:max-w-md"
-    @close="open = false"
+    @close="onClose"
     @click="closeOnBackdrop"
   >
     <div
