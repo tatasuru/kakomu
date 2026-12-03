@@ -44,9 +44,10 @@
 ### 0.3 書体
 
 - 英字は Jost、和文は Noto Sans JP。使う太さは Jost 600・800、Noto Sans JP 400・500・700・900。
-- `@fontsource`(Jost・Noto Sans JP)でアプリに同梱し、使う太さだけ読む。Google Fonts から読み込まない。理由は、外部へのリクエストを増やさないことと、PWA でオフラインでも同じ字形で出すため。
-- 読み込む CSS は、Jost が `latin-600.css`・`latin-800.css`(英字の見出しにしか使わないため)、Noto Sans JP が `400.css` などの太さごとのもの。後者は文字の範囲(`unicode-range`)ごとに約120個に分かれていて、画面に出た文字の分だけ届く。`japanese-400.css` などは分かれていない 1.1MB のファイル1つなので使わない。
-- 転送量(P0-3a で測った基準値): `/dev/tokens`(4つの太さの和文と英字の見本)で、書体は25ファイル・388KB(Noto Sans JP 378KB、Jost 10KB)。太さごとに同じ範囲のファイルを別に読むので、量は「使う太さの数 × 画面に出た文字の範囲の数」で増える。
+- `@fontsource/jost` と `@fontsource-variable/noto-sans-jp` でアプリに同梱する。Google Fonts から読み込まない。理由は、外部へのリクエストを増やさないことと、PWA でオフラインでも同じ字形で出すため。
+- 読み込む CSS は、Jost が `latin-600.css`・`latin-800.css`(英字の見出しにしか使わないため)、Noto Sans JP が可変フォントの `wght.css`。可変フォントは1つのファイルで 100〜900 の太さを持つ。文字の範囲(`unicode-range`)ごとに124個に分かれていて、画面に出た文字の分だけ届く。
+- 太さごとの静的なフォント(`@fontsource/noto-sans-jp` の `400.css` など)は使わない。4つの太さで `@font-face` が約500個になり、どの画面でも最初に読む CSS が gzip 137KB になった(P0-3a で測った)。可変フォントなら gzip 35KB。CSS の中の書体の名前は `Noto Sans JP Variable` になるので、`--font-sans` の先頭に置く(書体は同じ Noto Sans JP)。
+- 転送量(P0-3a で測った基準値): `/dev/tokens`(4つの太さの和文と英字の見本)で、書体は14ファイル・310KB。太さを増やしても量は変わらず、画面に出た文字の範囲の数で増える。
 - `font-display: swap`。字形が替わったときに行の高さが変わらないよう、行の高さはトークンの `line-height` で固定する。
 
 ### 0.4 画面ごとの帯の色

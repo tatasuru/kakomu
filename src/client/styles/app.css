@@ -1,10 +1,7 @@
 @import "tailwindcss";
 @import "@fontsource/jost/latin-600.css";
 @import "@fontsource/jost/latin-800.css";
-@import "@fontsource/noto-sans-jp/400.css";
-@import "@fontsource/noto-sans-jp/500.css";
-@import "@fontsource/noto-sans-jp/700.css";
-@import "@fontsource/noto-sans-jp/900.css";
+@import "@fontsource-variable/noto-sans-jp/wght.css";
 @source not "../../../docs";
 
 /* 値はデザインシステムの tokens.json から取る(docs/guidelines/screen-rules.md §0.2)。 */
@@ -33,7 +30,7 @@
   --color-scrim: rgba(16, 16, 16, 0.45);
 
   --font-display: Jost, Futura, "Futura PT", sans-serif;
-  --font-sans: "Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif;
+  --font-sans: "Noto Sans JP Variable", "Noto Sans JP", "Hiragino Kaku Gothic ProN", sans-serif;
 
   --text-heading: 24px;
   --text-heading--line-height: 1.4;

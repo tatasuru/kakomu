@@ -224,7 +224,7 @@ flowchart LR
 - [ ] 待つ PR: P0-1e
 - [ ] 変更:
   - デザインシステムの `tokens.json` に `ink-raised`(`#262626`)を足す。`tokens.json` の値を `@theme` に置く(screen-rules §0.2)。`--color-*`・`--radius-*`・`--text-*`・`--shadow-*` を `initial` にして、既定の値を消す。英字の文字スタイル5つは `--text-*` に書体を持てないので、`@utility` にする
-  - `@fontsource` で Jost(600・800)と Noto Sans JP(400・500・700・900)を入れる
+  - `@fontsource/jost`(600・800)と `@fontsource-variable/noto-sans-jp`(可変フォント)を入れる
   - `prefers-reduced-motion` の共通の CSS を足す
   - 色の組み合わせのコントラストを測り、screen-rules §6 に表で残す
   - `pages/dev/tokens.dev.vue` に色と文字の見本を出す。`.dev` を付けたページは本番のビルドに入らず、`/dev/tokens` は本番で 404 になる
@@ -284,7 +284,7 @@ flowchart LR
 - GitHub Actions 上での実行。CI の手順は手元で同じ順に流しただけ
 - Google でのログイン(資格情報がまだない)。`auth.providers` を空にすると Void が "must not be empty" で断るので、試作では Google を外して `emailAndPassword: false` にした。`["google"]` にしたとき、資格情報がないローカルで起動できるかは P0-2a で見る
 - 本番(Cloudflare)での IP の取れ方。Void は `advanced.ipAddress` を設定していないときだけ `cf-connecting-ip` を使う。試作は dev なので、全員が1つの IP の枠を共有した
-- 本番(Cloudflare)で CSS が何 KB で届くか。P0-3a で書体の `@font-face` が約500個入り、ビルドの CSS は 422KB(gzip 137KB、brotli 29KB)になった。手元の `vp preview` は圧縮せずに返すので、本番の圧縮後の値は見ていない
+- 本番(Cloudflare)で CSS が何 KB で届くか。P0-3a で書体の `@font-face` が124個入り、ビルドの CSS は 107KB(gzip 35KB)になった。手元の `vp preview` は圧縮せずに返すので、本番の圧縮後の値は見ていない
 
 ---
 
