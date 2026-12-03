@@ -22,7 +22,8 @@ import ItemComposer from "../../../src/client/list/ItemComposer.vue";
 import ItemActions from "../../../src/client/list/ItemActions.vue";
 import ItemEditor from "../../../src/client/list/ItemEditor.vue";
 import ItemMenu from "../../../src/client/list/ItemMenu.vue";
-import { keepBox, useLingeringItem } from "../../../src/client/list/leaving";
+import { keepBox, retire, useLingeringItem } from "../../../src/client/list/leaving";
+import { nextRowId, rowControl } from "../../../src/client/list/rowFocus";
 import ToBuyRow from "../../../src/client/list/ToBuyRow.vue";
 import { trackKeyboardInset } from "../../../src/client/keyboardInset";
 import { itemsApi } from "../../../src/client/list/api";
@@ -238,9 +239,15 @@ const SHEET_TITLE_EN: Record<SheetView, string> = {
 };
 const menu = useTemplateRef<InstanceType<typeof ItemMenu>>("menu");
 let menuOpener: HTMLElement | null = null;
+// 閉じたらフォーカスを戻す品目の「…」(screen-rules §9)。移した行は描き直されるので、id で探し直す。
+// 消したら、その位置に繰り上がる行へ。行が1つも無い・ほかの人が消したときは「買うもの」のタブへ。
+let returnId: string | null = null;
+const returnFocus = () =>
+  (returnId && rowControl(returnId, "[aria-haspopup]")) || document.getElementById("to-buy-tab");
 
 async function openEditor(item: Item, opener: HTMLElement) {
   editingId.value = item.id;
+  returnId = item.id;
   sheetView.value = "actions";
   menuOpener = opener;
   if (window.matchMedia("(min-width: 1024px)").matches) {
@@ -280,6 +287,7 @@ function move(item: Item, storeId: string | null, storeName: string) {
 }
 
 function remove(item: Item) {
+  returnId = nextRowId(groups.value, item.id);
   closeEditor();
   toast(`「${item.name}」を消しました`, list.remove(item.id));
 }
@@ -380,6 +388,7 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
                 move-class="transition-transform duration-250! motion-reduce:transition-none"
                 leave-active-class="absolute inset-x-4 transition-opacity duration-250! motion-reduce:transition-none"
                 leave-to-class="opacity-0"
+                @before-leave="retire"
               >
                 <ToBuyRow
                   v-for="item in group.items"
@@ -485,6 +494,8 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
 
   <AppBottomSheet
     v-model:open="sheetOpen"
+    :view="sheetView"
+    :return-focus="returnFocus"
     :title-en="SHEET_TITLE_EN[sheetView]"
     :title="editing?.name ?? ''"
   >
@@ -517,7 +528,11 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
     />
   </AppBottomSheet>
 
-  <ItemMenu ref="menu" @closed="editingId = sheetOpen ? editingId : null">
+  <ItemMenu
+    ref="menu"
+    :return-focus="returnFocus"
+    @closed="editingId = sheetOpen ? editingId : null"
+  >
     <ItemActions
       v-if="editing"
       :item="editing"

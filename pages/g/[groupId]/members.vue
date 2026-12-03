@@ -373,6 +373,7 @@ async function rename() {
 
   <AppBottomSheet
     v-model:open="sheetOpen"
+    :view="sheet?.kind"
     :title-en="confirm?.titleEn ?? 'MEMBER'"
     :title="confirm?.title ?? (sheet?.kind === 'menu' ? `${nameOf(sheet.member)}さん` : '')"
   >
