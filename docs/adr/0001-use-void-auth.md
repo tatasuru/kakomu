@@ -67,6 +67,37 @@
 
 - `auth.providers` を空にすると Void が "must not be empty" で断る。
 - emailOTP で新しく登録すると、`user.name` は `""` になる。`databaseHooks.user.create.before` で入れる(P0-2a)。
-- 開けたパスの一覧は、P0-2a で本物の許可リストを入れたときにここへ書き足す。
+- `auth.providers` に `google` を入れて `AUTH_GOOGLE_CLIENT_ID`・`AUTH_GOOGLE_CLIENT_SECRET` が無いと、Void は `/` を含むすべてのリクエストを 500 にする("Missing credentials for provider 'google'"。P0-2a に `pnpm dev` で確かめた)。本番も同じ処理を通るので、資格情報を入れないまま `main` に入れると、本番のリクエストもすべて 500 になるはず(コードからの推測。本番では試していない)。そのため P0-2a では `auth.providers` を書かず、メールとパスワードのログインは `auth.ts` の `emailAndPassword: { enabled: false }` で止める。Google は、資格情報を本番に入れる PR で足す。
 
 自前の Better Auth に切り替える理由はなかった。成り立たなかった2点(`sendVerificationOTP` で絞ること、`routes/` での上書き)は、同じ Better Auth 1.7.29 を自前で入れても同じく成り立たない。
+
+## 開けたパス(P0-2a、2026-12-03)
+
+`auth.ts` の `hooks.before` は、ブラウザから HTTP で届いた Better Auth のエンドポイントのうち次の5つだけを通し、ほかは 404 にする。判定は `src/server/authAllowlist.ts` の `isAllowedAuthPath` で、エンドポイントのパス(`ctx.path`)が完全に一致するかだけを見る。サーバーの `getAuth(c).api` からの呼び出しは `ctx.request` を持たないので断らない。
+
+| パス | 使う場面 |
+|---|---|
+| `/api/auth/sign-in/email-otp` | コードでログインする(F-1.2) |
+| `/api/auth/get-session` | ログイン中かを画面で確かめる |
+| `/api/auth/sign-out` | ログアウト(F-1.5) |
+| `/api/auth/organization/list` | 自分のグループの一覧 |
+| `/api/auth/organization/set-active` | 開くグループを切り替える |
+
+Google を入れるときは `/sign-in/social` と `/callback/google` を足す(設計 §4.2)。Better Auth の版を上げても、増えたパスはこの一覧に足さない限り 404 のまま。
+
+`pnpm dev` とローカル D1 で確かめたこと:
+
+- 404 になった: `organization/create`・`update-member-role`・`get-full-organization`・`list-members`・`add-member`、`forget-password/email-otp`、`email-otp/request-password-reset`、`email-otp/send-verification-otp`、`sign-up/email`。許可したパスと断ったパスの変形(末尾の `/`、`//`、`%2F`、大文字、`;x`、`../`、`/API/auth/...`)もすべて 404。
+- 404 にならなかった: 上の5つ(どれも 200)。
+- サーバーの `getAuth(c).api.createOrganization` は通る。同じ人が4つ目をつくろうとすると、`organizationLimit` で `FORBIDDEN` になる。`organization.liveEpoch` は 0、`member.displayName` は null で入る。
+- 断ったリクエスト1回の D1 の文は、Cookie なしで0、ログイン中で2。この2文は、Void の認証のミドルウェアがどのリクエストでも最初にセッションを読む分で、`/` や存在しない `/api/nope` でも同じく2文になる。許可リストが足す文は0。
+- 断ったパスの 404 は本文が空で、存在しないパスの 404 とは `content-type` と状態の文言(`NOT_FOUND` と `Not Found`)だけが違う。
+
+### 断る場所を `middleware/` から `hooks.before` に移した
+
+試作の表では、断る場所を `middleware/01.auth-allowlist.ts` に決めていた。P0-2a で次の2点が分かったので、`hooks.before` に移した。
+
+- `hooks.before` で断っても、D1 の文は `middleware/` と同じ(Cookie なしで0、ログイン中で2)。試作で `hooks.before` が4文だったのは、`rateLimit.storage: "database"` で数えていたため。設計 §4.1 で、この設定は使わないことにした。
+- `middleware/` にファイルを1つでも置くと、Void は静的ファイルの Worker の迂回をやめる(`node_modules/void/dist/headers-*.mjs` の `resolveAssetWorkerBypass` で `facts.hasMiddleware` が真なら迂回しない)。`defineHandler` に渡すルートごとのミドルウェアは `hasMiddleware` に数えない。`pnpm build` の `dist/ssr/wrangler.json` で確かめると、置いたときは `assets.run_worker_first` が `["/**"]` で `_headers` が出ない。置かないときは、ハッシュ付きの JS を `!/assets/...` で除外し、1年の `immutable` の `_headers` を出す。Cloudflare の既定の `Cache-Control` は `public, max-age=0, must-revalidate` なので、`middleware/` を置くと、画面を開くたびに JS と CSS の確認が Worker のリクエストになる。Workers Free では、上限を超えると静的ファイルも 429 になる(Cloudflare のドキュメント「Static Assets: Billing and Limitations」)。ログイン中はそのたびにセッションの読み出し(D1 の2文)も走るはず(Void のコードからの推測。`vp preview` は `BETTER_AUTH_SECRET` が要るので測っていない)。
+
+`hooks.before` はエンドポイントが決まった後に呼ばれるので、URL の変形(末尾のスラッシュ・`//`・`%2F`・大文字)をどう読むかは Better Auth のルーターに任せられる。1.7.29 のルーターは、許可したパスの変形をどのエンドポイントにも当てず、404 を返した。
