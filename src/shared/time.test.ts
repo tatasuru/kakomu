@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { jstDay, jstDayStart, jstDotDate, jstMonth, jstTime } from "./time";
+import { jstDay, jstDayStart, jstDotDate, jstMonth, jstTime, jstWeekdayEn } from "./time";
 
 const utc = (iso: string) => Date.parse(`${iso}Z`);
 
@@ -65,5 +65,12 @@ describe("jstTime", () => {
 
   it("JST の 0 時は 00:00 になる", () => {
     expect(jstTime(utc("2026-12-03T15:00:00.000"))).toBe("00:00");
+  });
+});
+
+describe("jstWeekdayEn", () => {
+  it("JST の 0:00 の前後で曜日が変わる", () => {
+    expect(jstWeekdayEn(utc("2026-12-02T14:59:59.999"))).toBe("WED");
+    expect(jstWeekdayEn(utc("2026-12-02T15:00:00.000"))).toBe("THU");
   });
 });

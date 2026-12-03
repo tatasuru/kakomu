@@ -1,3 +1,6 @@
-import { groupPageLoader } from "../../../src/server/page";
+import type { InferProps } from "void";
+import { logPageLoader } from "../../../src/server/page";
 
-export const loader = groupPageLoader;
+export type Props = InferProps<typeof loader>;
+
+export const loader = logPageLoader;
