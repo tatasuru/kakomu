@@ -3,7 +3,13 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import type { Href } from "void/routes";
 import AppButton from "./AppButton.vue";
 import BrandLogo from "./BrandLogo.vue";
-import { COMPACT_SCALE, SLOT_FADE, collapseProgress, collapsedShift } from "./headerCollapse";
+import {
+  COMPACT_SCALE,
+  SLOT_FADE,
+  canCollapse,
+  collapseProgress,
+  collapsedShift,
+} from "./headerCollapse";
 import type { HeaderLayout } from "./headerCollapse";
 
 type Band = "pink" | "turquoise" | "orange" | "sky" | "navy";
@@ -37,6 +43,8 @@ const layout = ref<HeaderLayout | null>(null);
 const shift = computed(() => (layout.value ? collapsedShift(layout.value) : null));
 // 縮み終わるまでのスクロールの量(px)。帯の地が上がる量と同じ。
 const range = computed(() => (shift.value ? -shift.value.band : 0));
+// 縮み切るだけスクロールできるページか。ページの長さや画面の高さが変わったら測り直す。
+const collapsible = ref(false);
 
 // slot の中身が消えた後は、見えない操作を押したり Tab で移ったりできないよう inert にする。
 const faded = ref(false);
@@ -45,8 +53,14 @@ const progress = ref(0);
 const slotProgress = ref(0);
 const scrollDriven = typeof CSS !== "undefined" && CSS.supports("animation-timeline: scroll()");
 
+function measurePage() {
+  const scrollable = document.documentElement.scrollHeight - window.innerHeight;
+  collapsible.value = canCollapse(scrollable, range.value);
+  onScroll();
+}
+
 function onScroll() {
-  const slot = shift.value ? collapseProgress(window.scrollY, SLOT_FADE) : 0;
+  const slot = collapsible.value ? collapseProgress(window.scrollY, SLOT_FADE) : 0;
   faded.value = slot >= 1;
   if (!scrollDriven) {
     progress.value = collapseProgress(window.scrollY, range.value);
@@ -71,18 +85,22 @@ onMounted(() => {
       title: box(titleEl.value),
       back: backEl.value ? box(backEl.value) : null,
     };
-    onScroll();
+    measurePage();
   });
   if (root.value) {
     observer.observe(root.value);
   }
-  onScroll();
+  // 品目が読み込まれるなどでページが伸び縮みしたら、縮めてよいかを測り直す。
+  observer.observe(document.body);
+  measurePage();
   window.addEventListener("scroll", onScroll, { passive: true });
+  window.addEventListener("resize", measurePage, { passive: true });
 });
 
 onBeforeUnmount(() => {
   observer?.disconnect();
   window.removeEventListener("scroll", onScroll);
+  window.removeEventListener("resize", measurePage);
 });
 
 // 縮むときに変えるのは transform(translate・scale)と opacity だけで、帯の高さは変えない(screen-rules §7)。
@@ -109,7 +127,7 @@ const rootStyle = computed(() =>
 <template>
   <header
     ref="root"
-    :data-collapsible="shift ? '' : undefined"
+    :data-collapsible="shift && collapsible ? '' : undefined"
     :style="rootStyle"
     :class="BAND_CLASS[band].text"
     class="pointer-events-none sticky top-0 z-10"
@@ -180,7 +198,7 @@ const rootStyle = computed(() =>
         <span
           ref="bandTitleEl"
           aria-hidden="true"
-          data-collapse="shift"
+          :data-collapse="back ? 'shift-aside' : 'shift'"
           :class="BAND_CLASS[band].bandTitle"
           :style="shift && to(shift.bandTitle, shift.x, COMPACT_SCALE)"
           class="origin-top-left text-band-title whitespace-pre-line will-change-transform"
@@ -189,7 +207,7 @@ const rootStyle = computed(() =>
         </span>
         <h1
           ref="titleEl"
-          data-collapse="shift"
+          :data-collapse="back ? 'shift-aside' : 'shift'"
           :style="shift && to(shift.title, shift.x)"
           class="text-title will-change-transform"
         >
