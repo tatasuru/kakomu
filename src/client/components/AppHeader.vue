@@ -3,7 +3,6 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import type { Href } from "void/routes";
 import AppButton from "./AppButton.vue";
 import BrandLogo from "./BrandLogo.vue";
-import { afterViewTransition, nextFrame } from "./afterViewTransition";
 import { COMPACT_SCALE, collapsedShift, nextCollapsed } from "./headerCollapse";
 import type { HeaderLayout } from "./headerCollapse";
 
@@ -46,26 +45,7 @@ const box = (el: HTMLElement) => ({ top: el.offsetTop, height: el.offsetHeight }
 // ResizeObserver はレイアウトの後に呼ばれるので、ここで寸法を読んでもレイアウトのやり直しは起きない。
 let observer: ResizeObserver | undefined;
 
-// ステータスバーの色を決める細い帯(テンプレートの先頭)は、画面の切り替えが終わってから出す。
-// 切り替えの間は描画が止まり、その間に出し入れしても iOS が色を拾い直さず、前の画面の色が残る。
-const stripShown = ref(false);
-// 出し入れしただけでは、Safari 26 は覚えた上の端の色を拾い直さないことがある(実機の iPhone でも、画面を移ると
-// 前の色が残った)。帯の高さを 2 回の描画の間だけ 1px 変えると、上の端を測り直して色を拾い直す
-// (https://exsesx.dev/blog/en/safari-26-invisible-tint-sampler、iOS 26.5 で確認された方法)。
-const stripNudged = ref(false);
-
-async function showStrip() {
-  await afterViewTransition();
-  stripShown.value = true;
-  await nextFrame();
-  stripNudged.value = true;
-  await nextFrame();
-  await nextFrame();
-  stripNudged.value = false;
-}
-
 onMounted(() => {
-  void showStrip();
   observer = new ResizeObserver(() => {
     if (!root.value || !bandTitleEl.value || !titleEl.value) {
       return;
@@ -93,7 +73,9 @@ onBeforeUnmount(() => {
 const shift = computed(() =>
   collapsed.value && layout.value ? collapsedShift(layout.value) : null,
 );
-const belowSafeArea = (px: number) => `calc(env(safe-area-inset-top) + ${px}px)`;
+// SP は上の端の黒い帯(--status-strip、app.css)の下から測る。
+const belowSafeArea = (px: number) =>
+  `calc(env(safe-area-inset-top) + var(--status-strip, 0px) + ${px}px)`;
 </script>
 
 <template>
@@ -102,18 +84,12 @@ const belowSafeArea = (px: number) => `calc(env(safe-area-inset-top) + ${px}px)`
     class="sticky top-0 z-10"
     :class="[BAND_CLASS[band].text, { 'pointer-events-none': collapsed }]"
   >
-    <!-- ステータスバーの色を決める細い帯。ホーム画面から開いた iOS は theme-color を読まず、画面の上の端
-         (上から 4px・横の中央)にある幅いっぱいの fixed の要素の背景色を拾う。帯の色が変わるたびに key で作り直し、
-         出した後に高さを少し変えて拾い直させる(showStrip)。10px より高くないと背景色で読まれない。
-         縮んだ帯の見出しは上から 12px に来るので、高さ 12px までなら重ならない。
+    <!-- ステータスバーの色を決める黒い帯(下のタブと同じ黒)。iOS 26 は theme-color を読まず、画面の上の端
+         (上から 4px・横の中央)にある幅いっぱいの fixed の要素の背景色を拾う。拾うのはページを読み込んだときだけで、
+         画面を移っても(要素を作り直しても、高さを揺らしても)拾い直さないので、帯の色には合わせず1色に決める。
+         10px より高くないと背景色で読まれない。縮んだ帯の見出しは上から 12px に来るので、高さ 12px までなら重ならない。
          WebKit は押下の判定と同じ方法で上の端の要素を探すので、pointer-events-none にはしない(上の 12px は押せる物が無い)。 -->
-    <div
-      v-if="stripShown"
-      :key="band"
-      aria-hidden="true"
-      :class="[BAND_CLASS[band].band, stripNudged ? 'h-3.25' : 'h-3']"
-      class="fixed inset-x-0 top-0 z-10 lg:hidden"
-    />
+    <div aria-hidden="true" class="fixed inset-x-0 top-0 z-10 h-3 bg-ink lg:hidden" />
     <!-- 帯の地。縮んだ帯より下は透けるので、下の内容を押せるよう帯の地と戻るボタンだけが押下を受ける。 -->
     <div
       aria-hidden="true"
@@ -143,14 +119,15 @@ const belowSafeArea = (px: number) => `calc(env(safe-area-inset-top) + ${px}px)`
       <BrandLogo size="sm" mark-only />
     </div>
 
-    <!-- SP はロゴの行が上の余白を兼ねるので、上はセーフエリアだけ空ける。PC は今までどおり。 -->
+    <!-- SP はロゴの行が上の余白を兼ねるので、上はセーフエリアだけ空ける。ロゴの行の上は、黒い帯(12px)の下に
+         12px 空くよう pt-6 にする。PC は今までどおり。 -->
     <div
       class="relative flex items-end justify-between gap-4 px-4 pt-[env(safe-area-inset-top)] pb-8 lg:pt-safe-top"
     >
       <div class="flex min-w-0 flex-col gap-1">
         <div
           :class="{ 'opacity-0': collapsed }"
-          class="mb-4 pt-3 transition-opacity duration-200 will-change-opacity lg:hidden"
+          class="mb-4 pt-6 transition-opacity duration-200 will-change-opacity lg:hidden"
         >
           <BrandLogo size="sm" />
         </div>
