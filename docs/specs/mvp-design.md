@@ -601,8 +601,10 @@ z.object({
 
 アイコンを押してから最初の描画までの間、何も出ていないと、起動したのか分からない(2026-12-04 ユーザー)。`/` はログインを確かめ、DB を読んでからグループへ転送するので、最初の描画まで 1〜2 秒かかる。この間に2段階で KAKOMU のアイコンを出す。
 
-1. **iOS の起動画像**: iOS は manifest からスプラッシュ画面を作らない。端末の画面の大きさと完全に合う `apple-touch-startup-image` の画像だけを出す。画像を使うのは、古い `<meta name="apple-mobile-web-app-capable" content="yes">` があるときだけで、無いと manifest があっても黒い画面になるという報告がある(2026-12-04、このタグが無い本番の iPhone で黒い画面が出た。報告の例: [firt.dev](https://firt.dev/notes/pwa-ios/))。端末の一覧は `src/shared/startupImages.ts` にまとめ、`void.config.ts` の `<link>` と、`scripts/generate-startup-images.ts` が作る画像(`public/splash/`)はどちらもこの一覧から作る。新しい端末が出たら一覧に足し、`mise exec -- node scripts/generate-startup-images.ts` で画像を作り直す。Android は manifest の `background_color`・アイコン・名前から自分で作るので、何も足さない。
-2. **起動用のページ**: manifest の `start_url` を、静的なファイルの `public/launch.html` にする。URL は `.html` を付けない `/launch` と書く。Cloudflare は静的な HTML を拡張子なしの URL で配り、`/launch.html` へのリクエストは `/launch` へ転送する(307)ので、付けると往復が1回増える。DB を読まないのですぐに届き、起動画像と同じ大きさ・同じ位置にアイコンを出したまま、`location.replace("/")` でいつもの画面へ移る。`start_url` を変えてもアプリとして別物にならないよう、manifest の `id` を元の `/` に固定する。
+1. **iOS の起動画像**: iOS は manifest からスプラッシュ画面を作らない。端末の画面の大きさと完全に合う `apple-touch-startup-image` の画像だけを出す。画像を使うのは、古い `<meta name="apple-mobile-web-app-capable" content="yes">` があるときだけで、無いと manifest があっても黒い画面になるという報告がある(2026-12-04、このタグが無い本番の iPhone で黒い画面が出た。報告の例: [firt.dev](https://firt.dev/notes/pwa-ios/))。端末の一覧は `src/shared/startupImages.ts` にまとめ、`void.config.ts` の `<link>` と、`scripts/generate-launch-screen.ts` が作る画像(`public/splash/`)はどちらもこの一覧から作る。新しい端末が出たら一覧に足し、`mise exec -- node scripts/generate-launch-screen.ts` で画像を作り直す。Android は manifest の `background_color`・アイコン・名前から自分で作るので、何も足さない。
+2. **起動用のページ**: manifest の `start_url` を、静的なファイルの `public/launch.html` にする。URL は `.html` を付けない `/launch` と書く。Cloudflare は静的な HTML を拡張子なしの URL で配り、`/launch.html` へのリクエストは `/launch` へ転送する(307)ので、付けると往復が1回増える。DB を読まないのですぐに届き、起動画像と同じ大きさ・同じ位置にアイコンを描いてから、`location.replace("/")` でいつもの画面へ移る。移る間もこのページが残るので、リストが描かれるまでアイコンが出たままになる。`start_url` を変えてもアプリとして別物にならないよう、manifest の `id` を元の `/` に固定する。
+   - アイコンが描かれたのを確かめてから移る(画像の読み込みのあと 2 フレーム待つ。0.5 秒で必ず移る)。すぐに移ると、このページが一度も描かれないまま次のページの読み込みが始まり、起動画像のあとに白い画面が出た(2026-12-04、本番の iPhone)。Safari は画面に中身が出るまで描画を控えるため、と見ている
+   - アイコンは HTML に埋め込み、画像を取りに行く待ちを無くす。このため `launch.html` も `scripts/generate-launch-screen.ts` が作る。直接書き換えない
 
 - 起動画像と `start_url` は、ホーム画面に置いたときに取り込まれる。今ホーム画面にある KAKOMU は、置き直すまでこれまでどおり開く。
 - `launch.html` には §10.1 の `frame-ancestors` が付かない(静的なファイルは loader を通らない)。押せるものが無いので、埋め込まれても困らない。
