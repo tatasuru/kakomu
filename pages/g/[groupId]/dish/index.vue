@@ -7,6 +7,7 @@ import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from 
 import { z } from "zod";
 import AppButton from "../../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../../src/client/components/AppHeader.vue";
+import EmptyState from "../../../../src/client/components/EmptyState.vue";
 import DishForm from "../../../../src/client/dish/DishForm.vue";
 import DishPicker from "../../../../src/client/dish/DishPicker.vue";
 import { bulkRequest, isPicked, pickRows } from "../../../../src/client/dish/model";
@@ -214,14 +215,13 @@ const listHref = computed(() => routeUrl("/g/[groupId]", { params: { groupId: pa
       class="flex min-w-0 flex-1 flex-col gap-6 lg:self-stretch"
     >
       <!-- PC で調べる前は、左の列と同じ高さの枠を出す(D2)。 -->
-      <div
+      <EmptyState
         v-if="!asked"
-        class="flex flex-1 flex-col items-center justify-center gap-3 rounded-card border-control border-dashed border-ink-muted px-6 py-8 text-center max-lg:hidden"
-      >
-        <span aria-hidden="true" class="text-section-title text-ink-muted">PICK UP</span>
-        <p class="text-item">料理名を入れて「材料を調べる」を押すと、ここに材料が並びます。</p>
-        <p class="text-body text-ink-muted">いらないものを外して、そのままリストに追加できます。</p>
-      </div>
+        title-en="PICK UP"
+        message="料理名を入れて「材料を調べる」を押すと、ここに材料が並びます。"
+        hint="いらないものを外して、そのままリストに追加できます。"
+        class="flex-1 max-lg:hidden"
+      />
 
       <template v-else>
         <div

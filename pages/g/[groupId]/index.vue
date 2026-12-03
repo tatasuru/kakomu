@@ -15,6 +15,7 @@ import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
 import AppIcon from "../../../src/client/components/AppIcon.vue";
 import AppPillTabs from "../../../src/client/components/AppPillTabs.vue";
+import EmptyState from "../../../src/client/components/EmptyState.vue";
 import GroupSwitcher from "../../../src/client/components/GroupSwitcher.vue";
 import { reportGroupError } from "../../../src/client/groupErrors";
 import AddAgainButton from "../../../src/client/list/AddAgainButton.vue";
@@ -223,8 +224,7 @@ function unbuy(item: Item) {
   toast(`「${item.name}」を買うものに戻しました`, list.setStatus(item.id, "to_buy"), item.id);
 }
 
-// 「…」で開いている品目(F-4.5)。どちらもまず3行のメニュー(ItemActions)を出し、選んだ部分だけを編集する。
-// スマホはシートの中で切り替え、PC はメニューから中央のダイアログ(PC のシート)を開く。
+// 「…」で開いている品目(F-4.5)。まず3行のメニュー(ItemActions)を出し、選んだ部分だけを編集する。スマホはシートの中で切り替え、PC は中央のダイアログを開く。
 const editingId = ref<string | null>(null);
 const editing = useLingeringItem(list.items, editingId, () => closeEditor());
 const sheetOpen = ref(false);
@@ -404,11 +404,13 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
             enter-from-class="opacity-0"
             enter-active-class="transition-opacity delay-250 duration-250 motion-reduce:transition-none"
           >
-            <div
+            <EmptyState
               v-if="groups.length === 0"
-              class="col-span-full flex flex-col items-center gap-3 py-8 text-center"
+              title-en="TO BUY"
+              message="買うものはありません。"
+              hint="入力した品目は、お店ごとにここに並びます。"
+              class="col-span-full"
             >
-              <p class="text-item">買うものはありません。</p>
               <button
                 type="button"
                 class="min-h-touch rounded-pill border-control border-ink px-6 text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
@@ -416,7 +418,7 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
               >
                 品目を入力する
               </button>
-            </div>
+            </EmptyState>
           </Transition>
         </section>
 
@@ -458,8 +460,14 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
               </button>
             </li>
           </ul>
-          <p v-else class="py-6 text-center text-item">今日買ったものはありません。</p>
-          <p class="text-caption text-ink-muted">押すと「買うもの」に戻ります。</p>
+          <EmptyState
+            v-else
+            message="今日買ったものはありません。"
+            hint="「買うもの」でチェックした品目が、ここに並びます。"
+          />
+          <p v-if="purchased.length > 0" class="text-caption text-ink-muted">
+            押すと「買うもの」に戻ります。
+          </p>
         </section>
       </div>
 
