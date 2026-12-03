@@ -13,6 +13,11 @@ export default defineConfig({
   routing: {
     typedRoutes: true,
   },
+  // void secret などの CLI はここの名前で Worker を探す。無いと「has no worker name」で止まる。
+  // void deploy は無くても package.json から kakomu を導くので、デプロイ先は変わらない。
+  cloudflare: {
+    name: "kakomu",
+  },
   worker: {
     compatibility_date: "2026-02-24",
   },

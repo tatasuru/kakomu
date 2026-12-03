@@ -1,9 +1,12 @@
 {
   "version": 1,
-  "source": {},
+  "source": {
+    "name": "kakomu"
+  },
   "resolved": {
     "account_id": "f929e35602bad2273bc2b9e30380eef2",
-    "compatibility_date": "2026-02-24"
+    "compatibility_date": "2026-02-24",
+    "name": "kakomu"
   },
-  "text": "{\n  \"account_id\": \"f929e35602bad2273bc2b9e30380eef2\",\n  \"compatibility_date\": \"2026-02-24\"\n}\n"
+  "text": "{\n  \"account_id\": \"f929e35602bad2273bc2b9e30380eef2\",\n  \"compatibility_date\": \"2026-02-24\",\n  \"name\": \"kakomu\"\n}\n"
 }
