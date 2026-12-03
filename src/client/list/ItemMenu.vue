@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { onBeforeUnmount, useTemplateRef } from "vue";
+import { DROPDOWN_GAP_PX, DROPDOWN_MOTION_CLASS } from "../dropdownStyles";
 
 // PC の品目の「…」のメニュー(screen-rules §9)。popover="auto" なので、Esc と外側のクリックで閉じる。
-// 最上位の層に出るので、開いたボタンの位置から置き場所を決める。下に入らなければ上に出す。
+// 最上位の層に出るので、開いたボタンの位置から置き場所を決める。ボタンの下に右端をそろえて出し、入らなければ上に出す。
+// 高さには上限があり、超えた分はメニューの中でスクロールする。動きはサイドバーのグループの一覧と同じ。
 // スクロールすると開いたボタンから離れるので、閉じる。
 const emit = defineEmits<{ closed: [] }>();
 const menu = useTemplateRef<HTMLElement>("menu");
@@ -14,8 +16,9 @@ function close() {
 
 function place(el: HTMLElement, anchor: HTMLElement) {
   const rect = anchor.getBoundingClientRect();
-  const below = rect.bottom + el.offsetHeight <= window.innerHeight;
-  el.style.top = `${below ? rect.bottom : Math.max(rect.top - el.offsetHeight, 0)}px`;
+  const height = el.offsetHeight + DROPDOWN_GAP_PX;
+  const below = rect.bottom + height <= window.innerHeight;
+  el.style.top = `${below ? rect.bottom + DROPDOWN_GAP_PX : Math.max(rect.top - height, DROPDOWN_GAP_PX)}px`;
   el.style.left = `${Math.max(rect.right - el.offsetWidth, 0)}px`;
 }
 
@@ -41,7 +44,16 @@ function onToggle(event: ToggleEvent) {
     opener?.focus();
   }
   opener = null;
-  emit("closed");
+  // 閉じる動きが終わってから知らせる。すぐ知らせると、呼ぶ側が中身を消し、空の箱だけが動いて見える。
+  // 待つ間にまた開いたら、知らせない(新しく開いた品目の中身を消さないため)。
+  const el = menu.value;
+  void Promise.allSettled(el?.getAnimations().map((animation) => animation.finished) ?? []).then(
+    () => {
+      if (!el?.matches(":popover-open")) {
+        emit("closed");
+      }
+    },
+  );
 }
 
 onBeforeUnmount(() => window.removeEventListener("scroll", close));
@@ -53,7 +65,8 @@ defineExpose({ open, close });
   <div
     ref="menu"
     popover="auto"
-    class="fixed inset-auto m-0 w-80 rounded-card border-control border-ink bg-surface p-2 text-ink"
+    :class="DROPDOWN_MOTION_CLASS"
+    class="fixed inset-auto m-0 max-h-[min(26rem,calc(100dvh-4rem))] w-80 overflow-y-auto overscroll-contain rounded-card border-control border-ink bg-surface p-2 text-ink"
     @toggle="onToggle"
   >
     <slot />
