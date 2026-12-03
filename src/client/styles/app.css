@@ -49,6 +49,8 @@
   --text-caption--font-weight: 400;
 
   --spacing-safe-top: max(56px, env(safe-area-inset-top));
+  /* 下の端。ホームバーのある iPhone では、その高さまで空ける(無い端末では 24px)。 */
+  --spacing-safe-bottom: max(24px, env(safe-area-inset-bottom));
   --spacing-touch: 44px;
   --spacing-input: 56px;
   --spacing-button: 60px;

@@ -8,7 +8,10 @@ defineProps<{ groupId: string }>();
 <!-- 形はデザインシステムの TabBar。選ばれている行き先(Link が data-void-active を付ける)は白の英字 800 と帯の色の点、
      ほかは ink-on-dark-muted の英字 600 と和文のラベル。 -->
 <template>
-  <nav aria-label="メインタブ" class="grid h-tabbar grid-cols-3 bg-ink px-6 pt-3 pb-6">
+  <nav
+    aria-label="メインタブ"
+    class="grid min-h-tabbar grid-cols-3 bg-ink px-6 pt-3 pb-safe-bottom"
+  >
     <Link
       v-for="dest in NAV_DESTINATIONS"
       :key="dest.key"
