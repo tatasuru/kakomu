@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef, watch } from "vue";
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import type { Href } from "void/routes";
 import AppButton from "./AppButton.vue";
 import BrandLogo from "./BrandLogo.vue";
@@ -27,23 +27,6 @@ const BAND_CLASS = {
   navy: { band: "bg-navy fill-navy", text: "text-ink-inverse", bandTitle: "" },
 } satisfies Record<Band, { band: string; text: string; bandTitle: string }>;
 
-// 端末の上の端(iPhone のステータスバーやアイランドの周り、ブラウザの上の枠)の色を、帯の色にそろえる。
-// void.config.ts の head に置くと、Void が画面を移るたびに設定の値へ戻すので、自分で足した meta を書き換える。
-// ホーム画面から開いた iOS は theme-color を開いたときにしか読まず、画面を移っても色が残るので、
-// 帯の色ではなく下のタブと同じ黒に決めておく(manifest の theme_color も同じ黒)。
-function syncThemeColor(band: Band) {
-  const color = matchMedia("(display-mode: standalone)").matches ? "ink" : band;
-  let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
-  if (!meta) {
-    meta = document.createElement("meta");
-    meta.name = "theme-color";
-    document.head.insertAdjacentElement("beforeend", meta);
-  }
-  meta.content = getComputedStyle(document.documentElement)
-    .getPropertyValue(`--color-${color}`)
-    .trim();
-}
-
 const root = useTemplateRef<HTMLElement>("root");
 const bandTitleEl = useTemplateRef<HTMLElement>("bandTitleEl");
 const titleEl = useTemplateRef<HTMLElement>("titleEl");
@@ -62,10 +45,7 @@ const box = (el: HTMLElement) => ({ top: el.offsetTop, height: el.offsetHeight }
 // ResizeObserver はレイアウトの後に呼ばれるので、ここで寸法を読んでもレイアウトのやり直しは起きない。
 let observer: ResizeObserver | undefined;
 
-watch(() => props.band, syncThemeColor);
-
 onMounted(() => {
-  syncThemeColor(props.band);
   observer = new ResizeObserver(() => {
     if (!root.value || !bandTitleEl.value || !titleEl.value) {
       return;
