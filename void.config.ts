@@ -11,7 +11,7 @@ export default defineConfig({
       // ホーム画面に置いたときの名前(iOS)。
       { name: "apple-mobile-web-app-title", content: "KAKOMU" },
       // apple-mobile-web-app-status-bar-style は置かない。black-translucent にすると、iOS 26.1 以降のホーム画面のアプリは
-      // 画面の上の端にぼかしを重ね、ページの CSS では消せない。置かなければ、ステータスバーは theme-color の色の地になる。
+      // 画面の上の端にぼかしを重ね、ページの CSS では消せない。置かなければ、ステータスバーは theme-color の色の地になる(ホーム画面のアプリでは黒。AppHeader.vue の syncThemeColor)。
     ],
     // PWA(設計 §10)。アイコンはだんごのマークを、丸く切られても欠けない中央に置いたもの。
     link: [

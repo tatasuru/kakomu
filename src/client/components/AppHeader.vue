@@ -29,7 +29,10 @@ const BAND_CLASS = {
 
 // 端末の上の端(iPhone のステータスバーやアイランドの周り、ブラウザの上の枠)の色を、帯の色にそろえる。
 // void.config.ts の head に置くと、Void が画面を移るたびに設定の値へ戻すので、自分で足した meta を書き換える。
+// ホーム画面から開いた iOS は theme-color を開いたときにしか読まず、画面を移っても色が残るので、
+// 帯の色ではなく下のタブと同じ黒に決めておく(manifest の theme_color も同じ黒)。
 function syncThemeColor(band: Band) {
+  const color = matchMedia("(display-mode: standalone)").matches ? "ink" : band;
   let meta = document.querySelector<HTMLMetaElement>('meta[name="theme-color"]');
   if (!meta) {
     meta = document.createElement("meta");
@@ -37,7 +40,7 @@ function syncThemeColor(band: Band) {
     document.head.insertAdjacentElement("beforeend", meta);
   }
   meta.content = getComputedStyle(document.documentElement)
-    .getPropertyValue(`--color-${band}`)
+    .getPropertyValue(`--color-${color}`)
     .trim();
 }
 
