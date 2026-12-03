@@ -1,12 +1,12 @@
 # 環境とデプロイ
 
-作成日: 2026-12-03 / 更新日: 2026-12-03
+作成日: 2026-12-03 / 更新日: 2026-12-03(P3-1 で AI の環境変数と上限の値を足した)
 
 ## 環境
 
 | 環境 | 動かし方 | DB | メール | AI |
 |---|---|---|---|---|
-| local | `pnpm dev`(http://localhost:5173) | ローカルの D1(`.void/` の中) | 送らず、コードをサーバーのログに出す | 本物の Claude API(`.env` のキー)。呼ぶと回数を使う |
+| local | `pnpm dev`(http://localhost:5173) | ローカルの D1(`.void/` の中) | 送らず、コードをサーバーのログに出す | `.env` にキーと上限があれば本物の Claude API を呼び、回数を使う。無ければ呼ばず、振り分けは「その他」 |
 | prd | `main` への push で GitHub Actions が `void deploy --platform cloudflare` | Cloudflare の D1 | Resend | Claude API |
 
 - stg は作らない。個人開発で、無料枠の中で動かすため。本番に出す前の確認は local で行う。
@@ -23,15 +23,45 @@
 | `RESEND_API_KEY` | ログインのコードの送信。`log` のときは使わない | ○ |
 | `EMAIL_FROM` | 送信元(例: `KAKOMU <noreply@<ドメイン>>`)。`log` のときは使わない | |
 | `EMAIL_MODE` | `log`(ローカル)/ `resend`。本番では `resend` 以外を受け付けない([mvp-design §4.1](../specs/mvp-design.md#41-ログインf-1)) | |
-| `ANTHROPIC_API_KEY` | Claude API | ○ |
-| `AI_APP_MONTHLY_LIMIT_DISH` | アプリ全体の月の「料理から」の上限([mvp-design §8.4](../specs/mvp-design.md#84-上限)) | |
-| `AI_APP_MONTHLY_LIMIT_CLASSIFY` | アプリ全体の月の振り分けの上限(同上) | |
+| `ANTHROPIC_API_KEY` | Claude API。任意で、無ければ AI を呼ばない | ○ |
+| `AI_APP_MONTHLY_LIMIT_DISH` | アプリ全体の月の「料理から」の上限([mvp-design §8.4](../specs/mvp-design.md#84-上限))。既定は0(呼ばない)。P3-2 で使う | |
+| `AI_APP_MONTHLY_LIMIT_CLASSIFY` | アプリ全体の月の振り分けの上限(同上)。既定は0(呼ばない) | |
 
 - `EMAIL_MODE`・`EMAIL_FROM`・`RESEND_API_KEY` は `env.ts` で必須にしてある。ローカルの `.env` にも3つとも要る。`EMAIL_MODE=log` なら Resend を呼ばないので、`EMAIL_FROM` と `RESEND_API_KEY` は形だけの値でよい(例: `EMAIL_FROM=dev@example.com`、`RESEND_API_KEY=unused`)。1つでも無いと、Worker が起動時の env の確認で止まり、`pnpm dev` ではすべてのリクエストが 500 になる(2026-12-03 に確かめた)。
 - `EMAIL_FROM` と `RESEND_API_KEY` を「`resend` のときだけ必須」にはしない。`void deploy` の前の確認は `env.ts` を Node で読むので、`import.meta.env.PROD` が true にならない形で必須のキーを決める。条件付きにすると、本番に値が無くても deploy が通り、コードを送れなくなる。
 - `vp preview` では、シェルで渡した `BETTER_AUTH_SECRET` が Worker に届かず、すべてのリクエストが 500 になる。ビルドが Worker の設定の `secrets.required` に `env.ts` の必須のキーだけを書き、`BETTER_AUTH_SECRET` は `void deploy` のビルドでだけ足すため(`node_modules/void/dist/index.mjs`)。P0-2b の確認では、`env.ts` に `BETTER_AUTH_SECRET: string()` を一時的に足してビルドし直し、Worker に届くようにした。
+- `ANTHROPIC_API_KEY` は任意、2つの上限は既定が0。キーが無い、または上限が0のときは AI を呼ばず、振り分けは「その他」にする(追加は止めない)。どれも入れずに `pnpm dev`・CI・`void deploy` が通る。AI を使うには、キーと上限の両方を入れる。
+- 上限は秘密ではないが、Void は `env.ts` に書いたサーバーの値をすべて Worker の secret として扱うので、本番は `void secret put` で入れる(`node_modules/void/docs/guide/env-vars.md`)。
 - 秘密値は `.env`・`.dev.vars` に置き、Claude Code からは読まない(`.claude/settings.json` の deny)。
 - `void secret`・`void deploy`・`void db ... --remote` は実行前に確認が出る設定にしてある。
+
+## AI の上限の値
+
+`AI_APP_MONTHLY_LIMIT_*` は、月の予算を1回あたりの料金で割って決める。
+
+```
+上限 = 割り当てた予算 ÷ (1回の料金 × 余裕の倍率)
+1回の料金 = 入力のトークン数 × 入力の単価 + 出力のトークン数 × 出力の単価
+```
+
+| 値 | 中身 | 出どころ |
+|---|---|---|
+| 月の予算 | 100クレジット = 100ドルとして計算 | 推測。CLAUDE.md の「月100クレジット」を、Max プランに付く月100ドルの API クレジットと読んだ([API credits](https://platform.claude.com/docs/en/about-claude/api-credits-for-subscribers))。違えば予算の行だけ直す |
+| Haiku 5.5 の単価 | 入力 0.10ドル / 100万トークン、出力 0.50ドル / 100万トークン(プロンプトが10万トークン以下のとき) | 実測ではなく料金表の値([Pricing](https://platform.claude.com/docs/en/about-claude/pricing)、2026-12-03 に確認) |
+| 振り分けのトークン数 | 入力 500、出力 40 | 推測。指示と品目名で約150、返事の形(単位21個と売り場の enum)で約300、端数を足して500。`@ai-sdk/anthropic` は Haiku 5.5 で `output_config.format` の構造化出力を使うので、ツールの指示(286トークン)は掛からない。考えるのを切っているので(`thinking: disabled`)、出力は JSON 1つ |
+| 料理からのトークン数 | 入力 1,000、出力 1,500 | 推測。材料25件まで × 1件あたり約60。P3-2 で考えさせるかを決めたら見直す |
+| 余裕の倍率 | 2 | トークン数が推測なので、倍まで外れても予算に収まるようにした |
+| 予算の割り当て | 振り分け 10ドル、料理から 40ドル | 決めた値。API のクレジットはほかの用途と同じ残高から引かれるので、半分を残す |
+
+| 上限 | 1回の料金(推測) | 計算 | 入れる値 |
+|---|---|---|---|
+| `AI_APP_MONTHLY_LIMIT_CLASSIFY` | 500 × 0.10/100万 + 40 × 0.50/100万 = 0.00007ドル | 10 ÷ (0.00007 × 2) ≈ 71,000 | 50000(切り下げ) |
+| `AI_APP_MONTHLY_LIMIT_DISH` | 1,000 × 0.10/100万 + 1,500 × 0.50/100万 = 0.00085ドル | 40 ÷ (0.00085 × 2) ≈ 23,500 | 20000 |
+
+- 2つを使い切ったときの料金は、推測のトークン数で 50,000 × 0.00007 + 20,000 × 0.00085 = 約20.5ドル。トークン数が推測の4倍でも約82ドルで、100ドルに収まる。
+- 振り分けの 50,000 回は、グループごとの1日50回(§8.4)を毎日使い切るグループが約33あるときの量。
+- トークン数は推測のまま。本番で呼び始めたら Claude Console の Cost の画面で1回あたりを測り、この表の推測の行を実測に置き換えて、上限を計算し直す。
+- 料金表が変わったら単価の行を直す。
 
 ## 外部サービスの準備(ユーザーが行う)
 

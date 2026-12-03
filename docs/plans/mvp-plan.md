@@ -586,14 +586,43 @@ Google の資格情報がまだないので、2本の PR に分ける(2026-12-03
 
 **Files:** `db/schema.ts`(`ai_usage`)、`src/server/ai/client.ts`、`src/server/ai/classify.ts`、`src/server/ai/usage.ts`
 
-- [ ] `ai`・`@ai-sdk/anthropic`・`@ai-sdk/vue` を入れ、版を固定する。`generateText` + `Output.object` の書き方を公式で確かめる
-- [ ] 振り分け(設計 §8.1)。売り場はグループの名前の enum。8秒で打ち切る
-- [ ] `resolvePlacement` の3番目に差し込み、結果を `item_memory`(`ai`)に保存
-- [ ] 回数の数え方(設計 §8.4)。1つの `update ... where count < limit returning` で増やす。振り分けはグループの日次(50回)とアプリ全体の2行。どちらかで止まったら先に増やした行を戻す。戻すのは Anthropic の API のエラーのときだけ
-- [ ] 追加した本人にだけ「AIが判定」のトースト(F-5.4)
-- [ ] Anthropic の料金表で1回の料金を見積もり、`AI_APP_MONTHLY_LIMIT_DISH`・`AI_APP_MONTHLY_LIMIT_CLASSIFY` の値と式を [environments](../guidelines/environments.md) に書く
+- [x] `ai`・`@ai-sdk/anthropic` を入れ、版を固定する。`generateText` + `Output.object` の書き方を公式で確かめる。`@ai-sdk/vue` は P3-2 で入れる
+- [x] 振り分け(設計 §8.1)。売り場はグループの名前の enum。8秒で打ち切る
+- [x] `resolvePlacement` の3番目に差し込み、結果を `item_memory`(`ai`)に保存
+- [x] 回数の数え方(設計 §8.4)。1つの `update ... where count < limit returning` で増やす。振り分けはグループの日次(50回)とアプリ全体の2行。どちらかで止まったら先に増やした行を戻す。戻すのは Anthropic の API のエラーのときだけ
+- [ ] 追加した本人にだけ「AIが判定」のトースト(F-5.4)。P2-3 の画面の上に足す(下の「残したこと」)
+- [x] Anthropic の料金表で1回の料金を見積もり、`AI_APP_MONTHLY_LIMIT_DISH`・`AI_APP_MONTHLY_LIMIT_CLASSIFY` の値と式を [environments](../guidelines/environments.md#ai-の上限の値) に書く
 
 **確かめること:** 辞書に入れていない品目で AI が呼ばれ、2回目は呼ばれない。キーを外すと「その他」に入り、追加は止まらない。
+
+- [x] 確かめたこと(単体テスト、2026-12-03): AI は、モデルを `MockLanguageModelV4` に替えて試した(`src/server/classify.test.ts`)。
+  - 辞書にも覚えた品目にも無い品目では1回呼ばれ、`item_memory` に `source = ai`・`use_count = 1` で入る。同じ品目の2回目は呼ばれない。辞書の品目では呼ばれない。
+  - 送る中身には品目名と表示中の売り場名が入り、非表示の売り場とユーザー id は入らない。
+  - キーが無い・上限・API のエラー・時間切れ・一覧に無い売り場の返事のどれでも「その他」(`fallback`)になり、追加は通る。
+  - 回数が戻るのは API のエラーのときだけ。時間切れ(エラーが API のものでも)と検証の失敗では戻らない。時間切れの条件をコードから外すと、テストが落ちることも確かめた。
+  - AI を待つ間に人が `item_memory` を `user` で書いた行は、上書きしない。
+  - 回数(`src/server/ai/usage.test.ts`): 同じグループで60回を同時に呼ぶと、50回だけ通る。3グループで60回を同時に呼ぶと、アプリ全体の上限30で止まり、グループの日次の合計も30になる(断られた分が残らない)。JST の日が替わると、同じ月の行のまま1から数える。月が替わると、アプリ全体も新しい行で数える。
+- [x] 確かめたこと(`pnpm dev`、`ANTHROPIC_API_KEY` なし、2026-12-03): ログインしてグループをつくり、`POST /api/g/:groupId/items` で「ハンドソープ詰め替え」を足すと 200 で、`storeId: null`・`assignedBy: "fallback"` になる。「牛乳」は辞書どおりスーパーに入る。`ai_usage` は0行のまま(キーが無ければ数えない)。本物の Claude API はまだ呼んでいない。
+
+決めたこと:
+
+- **版:** `ai@7.0.187` と `@ai-sdk/anthropic@4.0.113`。最新の `ai@7.0.188` は公開から1日たっておらず、pnpm の `minimumReleaseAge` に掛かる。除外を足して入れるより、1つ前の版を選んだ。
+- **呼び方:** `generateText` + `Output.object`(`node_modules/ai/docs` の 7.0 の docs で確かめた)。`@ai-sdk/anthropic` は、Haiku 5.5 では `output_config.format` の構造化出力を使う。返事の形は `{ store: enum(["その他", ...表示中の売り場名]), quantity: 正の数(9999まで), unit: enum(UNITS) }`。`store` は売り場の id に戻し、「その他」は `storeId: null` にする。
+- **考えさせない:** Haiku 5.5 は既定で考え(adaptive)、effort の既定は high。振り分けは一覧から1つ選ぶだけなので、`thinking: { type: "disabled" }`、`effort: "low"` にした。出力のトークンと待ち時間を減らすため。
+- **送り直さない(`maxRetries: 0`):** 送り直すと料金は掛かるが、回数は1つのまま。8秒にも収まらない。
+- **打ち切り:** `AbortSignal.timeout(8000)` を自分で持ち、エラーが起きたときに打ち切ったかどうかを見る。AI SDK は、打ち切った後のエラーを API のエラーに包んで返すことがある。そのため、回数を戻すのは「API のエラーで、打ち切っていない」ときだけにした。
+- **キーが無いとき:** 回数を数えずに「その他」にする。数えると、キーの無い環境で回数だけが減るため。
+- **環境変数:** `ANTHROPIC_API_KEY` は任意。`AI_APP_MONTHLY_LIMIT_CLASSIFY`・`AI_APP_MONTHLY_LIMIT_DISH` は既定を0(呼ばない)にした。必須にすると、値を入れる前の push で `void deploy` が止まる。既定を計算した値にすると、キーだけを入れたとき、上限を確かめないまま AI が動く。0 なら、キーと上限の両方を入れたときだけ動く。DISH を使うのは P3-2 だが、`void secret put` は `env.ts` に無い名前を断るので、先に宣言した。
+- **数える文:** その月の行がまだ無いことがあるので、`update` ではなく `insert ... on conflict do update ... where 上限の条件 returning` の1文にした(`email_quota` と同じ形)。主キーが `(group_id, month)` なので、ほかのグループの行は書き換えない。グループの行では、日が替わったときの数え直しも同じ文に入れた。料理からで先に行ができると `classify_day` が null になるので、条件は `is not` で書いた。
+- **`item_memory` への保存:** `onConflictDoNothing` で入れる。AI を待つ間に同じ品目の行ができていたら(人が直した `user` の行を含む)、そのままにする。`use_count` は0で入れ、続く追加の batch が1にする。AI が「その他」を選んだときも覚える。もう一度呼んでも同じ答えになり、回数だけが減るため。
+- **テストから本物の API を呼ばない:** `vite.config.ts` の `test.setupFiles`(`src/server/testing/setup.ts`)が、全テストで `src/server/ai/client.ts` を差し替える。`.env` に本物のキーがあっても、`addItem` を通るテストは API を呼ばない。
+- **`ai_usage` と `deleteGroup`:** 外部キーが無いので、`deleteGroup` がそのグループの行も消す。`__app__` の行は残す。
+
+残したこと:
+
+- **「AIが判定」のトースト(F-5.4):** サーバーの側はできた。画面では、P2-3 の `src/client/list/state.ts` の `add()` が返す `done`(保存された品目)を見る。`saved.id === request.id` で `saved.assignedBy === "ai"` なら、「AIが判定:〈売り場名〉」を出す(`storeId` が null なら「その他」)。まとめた行(`saved.id !== request.id`)には前の追加の `assignedBy` が残っているので、出さない。出すのは追加した本人の画面だけで、live で届いたほかの人の追加では出さない(設計 §6.5)。
+- **まとめた行の売り場:** 前の追加が「その他」(`fallback`)のまま残っていて、2回目に AI が動いて同じ単位の行にまとまると、その行は「その他」に残る。`item_memory` には AI の売り場が入るので、次の追加からは正しい売り場に入る。残った行の売り場まで直すかは決めていない。
+- **料金の実測:** 本物の API はまだ呼んでいない。キーを入れて呼び始めたら、Claude Console の Cost の画面で1回あたりのトークン数を測り、[environments](../guidelines/environments.md#ai-の上限の値) の推測を置き換える。
 
 ### P3-2 料理から(F-6.1〜F-6.8)
 

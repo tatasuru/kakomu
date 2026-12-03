@@ -161,3 +161,21 @@ export const itemMemoryTable = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.groupId, table.nameKey] })],
 );
+
+/**
+ * AI の利用回数(設計 §8.4)。グループと JST の月で1行。アプリ全体の行は group_id = `__app__`。
+ * `__app__` の行があるので外部キーを付けない。グループを消すときは deleteGroup がそのグループの行も消す。
+ */
+export const aiUsageTable = sqliteTable(
+  "ai_usage",
+  {
+    groupId: text("group_id").notNull(),
+    month: text("month").notNull(),
+    dishCount: integer("dish_count").notNull(),
+    classifyCount: integer("classify_count").notNull(),
+    // 振り分けの日次の上限を数えている JST の日。料理からで先に行ができたときは null。
+    classifyDay: text("classify_day"),
+    classifyDayCount: integer("classify_day_count").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.groupId, table.month] })],
+);

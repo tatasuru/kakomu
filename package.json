@@ -13,8 +13,10 @@
     "postinstall": "void prepare && void prepare"
   },
   "dependencies": {
+    "@ai-sdk/anthropic": "4.0.113",
     "@fontsource-variable/noto-sans-jp": "5.3.1",
     "@fontsource/jost": "5.3.0",
+    "ai": "7.0.187",
     "better-auth": "1.7.29",
     "hono": "^4.11.9",
     "vue": "^3.5.30",

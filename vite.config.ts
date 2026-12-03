@@ -67,5 +67,9 @@ export default defineConfig({
       },
     ],
   },
+  test: {
+    // AI の client を全テストで差し替え、本物の Claude API を呼ばないようにする。
+    setupFiles: ["src/server/testing/setup.ts"],
+  },
   plugins: [voidPlugin(), voidVue(), tailwindcss()],
 });

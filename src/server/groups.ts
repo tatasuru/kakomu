@@ -1,5 +1,12 @@
 import { memberTable, organizationTable } from "@auth-schema";
-import { groupInviteTable, itemAddTable, itemMemoryTable, itemTable, storeTable } from "@schema";
+import {
+  aiUsageTable,
+  groupInviteTable,
+  itemAddTable,
+  itemMemoryTable,
+  itemTable,
+  storeTable,
+} from "@schema";
 import { APIError } from "better-auth/api";
 import { and, asc, count, db, desc, eq, sql } from "void/db";
 import { MAX_GROUPS_PER_USER } from "../shared/myGroups";
@@ -117,6 +124,7 @@ function isGroupLimitError(error: unknown): boolean {
 /**
  * グループとアプリの表の行を消す。外部キーの cascade に頼らず、子の表から消す(設計 §5.4)。
  * グループにぶら下がる表を足したら、ここにも足す。join_attempt はグループを持たないので消さない。
+ * ai_usage は外部キーが無いので、ここで消さないと残る。アプリ全体の行(`__app__`)は残す。
  */
 export async function deleteGroup(groupId: string): Promise<void> {
   await db.batch([
@@ -125,6 +133,7 @@ export async function deleteGroup(groupId: string): Promise<void> {
     db.delete(itemTable).where(eq(itemTable.groupId, groupId)),
     db.delete(storeTable).where(eq(storeTable.groupId, groupId)),
     db.delete(groupInviteTable).where(eq(groupInviteTable.groupId, groupId)),
+    db.delete(aiUsageTable).where(eq(aiUsageTable.groupId, groupId)),
     db.delete(memberTable).where(eq(memberTable.organizationId, groupId)),
     db.delete(organizationTable).where(eq(organizationTable.id, groupId)),
   ]);
