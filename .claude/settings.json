@@ -1,0 +1,92 @@
+{
+  "permissions": {
+    "allow": [
+      "WebFetch(domain:ja.vuejs.org)",
+      "WebFetch(domain:hono.dev)",
+      "WebFetch(domain:orm.drizzle.team)",
+      "WebFetch(domain:zod.dev)",
+      "WebFetch(domain:developers.cloudflare.com)",
+      "WebFetch(domain:www.better-auth.com)",
+      "WebFetch(domain:resend.com)",
+      "WebFetch(domain:ai-sdk.dev)",
+      "WebFetch(domain:tailwindcss.com)",
+      "WebFetch(domain:viteplus.dev)",
+      "WebFetch(domain:void.cloud)"
+    ],
+    "ask": [
+      "Bash(git push *)",
+      "Bash(*void deploy*)",
+      "Bash(*void db *--remote*)",
+      "Bash(*void db restore*)",
+      "Bash(*void secret *)",
+      "Bash(*void env *--remote*)",
+      "Bash(*void project rollback*)",
+      "Bash(*void project cancel*)",
+      "Bash(*void project link*)",
+      "Bash(*void domain *)",
+      "Bash(*void email *)",
+      "Bash(*void cloudflare login*)",
+      "Bash(*void auth login*)",
+      "Bash(*wrangler *)",
+      "Bash(*api.cloudflare.com*)",
+      "Bash(*api.resend.com*)",
+      "Bash(*api.anthropic.com*)",
+      "Edit(/scripts/claude-*.sh)",
+      "Edit(/.claude/settings.json)",
+      "Write(/scripts/claude-*.sh)",
+      "Write(/.claude/settings.json)"
+    ],
+    "deny": [
+      "Bash(*void platform *)",
+      "Bash(*security find-generic-password*)",
+      "Bash(*security find-internet-password*)",
+      "Bash(*security dump-keychain*)",
+      "mcp__claude_ai_Cloudflare_Developer_Platform__d1_database_create",
+      "mcp__claude_ai_Cloudflare_Developer_Platform__d1_database_delete",
+      "mcp__claude_ai_Cloudflare_Developer_Platform__d1_database_query",
+      "mcp__claude_ai_Cloudflare_Developer_Platform__r2_bucket_create",
+      "mcp__claude_ai_Cloudflare_Developer_Platform__r2_bucket_delete",
+      "mcp__claude_ai_Cloudflare_Developer_Platform__kv_namespace_create",
+      "mcp__claude_ai_Cloudflare_Developer_Platform__kv_namespace_delete",
+      "mcp__claude_ai_Cloudflare_Developer_Platform__kv_namespace_update",
+      "mcp__claude_ai_Cloudflare_Developer_Platform__hyperdrive_config_delete",
+      "mcp__claude_ai_Cloudflare_Developer_Platform__hyperdrive_config_edit",
+      "Edit(/.void/**)",
+      "Write(/.void/**)",
+      "Edit(/db/migrations/meta/**)",
+      "Write(/db/migrations/meta/**)",
+      "Read(/**/.env)",
+      "Read(/**/.env.local)",
+      "Read(/**/.env.*.local)",
+      "Read(/**/.env.development)",
+      "Read(/**/.env.production)",
+      "Read(/**/.env.staging)",
+      "Read(/**/.dev.vars*)"
+    ]
+  },
+  "hooks": {
+    "PostToolUse": [
+      {
+        "matcher": "Edit|Write",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/claude-post-edit.sh\"",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "bash \"$CLAUDE_PROJECT_DIR/scripts/claude-stop-check.sh\"",
+            "timeout": 300
+          }
+        ]
+      }
+    ]
+  }
+}
