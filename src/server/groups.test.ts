@@ -1,10 +1,12 @@
 import { memberTable, organizationTable } from "@auth-schema";
-import { groupInviteTable, storeTable } from "@schema";
+import { groupInviteTable, itemAddTable, itemMemoryTable, itemTable, storeTable } from "@schema";
 import { APIError } from "better-auth/api";
 import { asc, db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createGroup, deleteGroup, homeGroupId, myGroups } from "./groups";
 import { currentInvite } from "./invites";
+import { addItem } from "./addItem";
+import { updateItem } from "./items";
 import type { CreateGroupInput } from "./groups";
 import { insertGroup, insertMember, insertUser, resetGroupRows } from "./testing/groupRows";
 
@@ -110,6 +112,14 @@ describe("deleteGroup", () => {
     await insertGroup("kept", "other");
     await currentInvite("new-1", "tatsu", NOW);
     await currentInvite("kept", "other", NOW);
+    for (const [groupId, userId] of [
+      ["new-1", "tatsu"],
+      ["kept", "other"],
+    ] as const) {
+      const id = crypto.randomUUID();
+      await addItem({ groupId, userId, request: { id, name: "牛乳" }, now: NOW });
+      await updateItem({ groupId, userId, itemId: id, change: { storeId: null }, now: NOW });
+    }
 
     await deleteGroup("new-1");
 
@@ -117,6 +127,11 @@ describe("deleteGroup", () => {
     expect(await db.select().from(storeTable)).toEqual([]);
     const invites = await db.select({ groupId: groupInviteTable.groupId }).from(groupInviteTable);
     expect(invites).toEqual([{ groupId: "kept" }]);
+    for (const table of [itemTable, itemAddTable, itemMemoryTable]) {
+      expect(await db.select({ groupId: table.groupId }).from(table)).toEqual([
+        { groupId: "kept" },
+      ]);
+    }
     expect(
       await db.select().from(memberTable).where(eq(memberTable.organizationId, "new-1")),
     ).toEqual([]);

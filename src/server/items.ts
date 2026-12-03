@@ -1,0 +1,217 @@
+import { itemMemoryTable, itemTable, storeTable } from "@schema";
+import { and, asc, db, desc, eq, exists, gte, isNull, sql } from "void/db";
+import type { Item, ItemMemory } from "../shared/items";
+import type { UpdateItemRequest } from "../shared/schemas";
+import { jstDayStart } from "../shared/time";
+
+/** API が返す品目の列。group_id は URL で決まるので返さない。 */
+export const ITEM_COLUMNS = {
+  id: itemTable.id,
+  name: itemTable.name,
+  nameKey: itemTable.nameKey,
+  quantity: itemTable.quantity,
+  unit: itemTable.unit,
+  storeId: itemTable.storeId,
+  status: itemTable.status,
+  dishName: itemTable.dishName,
+  assignedBy: itemTable.assignedBy,
+  addedBy: itemTable.addedBy,
+  addedAt: itemTable.addedAt,
+  purchasedBy: itemTable.purchasedBy,
+  purchasedAt: itemTable.purchasedAt,
+  deletedAt: itemTable.deletedAt,
+  updatedAt: itemTable.updatedAt,
+};
+
+/** そのグループの、その id の品目。どのクエリも id だけで引かない(設計 §6.6)。 */
+const ofGroup = (groupId: string, itemId: string) =>
+  and(eq(itemTable.groupId, groupId), eq(itemTable.id, itemId));
+
+/**
+ * リストの画面に出す品目と覚えた品目(設計 §5.3・§6.7)。品目は、買うもの全部(追加した順)と、
+ * 今日(JST)買ったもの(新しい順)。消した行は出さない。
+ */
+export async function listItems(
+  groupId: string,
+  now: number,
+): Promise<{ items: Array<Item>; memory: Array<ItemMemory> }> {
+  const notDeleted = and(eq(itemTable.groupId, groupId), isNull(itemTable.deletedAt));
+  const [toBuy, purchased, memory] = await Promise.all([
+    db
+      .select(ITEM_COLUMNS)
+      .from(itemTable)
+      .where(and(notDeleted, eq(itemTable.status, "to_buy")))
+      .orderBy(asc(itemTable.addedAt), asc(itemTable.id)),
+    db
+      .select(ITEM_COLUMNS)
+      .from(itemTable)
+      .where(
+        and(
+          notDeleted,
+          eq(itemTable.status, "purchased"),
+          gte(itemTable.purchasedAt, jstDayStart(now)),
+        ),
+      )
+      .orderBy(desc(itemTable.purchasedAt), asc(itemTable.id)),
+    db
+      .select({
+        nameKey: itemMemoryTable.nameKey,
+        displayName: itemMemoryTable.displayName,
+        storeId: itemMemoryTable.storeId,
+        quantity: itemMemoryTable.quantity,
+        unit: itemMemoryTable.unit,
+        source: itemMemoryTable.source,
+        useCount: itemMemoryTable.useCount,
+        lastUsedAt: itemMemoryTable.lastUsedAt,
+      })
+      .from(itemMemoryTable)
+      .where(eq(itemMemoryTable.groupId, groupId)),
+  ]);
+  return { items: [...toBuy, ...purchased], memory };
+}
+
+export type ItemResult = { ok: true; item: Item } | { ok: false; reason: ItemError };
+
+type ItemError = "not_found" | "unknown_store" | "id_conflict";
+
+/** 品目の操作を断ったときの状態コードと文言。 */
+export const ITEM_ERRORS = {
+  not_found: { status: 404, message: "品目が見つかりません。画面を読み込み直してください。" },
+  unknown_store: {
+    status: 404,
+    message: "売り場が見つかりません。画面を読み込み直してください。",
+  },
+  id_conflict: { status: 409, message: "追加できませんでした。もう一度追加してください。" },
+} as const satisfies Record<ItemError, { status: 404 | 409; message: string }>;
+
+export type UpdateItemInput = {
+  groupId: string;
+  userId: string;
+  itemId: string;
+  change: UpdateItemRequest;
+  now: number;
+};
+
+/**
+ * 品目の状態・売り場・数量のどれか1つを変える(設計 §6.6)。消した品目は変えない。
+ * 売り場・数量を変えたら、覚えた品目のその値を人が決めたもの(source = user)で上書きする(F-5.5)。
+ * 売り場は同じグループのものだけ。更新の SQL でも確かめ、確かめた後に消された売り場を指さない。
+ */
+export async function updateItem({
+  groupId,
+  userId,
+  itemId,
+  change,
+  now,
+}: UpdateItemInput): Promise<ItemResult> {
+  const target = and(ofGroup(groupId, itemId), isNull(itemTable.deletedAt));
+
+  if ("status" in change) {
+    const purchased = change.status === "purchased";
+    const [item] = await db
+      .update(itemTable)
+      .set({
+        status: change.status,
+        purchasedBy: purchased ? userId : null,
+        purchasedAt: purchased ? now : null,
+        updatedAt: now,
+      })
+      .where(target)
+      .returning(ITEM_COLUMNS);
+    return item ? { ok: true, item } : { ok: false, reason: "not_found" };
+  }
+
+  let where = target;
+  let remembered: Partial<typeof itemMemoryTable.$inferInsert>;
+  if ("storeId" in change) {
+    const { storeId } = change;
+    if (storeId !== null) {
+      const inGroup = and(eq(storeTable.id, storeId), eq(storeTable.groupId, groupId));
+      const [store] = await db.select({ id: storeTable.id }).from(storeTable).where(inGroup);
+      if (!store) {
+        return { ok: false, reason: "unknown_store" };
+      }
+      where = and(target, exists(db.select({ id: storeTable.id }).from(storeTable).where(inGroup)));
+    }
+    remembered = { storeId };
+  } else {
+    remembered = { quantity: change.quantity, unit: change.unit };
+  }
+
+  const [rows] = await db.batch([
+    db
+      .update(itemTable)
+      .set({ ...remembered, ...("storeId" in change && { assignedBy: "user" }), updatedAt: now })
+      .where(where)
+      .returning(ITEM_COLUMNS),
+    db
+      .insert(itemMemoryTable)
+      .select(
+        db
+          .select({
+            groupId: itemTable.groupId,
+            nameKey: itemTable.nameKey,
+            displayName: itemTable.name,
+            storeId: itemTable.storeId,
+            quantity: itemTable.quantity,
+            unit: itemTable.unit,
+            source: sql<"user">`'user'`.as("source"),
+            useCount: sql<number>`1`.as("use_count"),
+            lastUsedAt: sql<number>`${now}`.as("last_used_at"),
+          })
+          .from(itemTable)
+          .where(where),
+      )
+      .onConflictDoUpdate({
+        target: [itemMemoryTable.groupId, itemMemoryTable.nameKey],
+        set: { ...remembered, source: "user" },
+      }),
+  ]);
+  const [item] = rows;
+  return item ? { ok: true, item } : { ok: false, reason: "not_found" };
+}
+
+/** 品目を消す(F-3.9)。行は残して deleted_at を入れ、restoreItem で戻せるようにする。2回目も同じ行を返す。 */
+export async function deleteItem(
+  groupId: string,
+  itemId: string,
+  now: number,
+): Promise<ItemResult> {
+  const [item] = await db
+    .update(itemTable)
+    .set({ deletedAt: sql`coalesce(${itemTable.deletedAt}, ${now})`, updatedAt: now })
+    .where(ofGroup(groupId, itemId))
+    .returning(ITEM_COLUMNS);
+  return item ? { ok: true, item } : { ok: false, reason: "not_found" };
+}
+
+/** 消した品目を戻す(F-3.7 の取り消し)。 */
+export async function restoreItem(
+  groupId: string,
+  itemId: string,
+  now: number,
+): Promise<ItemResult> {
+  const [item] = await db
+    .update(itemTable)
+    .set({ deletedAt: null, updatedAt: now })
+    .where(ofGroup(groupId, itemId))
+    .returning(ITEM_COLUMNS);
+  return item ? { ok: true, item } : { ok: false, reason: "not_found" };
+}
+
+/**
+ * 売り場を消す batch に入れる文。その売り場の品目と覚えた品目を「その他」(store_id = null)にする。
+ * 売り場の行を消す文より前に置く。外部キーの set null に頼らない(database-rules)。
+ */
+export function detachStore(groupId: string, storeId: string, now: number) {
+  return [
+    db
+      .update(itemTable)
+      .set({ storeId: null, updatedAt: now })
+      .where(and(eq(itemTable.groupId, groupId), eq(itemTable.storeId, storeId))),
+    db
+      .update(itemMemoryTable)
+      .set({ storeId: null })
+      .where(and(eq(itemMemoryTable.groupId, groupId), eq(itemMemoryTable.storeId, storeId))),
+  ] as const;
+}
