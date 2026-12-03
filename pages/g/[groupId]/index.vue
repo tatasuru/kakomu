@@ -157,8 +157,15 @@ onBeforeUnmount(() => clearTimeout(highlightTimer));
 
 /** 品目を足す。保存された品目(失敗したら undefined)を待てるよう返す。 */
 function add(request: AddItemRequest) {
-  const { prediction, undo, done } = list.add(request);
+  const added = list.add(request);
+  const { prediction, done } = added;
   const { row, merged } = prediction;
+  // AI の返事より先に取り消したら、返事が来ても知らせない。取り消した行の売り場を伝えることになるため。
+  let undone = false;
+  const undo = () => {
+    undone = true;
+    added.undo();
+  };
   tab.value = "to-buy";
   highlight(row.id);
   const shown = toast(
@@ -171,7 +178,7 @@ function add(request: AddItemRequest) {
   // 追加のトーストがまだ出ていれば、そのリボンの文言だけを言い換える。出し直すとリボンが2枚重なる。
   void done.then((saved) => {
     const message = aiPlacementMessage(request.id, saved, props.stores);
-    if (message && saved) {
+    if (message && saved && !undone) {
       updateToast(shown, message, undoAction(undo));
       highlight(saved.id);
     }
