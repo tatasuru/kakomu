@@ -196,3 +196,9 @@
 [data-sidebar] {
   view-transition-name: sidebar;
 }
+
+/* 切り替えの間、名前を付けた部分はシートやポップオーバー(最上位の層)よりも上に描かれる。
+   開いている間に移ると、タブだけがシートの上に一瞬出る。開いている間は名前を外し、ページの一部として描く。 */
+html:has(dialog[open], :popover-open) :is([data-tabbar], [data-sidebar]) {
+  view-transition-name: none;
+}

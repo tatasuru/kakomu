@@ -81,8 +81,9 @@ onMounted(() => {
       forgetPages();
     },
     // 読み直した品目は watch で list に入る。その後に、読み直す間に届いた通知を当てる。
+    // 同じ画面のデータを替えるだけなので、ページの切り替えの動き(View Transition)は付けない。
     reload: async () => {
-      await router.refresh();
+      await router.refresh({ viewTransition: false });
       await nextTick();
     },
     stale: Date.now() - props.loadedAt > STALE_AFTER_MS,
