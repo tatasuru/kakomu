@@ -81,6 +81,8 @@ onBeforeUnmount(() => {
 
 <!-- 色は navy の1色(黒と白は使わない、縞だと進み具合が分かりにくい。ユーザーの判断、2026-12-04)。帯と地の色のうち、
      cream・turquoise・pink の上で最も見える。navy の帯の画面(店・メンバー)では帯に溶ける。
+     動いていないときは opacity ではなく display:none にする。ホーム画面から開いた iOS は、読み込んだときに画面の上の端にある
+     左右いっぱいの fixed の要素からステータスバーの色を取る。透明のバーがそこにあると、AppHeader の黒い帯ではなく地の色になる。
      読み上げには出さない(Link が aria-current で知らせる)。prefers-reduced-motion のときは app.css が transition を
      止めるので、伸びずに段で進む。 -->
 <template>
@@ -88,7 +90,7 @@ onBeforeUnmount(() => {
     aria-hidden="true"
     class="pointer-events-none fixed inset-x-0 top-inset-top z-30 h-[3px] bg-navy"
     :class="{
-      'opacity-0': phase === 'idle',
+      hidden: phase === 'idle',
       'transition-[clip-path] duration-200 ease-out': phase === 'running',
       'opacity-0 transition-[clip-path,opacity] duration-200 [transition-delay:0ms,200ms]':
         phase === 'finishing',
