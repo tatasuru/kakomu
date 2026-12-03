@@ -2,6 +2,7 @@ import { emailQuotaTable, loginCodeSendTable } from "@schema";
 import { db, eq, sql } from "void/db";
 import { jstDay } from "../shared/time";
 import { sendLoginCodeEmail } from "./email";
+import { sha256Hex } from "./sha256";
 
 // 送りすぎの上限(設計 §4.1)。どれも出典のある数値ではない。
 /** 同じ IP から、この時間のうちに送れる数。家族が同じ回線から続けて送ると2人目が待つので、P1-1 で見直す。 */
@@ -139,9 +140,4 @@ async function releaseDailySend(day: string): Promise<void> {
     .update(q)
     .set({ sentCount: sql`${q.sentCount} - 1` })
     .where(eq(q.day, day));
-}
-
-async function sha256Hex(value: string): Promise<string> {
-  const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(value));
-  return Array.from(new Uint8Array(digest), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }

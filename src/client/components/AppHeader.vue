@@ -14,7 +14,8 @@ const props = defineProps<{
   bandTitle: string;
   /** 和文の見出し。画面の h1 になる。 */
   title: string;
-  back?: { href: Href; label: string };
+  /** 戻るボタン。href があればリンク、無ければ onClick を呼ぶボタン(同じページの中で戻るとき)。 */
+  back?: { href: Href; label: string } | { label: string; onClick: () => void };
 }>();
 
 // 帯の色と、帯の上の文字の色(screen-rules §0.4)。pink の上の白は英字の大見出しだけ。
@@ -144,7 +145,8 @@ const belowSafeArea = (px: number) => `calc(env(safe-area-inset-top) + ${px}px)`
           :style="shift && { translate: `0 ${belowSafeArea(shift.back)}` }"
           class="pointer-events-auto mb-3 self-start transition-transform duration-300 ease-out will-change-transform"
         >
-          <AppButton variant="back" :href="back.href" :label="back.label" />
+          <AppButton v-if="'href' in back" variant="back" :href="back.href" :label="back.label" />
+          <AppButton v-else variant="back" :label="back.label" @click="back.onClick" />
         </div>
         <span
           ref="bandTitleEl"

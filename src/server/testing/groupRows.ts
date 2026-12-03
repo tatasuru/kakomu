@@ -1,6 +1,9 @@
 import { memberTable, organizationTable, userTable } from "@auth-schema";
 import {
   aiUsageTable,
+  aiUserUsageTable,
+  dishCacheTable,
+  dishLogTable,
   groupInviteTable,
   itemAddTable,
   itemMemoryTable,
@@ -55,6 +58,9 @@ export async function resetGroupRows(
   userIds: ReadonlyArray<string> = ["tatsu", "other"],
 ): Promise<void> {
   await db.delete(aiUsageTable);
+  await db.delete(aiUserUsageTable);
+  await db.delete(dishCacheTable);
+  await db.delete(dishLogTable);
   await db.delete(itemAddTable);
   await db.delete(itemMemoryTable);
   await db.delete(itemTable);

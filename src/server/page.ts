@@ -7,6 +7,8 @@ import { routeUrl } from "void/routes";
 import { MAX_GROUPS_PER_USER } from "../shared/myGroups";
 import { loginPath, safeRedirect } from "../shared/redirect";
 import { findMember } from "./access";
+import { DISH_GROUP_MONTHLY_LIMIT, dishRemaining } from "./ai/usage";
+import { recentDishes, recentPurchases } from "./dish";
 import { countMyGroups, groupName, groupWithMembers, homeGroupId, myGroups } from "./groups";
 import { currentInvite } from "./invites";
 import { listItems, purchaseCounts } from "./items";
@@ -63,6 +65,27 @@ export const listPageLoader = defineHandler(pageHeaders, async (c) => {
     purchaseCounts(groupId, now),
   ]);
   return { stores, items, memory, purchases };
+});
+
+/**
+ * 料理から(B2・B3・D2)の loader。AI に渡す表示中の売り場(並べる順)、最近つくった料理(F-6.7)、
+ * 最近買った品目(F-6.3)、今月の残りの回数(F-6.8)を返す。
+ */
+export const dishPageLoader = defineHandler(pageHeaders, async (c) => {
+  const { user, groupId } = await loadGroupPage(c);
+  const now = Date.now();
+  const [stores, dishes, purchases, remaining] = await Promise.all([
+    listStores(groupId),
+    recentDishes(groupId),
+    recentPurchases(groupId, now),
+    dishRemaining(groupId, user.id, now),
+  ]);
+  return {
+    stores: stores.filter((store) => store.visible).map(({ id, name }) => ({ id, name })),
+    recentDishes: dishes,
+    recentPurchases: purchases,
+    quota: { remaining, limit: DISH_GROUP_MONTHLY_LIMIT },
+  };
 });
 
 /** 売り場の編集(C5・E5)の loader。グループの名前と、並べる順の売り場を返す。 */

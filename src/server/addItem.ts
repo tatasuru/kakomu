@@ -143,9 +143,10 @@ export async function addItem({
   return added ? { ok: true, item: added } : { ok: false, reason: "id_conflict" };
 }
 
-function isPrimaryKeyConflict(error: unknown): boolean {
+/** 主キーの衝突か。画面がつくった id の行(品目・追加の要求・料理からの要求)が、もうあるとき。 */
+export function isPrimaryKeyConflict(error: unknown): boolean {
   for (let e = error; e instanceof Error; e = e.cause) {
-    if (/UNIQUE constraint failed: item(_add)?\.id/.test(e.message)) {
+    if (/UNIQUE constraint failed: (item|item_add|dish_log)\.id/.test(e.message)) {
       return true;
     }
   }
