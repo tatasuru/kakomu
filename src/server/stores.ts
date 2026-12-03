@@ -3,6 +3,7 @@ import { storeTable } from "@schema";
 import { and, asc, db, eq, inArray, sql } from "void/db";
 import type { SaveStoresRequest } from "../shared/schemas";
 import { MAX_STORES, storeKindOfName } from "../shared/stores";
+import { detachStores } from "./items";
 
 export type Store = { id: string; name: string; visible: boolean };
 
@@ -53,9 +54,6 @@ export async function saveStores(
   const added = stores.flatMap((store, position) =>
     store.id === undefined ? [{ ...store, position }] : [],
   );
-  // P2-2: 消す売り場を指す item と item_memory の store_id を null にする文を、batch の deleted の前に足す
-  // (品目は「その他」に移る)。D1 は外部キーを効かせるので、item が残っていると delete が断られる。
-  // cascade には頼らない(deleteGroup と同じ)。
   // deletedIds が空なら、inArray は false になり、何も消さない。
   const deleted = db
     .delete(storeTable)
@@ -117,7 +115,13 @@ export async function saveStores(
   );
 
   try {
-    await db.batch([deleted, ...statements, keepVisible]);
+    // 消す売り場の品目と覚えた品目は「その他」に移す。delete より前に置く(D1 は外部キーを効かせる)。
+    await db.batch([
+      ...detachStores(groupId, deletedIds, now),
+      deleted,
+      ...statements,
+      keepVisible,
+    ]);
   } catch (error) {
     const reason = constraintReason(error);
     if (reason) {

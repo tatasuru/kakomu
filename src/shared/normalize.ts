@@ -1,4 +1,5 @@
 import { DICTIONARY } from "../dictionary/data";
+import type { DictionaryEntry } from "../dictionary/data";
 
 /** カタカナ(ァ〜ヶ、ヽヾ)とひらがなのコードポイントの差。 */
 const KATAKANA_TO_HIRAGANA = 0x60;
@@ -30,4 +31,14 @@ const DICTIONARY_KEYS: ReadonlyMap<string, string> = new Map(
 export function nameKey(name: string): string {
   const folded = foldName(name);
   return DICTIONARY_KEYS.get(folded) ?? folded;
+}
+
+/** 見出しの nameKey から、辞書の1品へ。 */
+const DICTIONARY_ENTRIES: ReadonlyMap<string, DictionaryEntry> = new Map(
+  DICTIONARY.map((entry) => [foldName(entry.name), entry] as const),
+);
+
+/** nameKey が辞書の品目なら、その1品(設計 §6.3)。別の書き方は nameKey が見出しのキーにそろえてある。 */
+export function dictionaryEntry(key: string): DictionaryEntry | undefined {
+  return DICTIONARY_ENTRIES.get(key);
 }

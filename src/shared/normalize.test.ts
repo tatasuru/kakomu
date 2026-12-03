@@ -1,5 +1,5 @@
 import { describe, expect, it, test } from "vite-plus/test";
-import { nameKey } from "./normalize";
+import { dictionaryEntry, nameKey } from "./normalize";
 
 describe("nameKey: 表記の違いをそろえる", () => {
   test.each([
@@ -41,5 +41,15 @@ describe("nameKey: 辞書の見出しに置き換える", () => {
 
   it("辞書に無い漢字の品目は、ひらがなで打つと別になる(設計 §6.2 で受け入れたこと)", () => {
     expect(nameKey("ていしぼうにゅう")).not.toBe(nameKey("低脂肪乳"));
+  });
+});
+
+describe("dictionaryEntry", () => {
+  it("nameKey から辞書の1品を引く。別の書き方も同じ品になる", () => {
+    expect(dictionaryEntry(nameKey("ミルク"))?.name).toBe("牛乳");
+  });
+
+  it("辞書に無い品目は undefined", () => {
+    expect(dictionaryEntry(nameKey("低脂肪乳"))).toBeUndefined();
   });
 });

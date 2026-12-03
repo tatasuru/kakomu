@@ -213,7 +213,7 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 | name_key | text | 正規化した名前(§6.2)。同じ品目の判定に使う |
 | quantity | real | 0 より大きい。小数は0.5刻みまで(kg・L のため) |
 | unit | text | 単位(§6.4)。空文字は「なし」 |
-| store_id | text null FK → store.id | null は「その他」 |
+| store_id | text null FK → store.id(set null) | null は「その他」 |
 | status | text | `to_buy` / `purchased` |
 | dish_name | text null | 「肉じゃが用」の料理名(F-6.6) |
 | assigned_by | text | 売り場を決めたもの。`memory` / `dictionary` / `ai` / `user` / `fallback` |
@@ -228,6 +228,18 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 
 - 削除した行は、30日後に定期処理(`crons/purge.ts`、1日1回)で物理削除する。
 - 購入済みの行は消さない。履歴(F-7.1)はこの行から出す。
+- 売り場を消すときは、その売り場の品目の `store_id` を、売り場を消すのと同じ `db.batch` で null(「その他」)にする。文は `src/server/items.ts` の `detachStores` が返す。外部キーの set null には頼らない。
+
+**item_add**(追加の要求。§6.6)
+
+| 列 | 型 | 内容 |
+|---|---|---|
+| id | text PK | 画面がつくった追加の id |
+| group_id | text FK(cascade) | |
+| item_id | text FK → item.id(cascade) | その追加が入った品目。新しい行をつくった追加は `id` と同じ、まとめた追加(F-4.4)はまとめた先の行 |
+| created_at | integer | |
+
+- 送り直された追加を見分けるために持つ。まとめた追加は品目の行に id が残らないため、この表が無いと、送り直しで数を二重に足してしまう。
 
 **item_memory**(覚えた品目。F-5.3・F-5.5)
 
@@ -236,11 +248,11 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 | group_id | text FK(cascade) | 主キーの1つ目 |
 | name_key | text | 主キーの2つ目 |
 | display_name | text | 候補に出す名前(最後に使った入力どおりの名前) |
-| store_id | text null FK(set null) | |
+| store_id | text null FK(set null) | 売り場を消すと、品目と同じ batch で null(「その他」)にする(`detachStores`)。行は消さず、数・単位・回数を残す |
 | quantity | real | 既定の数 |
 | unit | text | 既定の単位 |
 | source | text | `ai` / `user`。`user` の行は AI の結果で上書きしない(F-5.5) |
-| use_count | integer | 追加した回数。「よく買うもの」の並びに使う |
+| use_count | integer | 追加した回数。「よく買うもの」の並びに使う。行があるときだけ、追加のたびに足す |
 | last_used_at | integer | |
 
 **dish_log**(つくった料理。F-6.7・F-7.3)
@@ -337,7 +349,7 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 ### 5.4 抜けた人・消したグループ
 
 - メンバーを外す・抜けるとき: `member` の行だけを消す。`item.added_by` などの記録は残す。画面は、`added_by` の人がもう `member` にいなければ「抜けたメンバー」と出す。
-- グループを消すとき: `src/server/groups.ts` の `deleteGroup` が、アプリの表(`store`・`group_invite`)→ `member` → `organization` の順に、1つの `db.batch` で消す。外部キーの cascade だけに頼らない。グループにぶら下がる表を足したら、`deleteGroup` にも足す。`join_attempt` はグループを持たないので残す。
+- グループを消すとき: `src/server/groups.ts` の `deleteGroup` が、アプリの表(`item_add`・`item_memory`・`item`・`store`・`group_invite`)→ `member` → `organization` の順に、1つの `db.batch` で消す。外部キーの cascade だけに頼らない。グループにぶら下がる表を足したら、`deleteGroup` にも足す。`join_attempt` はグループを持たないので残す。
 - アカウントの削除は MVP で作らない(要件にない)。
 
 ## 6. 買い物リスト
@@ -411,9 +423,10 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 | 数量の変更(F-4.5) | 同上 `{ quantity, unit }` | 前の値 |
 | 削除(F-3.9) | `DELETE /api/g/:groupId/items/:id`(`deleted_at` を入れる) | `POST .../items/:id/restore` |
 
-- 追加の id は画面がつくる(`crypto.randomUUID()`)。通信が切れて送り直しても、同じ id なら2つにならない(サーバーは id が既にあれば、その行を返す)。
-  - 既にあるかは `where id = ? and group_id = ?` で探す。見つかればその行を返す。
-  - 見つからずに insert が主キーで衝突したら、ほかのグループに同じ id がある。行を返さずに 409 にする。
+- 追加の id は画面がつくる(`crypto.randomUUID()`)。通信が切れて送り直しても、同じ id なら2つにならず、数も二重に足さない(サーバーは id が既にあれば、その品目を返す)。
+  - 追加の id は `item_add` に残す(§5.1)。既にあるかは `item_add` を `id` と `group_id` で引き、見つかればその品目を返す。
+  - 見つからなければ、まとめ(F-4.4)・新しい行・`item_add` の行を1つの `db.batch` で書く。まとめる先があるかは SQL の条件で決めるので、同じ品目が同時に追加されても行は1つになる。
+  - batch が `item_add` か `item` の主キーで衝突したら、もう一度 `item_add` を引く。同じ要求が同時に入っていればその品目を返し、無ければほかのグループに同じ id がある。行を返さずに 409 にする。
   - `onConflictDoUpdate({ target: item.id })` や `INSERT OR REPLACE` は使わない。ほかのグループの行を上書きしてしまうため。
 - **画面から受け取る値を絞る。** 品目の API の入力は Zod の `.strict()` で、上の表の値だけを受け取る。`groupId` は URL の値(`requireMember` を通したもの)、`addedBy`・`purchasedBy`・`purchasedAt`・`updatedAt`・`assignedBy` はサーバーが入れる。買うものに戻した操作の取り消し(上の表)で「買った人と時刻を入れ直す」ときも、サーバーが操作した人と今の時刻を入れる。
 - **`storeId` は同じグループの売り場か確かめる。** 外部キーは売り場があるかしか見ないので、ほかのグループの売り場の id でも通ってしまう。更新の SQL に `exists (select 1 from store where id = ? and group_id = ?)` を入れるか、先に引いて無ければ 404 にする。`item_memory.store_id` を書くときも同じ。
@@ -447,7 +460,7 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 
 ### 7.2 流す内容
 
-品目を変えた API が、保存の後に次を publish する。void/live は D1 を見張っていないので、publish を呼ばない書き換えは、ほかの人の画面に出ない。書き忘れを防ぐため、publish は各ハンドラではなく `src/server/items.ts` の書き込み関数の中で呼び、ハンドラから `item` 表を直接書かない。
+品目を変えた API が、保存の後に次を publish する。void/live は D1 を見張っていないので、publish を呼ばない書き換えは、ほかの人の画面に出ない。書き忘れを防ぐため、publish は各ハンドラではなく `src/server/items.ts`・`addItem.ts` の書き込み関数の中で呼び、ハンドラから `item` 表を直接書かない。
 
 ```ts
 { type: "items", items: ItemRow[], actorId: string, mutationId: string }
