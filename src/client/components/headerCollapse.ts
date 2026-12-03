@@ -36,6 +36,8 @@ export function collapsedShift(layout: HeaderLayout) {
     bandTitle: SPACE_3 - bandTitle.top,
     title: SPACE_3 + bandTitle.height * COMPACT_SCALE + gap - title.top,
     back: back ? SPACE_3 + (titlesHeight - back.height) / 2 - back.top : 0,
+    // 縮んだ帯で、見出しの2行の縦の中央(帯の上端から)。右端のだんごのマークをここにそろえる。
+    middle: SPACE_3 + titlesHeight / 2,
     // 帯の地は高さを変えず、下端が見出しの下 space-3 に来るまで上へずらす。
     band: SPACE_3 + titlesHeight + SPACE_3 - layout.height,
   };
