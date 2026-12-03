@@ -17,6 +17,11 @@ export default defineConfig({
   // void deploy は無くても package.json から kakomu を導くので、デプロイ先は変わらない。
   cloudflare: {
     name: "kakomu",
+    // 公開の設定は書いておく。書かないと void deploy は今の Worker の値を引き継ごうとし、
+    // 今の版から値を読めないと「dashboard-managed routes or visibility」で止まる。値はダッシュボードと同じ。
+    workers_dev: true,
+    preview_urls: true,
+    routes: [],
   },
   worker: {
     compatibility_date: "2026-02-24",

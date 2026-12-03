@@ -1,12 +1,18 @@
 {
   "version": 1,
   "source": {
-    "name": "kakomu"
+    "name": "kakomu",
+    "workers_dev": true,
+    "preview_urls": true,
+    "routes": []
   },
   "resolved": {
+    "name": "kakomu",
     "account_id": "f929e35602bad2273bc2b9e30380eef2",
     "compatibility_date": "2026-02-24",
-    "name": "kakomu"
+    "workers_dev": true,
+    "preview_urls": true,
+    "routes": []
   },
-  "text": "{\n  \"account_id\": \"f929e35602bad2273bc2b9e30380eef2\",\n  \"compatibility_date\": \"2026-02-24\",\n  \"name\": \"kakomu\"\n}\n"
+  "text": "{\n  \"name\": \"kakomu\",\n  \"account_id\": \"f929e35602bad2273bc2b9e30380eef2\",\n  \"compatibility_date\": \"2026-02-24\",\n  \"workers_dev\": true,\n  \"preview_urls\": true,\n  \"routes\": []\n}\n"
 }
