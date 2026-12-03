@@ -52,10 +52,11 @@ tests/                  # テスト(routes/ と pages/ に置くとルートに�
 
 - 認証は `void/auth`(Better Auth 1.7 系)。プラグインは `auth.ts` の `defineAuth` で足す。経緯は [ADR 0001](../adr/0001-use-void-auth.md)。
 - グループは Better Auth の organization。役割は `owner` と `member` だけ。
-- グループの操作(つくる・参加・メンバーの追加と削除・役割の変更・削除)は自前の API だけを通す。organization プラグインがブラウザに開くエンドポイントのうち、自前で包むものは `disabledPaths` で閉じる([mvp-design §4.2](../specs/mvp-design.md#42-グループorganization))。
+- グループの操作(つくる・参加・メンバーの追加と削除・役割の変更・削除)は自前の API だけを通す。Better Auth の `/api/auth/*` は許可リストで開け、リストにないパスは 404 にする(`disabledPaths` の禁止リストにしない。[mvp-design §4.2](../specs/mvp-design.md#42-グループorganization))。Better Auth の版を上げたら、増えたパスが閉じたままかを確かめる。
 - **権限の判定は `src/server/access.ts` の `requireMember` / `requireOwner` だけで行う**。セッションの `activeOrganizationId` は権限に使わない(URL の `groupId` を信じて、毎回 `member` 表を引く)。
 - グループにぶら下がる表のクエリには、必ず `group_id` の条件を付ける。品目などの id だけで引かない。
-- 未ログインで要ログインのページを開いたら、`requireAuth(c, { throwRedirect: "/login" })` で送る。ログイン後に戻す先は、`/` で始まり `//` で始まらないパスだけを受け付ける。
+- 未ログインで要ログインのページを開いたら、`requireAuth(c, { throwRedirect: "/login" })` で送る。ログイン後に戻す先は `src/shared/redirect.ts` の `safeRedirect` で確かめる。文字列の先頭だけで判定しない(`/\evil.example` や、タブ・改行を挟んだ `/\t/evil.example` は、ブラウザが `//evil.example` と読む)。`new URL(value, 自分のオリジン)` で解釈し、`origin` が自分のオリジンと同じときだけ `pathname + search + hash` を使う。それ以外は `/` にする。
+- 画面から受け取る値は Zod の `.strict()` で、受け取ってよい項目だけにする。`groupId` は URL の値、作った人・時刻などはサーバーが入れる。ほかの表の id(`storeId` など)は、同じグループのものかを確かめる([mvp-design §6.6](../specs/mvp-design.md#66-操作と楽観的更新))。
 - POST などの書き込みは、ほかのオリジンからだとセッションが付かない(Void の既定。`trustedOrigins` を足さない)。
 
 ## リアルタイム
@@ -72,7 +73,7 @@ tests/                  # テスト(routes/ と pages/ に置くとルートに�
 - 呼ぶのは「料理から」と「品目の振り分け」の2か所だけ。どちらも `src/server/ai/` に置き、ほかから Claude API を呼ばない。
 - 送るのは品目名・料理名・売り場名だけ。プロンプトに表示名・メールアドレス・グループの名前を入れない。
 - 返事は Zod で検証する。売り場はグループの売り場の中からだけ選ばせる。
-- 呼ぶ前に利用回数を増やし、上限を超えるなら呼ばない([mvp-design §8.4](../specs/mvp-design.md#84-上限))。
+- 呼ぶ前に利用回数を増やし、上限を超えるなら呼ばない([mvp-design §8.4](../specs/mvp-design.md#84-上限))。回数を戻すのは Anthropic の API がエラーを返したときだけ。利用者が接続を切ったときは戻さない。
 - Workers の CPU 10ms の制限は、AI の返事を待つ時間には数えない。Zod の検証と JSON の組み立てで超えないかは、P3 の検証で測る。
 
 ## メール

@@ -19,6 +19,7 @@
 | オフライン対応 | MVP ではしない。PWA のシェル(HTML・JS・CSS)だけをキャッシュする(§10) | 仮決め |
 | グループから抜けた人・消したグループのデータ | 抜けた人の追加・購入の記録は残し、表示名を「抜けたメンバー」にする。消したグループのデータはすべて物理削除する(§5.4) | 仮決め |
 | 辞書に入れる品目の数 | 150品を目安に、売り場の種類ごとに用意する(§6.3) | 仮決め |
+| 濫用を止める回数の上限(ログインのコードの送信、招待コードの試行、AI の振り分け、1人あたりの料理から) | §4.1・§4.4・§8.4 の値。どれも出典のある数値ではない。リリース後に利用状況を見て調整する | 仮決め(2026-12-03 ユーザー) |
 | 商標・ロゴ・規約 | 実装には影響しない。リリース前に決める | 対象外 |
 
 「仮決め」は、実装を止めないために置いた値。変えるときはこの表と該当する節を直す。
@@ -89,10 +90,18 @@ flowchart LR
 | Google | `auth.providers` の `google`。`AUTH_GOOGLE_CLIENT_ID` / `AUTH_GOOGLE_CLIENT_SECRET` | F-1.1 |
 | メールのコード | `emailOTP({ otpLength: 6, expiresIn: 600, allowedAttempts: 5, storeOTP: "hashed", sendVerificationOTP })` | F-1.2〜F-1.4 |
 | はじめてのメールアドレス | `disableSignUp: false`(既定)。コードでログインすると登録される | F-1.4 |
-| 再送の間隔 | 画面でボタンを60秒止める。サーバーでは2つで絞る。IP ごとは `rateLimit.customRules` で `/email-otp/send-verification-otp` を60秒に1回にする(`rateLimit` は IP ごとにしか数えない)。アドレスごとは、送る前に `verification` 表でそのアドレスの最後のコードの作成時刻を見て、60秒以内なら断る(どこに差し込むかは P0-2 で確かめる) | F-1.3 |
+| 再送の間隔 | 画面でボタンを60秒止める。サーバーでは3つで絞る(下の「メールの送りすぎを防ぐ」) | F-1.3 |
+| パスワードの再設定 | 使わない。emailOTP のパスワード再設定の3つのパスを閉じる(§4.2 の許可リストに入れない) | — |
 | グループ | `organization({ creatorRole: "owner", organizationLimit, schema })`(§4.2) | F-2 |
 
 - `sendVerificationOTP` は Resend に件名「KAKOMU のログインコード」と6桁のコードを送る。送信に失敗したら例外にして、画面に「送れませんでした。時間をおいてもう一度」と出す。
+- **メールの送りすぎを防ぐ。** Resend の無料枠は1日100通で、使い切るとメールでのログインが全員止まる。また、知らない人のアドレスにコードを送りつける道具にされないようにする。
+  - コードのメールを送る経路は、`sendVerificationOTP` 1つに集まる。emailOTP には `/email-otp/send-verification-otp` のほかに、パスワード再設定の `/email-otp/request-password-reset` と `/forget-password/email-otp` も `sendVerificationOTP` を呼ぶ経路がある(Better Auth 1.7.29 の `plugins/email-otp/routes.mjs` で確かめた。2026-12-03)。パスワード再設定の経路は閉じ(§4.2)、下の確認はパスではなく `sendVerificationOTP` の中で行う。
+  - アドレスごと: 同じアドレスに60秒以内に送らない。`verification` 表でそのアドレスの最後のコードの作成時刻を見る。
+  - アプリ全体: 1日(JST)に80通まで(仮決め。Resend の100通に余裕を残す)。D1 の `email_quota`(§5.1)で、`update ... where sent_count < 80 returning` の1文で数え、増やせたときだけ送る。超えたら「いまはコードを送れません。時間をおいてもう一度」と出す。
+  - IP ごと: `rateLimit.customRules` で `/email-otp/send-verification-otp` を60秒に1回にする。`rateLimit.storage` は `"database"` にする。Void の既定ではレート制限の回数を Worker のインスタンスごとに数えるので、インスタンスが替わると数え直しになる(`node_modules/void/docs/guide/auth.md` の "Each Worker instance keeps its own count")。`"database"` にすると D1 の書き込みが増えるので、P0-2 で量を見る。
+  - 送信のボタンの前に Cloudflare Turnstile を置くかは、リリース前に上の上限で足りるかを見て決める。
+- `EMAIL_MODE=log` はローカル専用。本番で `log` になっていると、コードが Workers のログに出る。本番では `resend` 以外を受け付けないようにする(書き方は P0-2 で `node_modules/void/docs/guide/env-vars.md` を読んで決める)。
 - `allowedAttempts` は Better Auth の既定が3。家族が打ち間違えることを考えて5にする(出典のある数値ではない)。
 - 表示名: `user.name` は Google の名前、またはメールアドレスの @ より前。グループの中での名前は `member.displayName`(§4.2)を使う。
 - ログアウト(F-1.5)は `auth.signOut()` の後に `/login` へ送る。
@@ -103,7 +112,7 @@ flowchart LR
 |---|---|---|
 | セッションのトークン(`session.token`) | 平文のまま受け入れる | Better Auth に平文以外で保存する設定がない(`generateId(32)` をそのまま入れる)。自前でハッシュにするには Better Auth の中身を書き換えることになる。ハッシュにして守れるのは「D1 の中身だけが漏れた」場合に限られ、Cloudflare のアカウントを取られた場合はコードも書き換えられるので守れない |
 | メールのコード | ハッシュ(`storeOTP: "hashed"`) | 設定1つでできる |
-| 招待コード(`group_invite.code`) | 平文 | オーナーの画面(C3)にコードを出し直すので、元の値が要る。7日で切れ、参加は10分に10回まで(§4.4) |
+| 招待コード(`group_invite.code`) | 平文 | オーナーの画面(C3)にコードを出し直すので、元の値が要る。7日で切れ、参加の試行は人ごととアプリ全体で絞る(§4.4) |
 
 暗号化はしない。どれも元に戻して使う場面がなく、鍵も同じ Worker の環境に置くことになるため。D1 から書き出したデータの扱い([database-rules](../guidelines/database-rules.md#書き出したデータ))のほうを守る。
 
@@ -113,16 +122,24 @@ Better Auth の organization の表を使う。グループに足す列は `sche
 
 | 表(Better Auth) | 使い方 | 足す列 |
 |---|---|---|
-| `organization` | グループ。`name` がグループの名前。`slug` は必須だが使わないので、`crypto.randomUUID()` を入れる(`createOrganization` の時点では id が決まっていないため) | `liveEpoch`(integer、既定0。§7.1) |
-| `member` | 誰がどのグループにいるか。`role` は `owner` か `member` だけ。`admin` は使わない | `displayName`(text、1〜20文字) |
+| `organization` | グループ。`name` がグループの名前。`slug` は必須だが使わないので、`crypto.randomUUID()` を入れる(`createOrganization` の時点では id が決まっていないため) | `liveEpoch`(integer、既定0、`input: false`。§7.1) |
+| `member` | 誰がどのグループにいるか。`role` は `owner` か `member` だけ。`admin` は使わない | `displayName`(text、1〜20文字、`input: false`) |
+
+足す列には `input: false` を付け、Better Auth のエンドポイントの入力からは書けないようにする。値は自前の API がサーバーで入れる。万一 Better Auth のエンドポイントが開いていても、`liveEpoch` を書き換えられないようにするため。
 | `invitation` | 使わない(メール宛ての招待) | — |
 
-- **グループの操作は、すべて自前の API を通す。** organization プラグインを入れると、`/api/auth/organization/create`・`add-member`・`update-member-role`・`remove-member`・`invite-member`・`accept-invitation`・`leave`・`update`・`delete` などがブラウザから呼べる。直接呼ばれると、売り場も表示名もないグループができたり、招待コードと3つまでの上限を通らずにメンバーが増えたりする。自前で包む操作のパスは Better Auth の `disabledPaths` で閉じ、サーバーからは `getAuth(c).api` で呼ぶ。ブラウザに開けておくのは `set-active`・`list` など、読むだけのものと自分のセッションに閉じるものだけにする。`disabledPaths` がこの版にあるか、サーバーからの呼び出しには効かないかは P0-2 で確かめる。
+- **グループの操作は、すべて自前の API を通す。** organization プラグインを入れると、`/api/auth/organization/create`・`add-member`・`update-member-role`・`remove-member`・`invite-member`・`accept-invitation`・`leave`・`update`・`delete` などがブラウザから呼べる。直接呼ばれると、売り場も表示名もないグループができたり、招待コードと3つまでの上限を通らずにメンバーが増えたりする。また `get-full-organization`・`list-members` は、メンバー全員のメールアドレスを返す(この設計は、グループの中では表示名だけを見せる)。
+- **Better Auth のパスは許可リストで開ける。** 1.7.29 の organization プラグインは `/organization/*` に36のパスを持つ(2026-12-03 に数えた)。`disabledPaths` は完全一致の禁止リストなので(`better-auth/dist/api/index.mjs` の `disabledPaths.includes(normalizedPath)`)、閉じ忘れや、版を上げて増えたパスがそのまま開く。そこで、`/api/auth/` の下は次だけを通し、ほかはすべて 404 にする。
+  - Google のログイン(サインインとコールバック)、メールのコードの送信(`/email-otp/send-verification-otp`)とログイン(`/sign-in/email-otp`)、セッションの取得、ログアウト
+  - `/organization/set-active`・`/organization/list`
+  - 実際に必要なパスは P0-2 で、画面の `authClient` が呼ぶパスを見て決め、一覧を ADR 0001 に残す。
+  - 断る場所は `hooks.before`(パスで判定)か、Better Auth の手前のミドルウェア。サーバーの `getAuth(c).api` からの呼び出しは HTTP を通らないので、断られないことを P0-2 で確かめる。
 - 1人3つまで(F-2.3): つくる・参加するを合わせた `member` の行数で数える。`organizationLimit` に関数を渡して、つくるときに数える。参加は自前の処理(§4.4)で同じ関数を使う。関数は `src/server/groups.ts` の `countMyGroups(userId)` 1つにまとめる。
 - グループをつくる(F-2.1・F-2.2): `routes/api/groups.ts` の POST が、名前・自分の表示名・使う売り場(初期の5つから1つ以上)を受け取り、`getAuth(c).api.createOrganization` の後に `member.displayName` と `store` の行を入れる。D1 はトランザクションを使えないので、`db.batch` で `store` をまとめて入れ、失敗したらグループを消す。
 - オーナーの操作(F-2.8): 外す=`removeMember`、グループの削除=`deleteOrganization`。最後のオーナーは外せず、抜けられない(引き継いでから抜ける)。
 - 引き継ぎ(F-2.8): 1回の更新ではできないので、必ず「相手を `owner` にする」→「自分を `member` にする」の順で2回更新する。途中で失敗しても、オーナーが2人になるだけで0人にはならない。2人のまま残ったら、画面からもう一度引き継ぎを押せば直る。
-- メンバーを外す・抜けるときは、`liveEpoch` を1つ上げる(§7.1)。
+- メンバーを外す・抜けるときは、`liveEpoch` を1つ上げる(§7.1)。順番は「`liveEpoch` を上げる → `member` の行を消す」。逆にすると、その間に流れた通知が外された人に届く。
+- メンバーを外すときは、そのグループの有効な招待コードに `revoked_at` を入れる(§4.4)。コードは7日有効で何人でも使えるので、そのままだと外された人が手元のリンクからすぐ戻れる。オーナーは C3 で新しいコードを出して、残るメンバーに送り直す。自分から抜けたときはコードを取り消さない(戻るのを止める理由がないため)。
 - メンバーは自分から抜けられる(自前の API から `leaveOrganization` を呼び、`liveEpoch` を上げる)。要件の F-2.8 にないが、1人3つの上限があるので抜け道として要る。
 
 ### 4.3 グループの中の権限の確かめ方
@@ -138,11 +155,11 @@ Better Auth の organization の表を使う。グループに足す列は `sche
 
 | 項目 | 決めたこと |
 |---|---|
-| 形 | 6文字。使う文字は `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`(0/O・1/I を除いた32文字)。`crypto.getRandomValues` で作る |
-| 数 | グループごとに有効なコードは1つ。再発行(F-2.6)で古い行に `revoked_at` を入れて新しい行をつくる |
+| 形 | 8文字。使う文字は `ABCDEFGHJKLMNPQRSTUVWXYZ23456789`(0/O・1/I を除いた32文字)。`crypto.getRandomValues` で作り、32で割り切れる範囲の値だけを使う(偏らせないため)。画面では `ABCD-EFGH` と4文字ずつに分けて出し、入力ではハイフン・空白・小文字を許す |
+| 数 | グループごとに有効なコードは1つ。再発行(F-2.6)とメンバーを外したとき(§4.2)に、古い行に `revoked_at` を入れて新しい行をつくる |
 | 有効期限 | 7日。期限切れ・取り消し済み・グループが3つの人・すでにメンバーの人には、それぞれ別の文言を返す |
 | 使い回し | 1つのコードを何人でも使える(家族全員に同じリンクを送るため)。`used_count` を数える |
-| 総当たり対策 | 参加の API はログイン済みの人だけ。同じ人から10分に10回まで。参加の API は Better Auth の外にあり `rateLimit` が効かないので、D1 の `join_attempt` で数える。32^6 は約10億通りで、この回数で当てるのは現実的でない |
+| 総当たり対策 | 参加の API はログイン済みの人だけ。同じ人から10分に10回まで、アプリ全体で1時間に300回まで(仮決め)。参加の API は Better Auth の外にあり `rateLimit` が効かないので、D1 の `join_attempt` で数える。試行は、成功・失敗を問わずコードを引く前に1行入れる。人ごとの上限だけだと、アカウントを増やせば試せる回数も増えるため、アプリ全体でも数える。32^8 は約1.1兆通りで、有効なコードが1万個あっても1回で当たる確率は約1億分の1 |
 | リンク | `https://<ドメイン>/join/<コード>`。共有は Web Share API(使えないときはコピー) |
 
 参加は `routes/api/join.ts` の POST。コードと自分の表示名(1〜20文字)を受け取る。コードを引き、`countMyGroups < 3` を確かめ、`getAuth(c).api.addMember` で `member` を入れ、表示名を入れ、アクティブなグループをそのグループにする。
@@ -229,7 +246,7 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 
 | 列 | 型 | 内容 |
 |---|---|---|
-| cache_key | text PK | `sha256(dish_key + servings + 売り場の並び)` |
+| cache_key | text PK | `sha256(JSON.stringify([dish_key, servings, 売り場の名前の配列]))`。文字列をそのまま連結すると、料理名の末尾の数字と人数、売り場の名前の先頭の数字などで別の組み合わせが同じキーになるため、区切りの入る形にする |
 | result | text | AI の返事(JSON、検証済み) |
 | created_at | integer | 30日を過ぎた行は使わず、定期処理で消す |
 
@@ -243,8 +260,25 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 | month | text | 主キーの2つ目。JST の `YYYY-MM` |
 | dish_count | integer | 料理からの回数(キャッシュに当たった分は数えない) |
 | classify_count | integer | 振り分けの回数 |
+| classify_day | text | 振り分けの日次の上限(§8.4)を数えている日。JST の `YYYY-MM-DD` |
+| classify_day_count | integer | `classify_day` の日の振り分けの回数 |
 
 外部キーを付けない(`__app__` の行があるため)。グループを消すときに、そのグループの行もアプリが消す。
+
+**ai_user_usage**(1人あたりの料理からの回数。§8.4)
+
+| 列 | 型 | 内容 |
+|---|---|---|
+| user_id | text FK → user.id(cascade) | 主キーの1つ目 |
+| month | text | 主キーの2つ目。JST の `YYYY-MM` |
+| dish_count | integer | その人が、どのグループかを問わず料理からを使った回数 |
+
+**email_quota**(ログインのコードの送信数。§4.1)
+
+| 列 | 型 | 内容 |
+|---|---|---|
+| day | text PK | JST の `YYYY-MM-DD` |
+| sent_count | integer | その日に送った数 |
 
 **group_invite**(招待コード。§4.4)
 
@@ -263,6 +297,8 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 |---|---|---|
 | user_id | text | |
 | at | integer | 1日より古い行は定期処理で消す |
+
+索引: `(user_id, at)`(人ごとの上限)、`(at)`(アプリ全体の上限)。
 
 ### 5.2 履歴
 
@@ -353,6 +389,11 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 | 削除(F-3.9) | `DELETE /api/g/:groupId/items/:id`(`deleted_at` を入れる) | `POST .../items/:id/restore` |
 
 - 追加の id は画面がつくる(`crypto.randomUUID()`)。通信が切れて送り直しても、同じ id なら2つにならない(サーバーは id が既にあれば、その行を返す)。
+  - 既にあるかは `where id = ? and group_id = ?` で探す。見つかればその行を返す。
+  - 見つからずに insert が主キーで衝突したら、ほかのグループに同じ id がある。行を返さずに 409 にする。
+  - `onConflictDoUpdate({ target: item.id })` や `INSERT OR REPLACE` は使わない。ほかのグループの行を上書きしてしまうため。
+- **画面から受け取る値を絞る。** 品目の API の入力は Zod の `.strict()` で、上の表の値だけを受け取る。`groupId` は URL の値(`requireMember` を通したもの)、`addedBy`・`purchasedBy`・`purchasedAt`・`updatedAt`・`assignedBy` はサーバーが入れる。買うものに戻した操作の取り消し(上の表)で「買った人と時刻を入れ直す」ときも、サーバーが操作した人と今の時刻を入れる。
+- **`storeId` は同じグループの売り場か確かめる。** 外部キーは売り場があるかしか見ないので、ほかのグループの売り場の id でも通ってしまう。更新の SQL に `exists (select 1 from store where id = ? and group_id = ?)` を入れるか、先に引いて無ければ 404 にする。`item_memory.store_id` を書くときも同じ。
 - 画面は押した瞬間に状態を変え、API の結果で上書きする。失敗したら元に戻して「保存できませんでした」とトーストを出す。
 - 取り消しのトーストは4秒(デザインシステムの Toast)。新しい操作をしたら前のトーストは消え、取り消せるのは最後の1つだけ。
 - 購入済みの動き(F-3.5): 押した瞬間にチェックを `turquoise`、品目名を `ink-muted` の取り消し線にし、450ms 後に 250ms で行を畳んで購入済みへ移す(デザインシステムの ListRow)。`prefers-reduced-motion` のときは動かさずに消す。
@@ -392,7 +433,7 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 - `items` は変わった行そのもの(削除なら `deleted_at` 入りの行)。画面は id で差し替える。
 - `mutationId` は画面が操作ごとにつくる値。自分の操作の通知は無視する(楽観的更新と二重にしないため)。
 - 売り場の変更(F-5.2)は `{ type: "stores" }` を流し、受けた画面はリストを読み直す。
-- メンバーを外したら、古いトピックに最後の `{ type: "members", liveEpoch }` を流してから `liveEpoch` を上げる。残るメンバーの画面は新しい `liveEpoch` で購読し直す。外された人の画面は、購読し直そうとして 403 になるか、次の通信の 404 で `/` に戻る。
+- メンバーを外すときは、`liveEpoch` を上げ、`member` の行を消してから(§4.2 の順)、古いトピックに最後の `{ type: "members", liveEpoch }`(新しい値)を流す。この通知は外された人にも届くが、新しいトピックの購読は `onSubscribe` で断られる。残るメンバーの画面は新しい `liveEpoch` で購読し直す。外された人の画面は、購読し直そうとして 403 になるか、次の通信の 404 で `/` に戻る。
 
 ### 7.3 取りこぼし
 
@@ -454,7 +495,7 @@ z.object({
 ```
 
 - 画面の初期のチェック: 材料は付ける。調味料は外す(§1.1 の仮決め)。最近買った品目(同じ `name_key` を14日以内に購入)は外し、「〇月〇日 購入・残ってるかも」と添える(F-6.3)。14日は仮決め。
-- 「リストに追加」で、チェックした行を `POST /api/g/:groupId/items/bulk` でまとめて入れる。`dish_name` に料理名を入れ(F-6.6)、`dish_log` に1行足す。まとめ(F-4.4)は1行ずつ同じ規則で行う。
+- 「リストに追加」で、チェックした行を `POST /api/g/:groupId/items/bulk` でまとめて入れる。中身は画面が送ってくるので、AI の返事と同じとは限らない。サーバーで、件数(25件まで)、各行の名前・数・単位(§6.6 と同じ Zod)、売り場がそのグループのものか(§6.6)、料理名(1〜30文字)を確かめ直す。`dish_name` に料理名を入れ(F-6.6)、`dish_log` に1行足す。まとめ(F-4.4)は1行ずつ同じ規則で行う。
 - 料理から追加した品目は `item_memory` にも `source = ai` で入れる(すでに `user` の行があれば上書きしない)。
 - 最近つくった料理(F-6.7): `dish_log` の直近10件(同じ料理名は1つにまとめる)を B2 に出す。押すと料理名と人数が入る。
 
@@ -468,16 +509,20 @@ z.object({
 | 対象 | 上限 | 超えたら |
 |---|---|---|
 | 料理から | グループごとに月30回(JST の月) | ボタンを押せなくし、「今月の上限(30回)に達しました。来月1日に戻ります」と出す |
-| 振り分け | グループごとの上限なし | — |
-| アプリ全体 | 環境変数 `AI_APP_MONTHLY_LIMIT`(料理と振り分けの合計) | 料理からは上と同じ文言。振り分けは「その他」にして、追加は止めない |
+| 料理から(1人あたり) | 1人が月30回まで。どのグループで使ったかを問わず数える(仮決め) | 上と同じ文言 |
+| 振り分け | グループごとに1日50回(JST の日。仮決め)。月の上限はなし | 「その他」にして、追加は止めない |
+| アプリ全体 | 環境変数 `AI_APP_MONTHLY_LIMIT_DISH`(料理から)と `AI_APP_MONTHLY_LIMIT_CLASSIFY`(振り分け)。別々に数える | 料理からは上と同じ文言。振り分けは「その他」にして、追加は止めない |
 
-- 数えるのは AI を呼ぶ前。D1 で `update ... set dish_count = dish_count + 1 where ... and dish_count < 30 returning` を使い、増やせたときだけ呼ぶ(同時に押しても上限を超えないように)。AI が失敗したら1つ戻す。
+- 上限を足した理由: 登録は誰でもできる。グループごとの上限しかないと、1人がグループを3つ作り、アカウントを増やせば、アプリ全体の枠を使い切れる。振り分けは、ランダムな品目名を足すだけで毎回 AI が呼ばれる。料理からと振り分けの枠を分けるのは、片方を使い切られても、もう片方が止まらないようにするため。
+- 数えるのは AI を呼ぶ前。D1 で `update ... set dish_count = dish_count + 1 where ... and dish_count < 30 returning` を使い、増やせたときだけ呼ぶ(同時に押しても上限を超えないように)。料理からはグループ・人・アプリ全体の3行を、振り分けはグループの日次とアプリ全体の2行を、それぞれこの形で増やす。途中の行で増やせなかったら、先に増やした行を戻して呼ばない。
+- 振り分けの日次は、日が替わったときの数え直しも同じ1文に入れる(`set classify_day_count = case when classify_day = :today then classify_day_count + 1 else 1 end, classify_day = :today where ... and (classify_day != :today or classify_day_count < 50)`)。
+- **回数を戻すのは、Anthropic の API がエラーを返したとき(返事の最初の部分が届く前)だけ。** 利用者がページを閉じた・接続が切れたときは戻さない。接続を切るたびに戻すと、回数を使わずに AI を何度でも呼べてしまうため。返事が届いた後に検証で落ちたときも戻さない(AI の料金はもう掛かっているため)。
 - 残りの回数は B2 のボタンの近くに「今月あと12回」と出す(F-6.8)。残り5回以下で色を変える。
-- `AI_APP_MONTHLY_LIMIT` の値は、月100クレジットと1回あたりの料金から決める。料金は導入時に Anthropic の料金表で確かめ、[environments](../guidelines/environments.md) に式と値を書く。
+- `AI_APP_MONTHLY_LIMIT_DISH` と `AI_APP_MONTHLY_LIMIT_CLASSIFY` の値は、月100クレジットと1回あたりの料金から決める。料金は導入時に Anthropic の料金表で確かめ、[environments](../guidelines/environments.md) に式と値を書く。
 
 ### 8.5 失敗したとき
 
-- 料理から: 「材料を出せませんでした。もう一度お試しください」とボタンを出す。回数は戻す。
+- 料理から: 「材料を出せませんでした。もう一度お試しください」とボタンを出す。回数は §8.4 の条件に当たるときだけ戻す。
 - 振り分け: 利用者には知らせず「その他」にする(要件どおり、追加は止めない)。
 
 ## 9. 画面の共通の振る舞い
@@ -489,6 +534,12 @@ z.object({
 - `public/manifest.webmanifest`(名前・アイコン・`display: standalone`・`theme_color`)と、`public/sw.js`(手書きの Service Worker)を置く。
 - Service Worker は、ビルドしたファイル(ハッシュ付きの JS・CSS)だけをキャッシュする。HTML と API はキャッシュしない(ログイン中の人のデータを残さないため。Void はログイン中の応答に `no-store` を付ける)。
 - オフラインでリストを見る機能は「次」に回す(§1.1)。
+
+### 10.1 画面の安全のための決まり
+
+- ほかのサイトの中に画面を埋め込ませない。全ページの応答に `Content-Security-Policy: frame-ancestors 'none'` を付ける(`middleware/` で付ける)。グループの削除やメンバーを外す操作を、ほかのページの中で押させる攻撃(クリックジャッキング)を防ぐため。
+- 利用者や AI が入れた文字(品目名・売り場名・表示名・グループ名・料理名・AI の返事)は、Vue のテンプレートの `{{ }}` で出す。`v-html` は使わない([screen-rules §10](../guidelines/screen-rules.md#10-文言))。
+- ログイン後の戻り先(`redirect`)の確かめ方は [architecture](../guidelines/architecture.md#認証と権限)。
 
 ## 11. 次に回すもの
 

@@ -32,8 +32,10 @@
 - `better-auth/plugins` を `auth.ts` から import するのに、`better-auth` をアプリの依存に足す必要があるか(pnpm は直接の依存でないパッケージを import させない)。足すなら Void と同じ版(1.7.29)に固定する。
 - `organization` の `schema.member.additionalFields`(`displayName`)が、Void の生成する表に入るか。
 - `organizationLimit` に関数を渡したとき、参加(自前の `addMember`)でも同じ数え方ができるか。
-- organization プラグインがブラウザに開くエンドポイント(`create`・`add-member`・`update-member-role` など)を、Better Auth の `disabledPaths` で閉じられるか。閉じても、サーバーの `getAuth(c).api` からは呼べるか。グループの操作を自前の API だけに通すために要る(設計 §4.2)。
-- 同じアドレスへのコードの送り直しを60秒あける処理を、どこに差し込めるか(`rateLimit` は IP ごとにしか数えないため。設計 §4.1)。
+- `/api/auth/*` を許可リストで開けられるか(`hooks.before` か、Better Auth の手前のミドルウェア)。断っても、サーバーの `getAuth(c).api` からは呼べるか。グループの操作を自前の API だけに通すために要る(設計 §4.2)。`disabledPaths` はあるが、完全一致の禁止リストなので使わない(1.7.29 の `dist/api/index.mjs` で確かめた。2026-12-03)。開けたパスの一覧をここに残す。
+- 同じアドレスへのコードの送り直しを60秒あける処理と、1日の送信数の上限を、`sendVerificationOTP` の中に置けるか(送信の経路が複数あるため。設計 §4.1)。
+- `rateLimit.storage: "database"` で、レート制限の回数が Worker のインスタンスをまたいで数えられるか。D1 の書き込みがどれだけ増えるか。
+- `additionalFields` に `input: false` を付けても、サーバーから値を入れられるか。
 
 ## 代替案
 
