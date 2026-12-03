@@ -5,8 +5,8 @@ import { voidVue } from "@void/vue/plugin";
 
 export default defineConfig({
   fmt: {
-    // docs/ は人が書く文書なので整形チェックの対象外にする。
-    ignorePatterns: ["docs/**"],
+    // docs/ は人が書く文書、db/migrations/meta/ は void db generate の生成物なので対象外にする。
+    ignorePatterns: ["docs/**", "db/migrations/meta/**"],
   },
   lint: {
     extends: [cloudflare],
