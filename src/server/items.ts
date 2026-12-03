@@ -1,4 +1,5 @@
 import { itemMemoryTable, itemTable, storeTable } from "@schema";
+import type { CloudContext } from "void";
 import { and, asc, db, desc, eq, exists, gte, isNull, sql } from "void/db";
 import type { Item, ItemMemory } from "../shared/items";
 import type { UpdateItemRequest } from "../shared/schemas";
@@ -83,6 +84,15 @@ export const ITEM_ERRORS = {
   },
   id_conflict: { status: 409, message: "追加できませんでした。もう一度追加してください。" },
 } as const satisfies Record<ItemError, { status: 404 | 409; message: string }>;
+
+/** API の応答。通ったら品目の行を、断ったら理由ごとの状態と文言を返す。 */
+export function itemResponse(c: CloudContext, result: ItemResult) {
+  if (result.ok) {
+    return c.json({ item: result.item });
+  }
+  const { status, message } = ITEM_ERRORS[result.reason];
+  return c.json({ message }, status);
+}
 
 export type UpdateItemInput = {
   groupId: string;
