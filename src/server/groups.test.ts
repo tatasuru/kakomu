@@ -1,11 +1,19 @@
 import { memberTable, organizationTable } from "@auth-schema";
-import { groupInviteTable, itemAddTable, itemMemoryTable, itemTable, storeTable } from "@schema";
+import {
+  aiUsageTable,
+  groupInviteTable,
+  itemAddTable,
+  itemMemoryTable,
+  itemTable,
+  storeTable,
+} from "@schema";
 import { APIError } from "better-auth/api";
 import { asc, db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createGroup, deleteGroup, homeGroupId, myGroups } from "./groups";
 import { currentInvite } from "./invites";
 import { addItem } from "./addItem";
+import { claimClassify } from "./ai/usage";
 import { updateItem } from "./items";
 import type { CreateGroupInput } from "./groups";
 import { insertGroup, insertMember, insertUser, resetGroupRows } from "./testing/groupRows";
@@ -119,6 +127,7 @@ describe("deleteGroup", () => {
       const id = crypto.randomUUID();
       await addItem({ groupId, userId, request: { id, name: "牛乳" }, now: NOW });
       await updateItem({ groupId, userId, itemId: id, change: { storeId: null }, now: NOW });
+      await claimClassify(groupId, NOW, 10);
     }
 
     await deleteGroup("new-1");
@@ -132,6 +141,11 @@ describe("deleteGroup", () => {
         { groupId: "kept" },
       ]);
     }
+    const usage = await db
+      .select({ groupId: aiUsageTable.groupId })
+      .from(aiUsageTable)
+      .orderBy(asc(aiUsageTable.groupId));
+    expect(usage).toEqual([{ groupId: "__app__" }, { groupId: "kept" }]);
     expect(
       await db.select().from(memberTable).where(eq(memberTable.organizationId, "new-1")),
     ).toEqual([]);
