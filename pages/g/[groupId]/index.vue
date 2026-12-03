@@ -8,6 +8,7 @@ import AppPillTabs from "../../../src/client/components/AppPillTabs.vue";
 import GroupSwitcher from "../../../src/client/components/GroupSwitcher.vue";
 import { reportGroupError } from "../../../src/client/groupErrors";
 import ItemComposer from "../../../src/client/list/ItemComposer.vue";
+import ItemActions from "../../../src/client/list/ItemActions.vue";
 import ItemEditor from "../../../src/client/list/ItemEditor.vue";
 import ItemMenu from "../../../src/client/list/ItemMenu.vue";
 import ToBuyRow from "../../../src/client/list/ToBuyRow.vue";
@@ -20,6 +21,7 @@ import {
   shownStoreName,
   storeHeadingEn,
 } from "../../../src/client/list/model";
+import type { ItemEditorSection } from "../../../src/client/list/model";
 import { createListState } from "../../../src/client/list/state";
 import type { Undo } from "../../../src/client/list/state";
 import { showToast } from "../../../src/client/toast";
@@ -122,14 +124,25 @@ function unbuy(item: Item) {
   toast(`「${item.name}」を買うものに戻しました`, list.setStatus(item.id, "to_buy"));
 }
 
-// 「…」で開いている品目。スマホはシート、PC はメニュー(F-4.5)。
+// 「…」で開いている品目(F-4.5)。どちらもまず3行のメニュー(ItemActions)を出し、選んだ部分だけを編集する。
+// スマホはシートの中で切り替え、PC はメニューから中央のダイアログ(PC のシート)を開く。
 const editingId = ref<string | null>(null);
 const editing = computed(() => list.items.value.find((item) => item.id === editingId.value));
 const sheetOpen = ref(false);
+type SheetView = "actions" | ItemEditorSection;
+const sheetView = ref<SheetView>("actions");
+const SHEET_TITLE_EN: Record<SheetView, string> = {
+  actions: "EDIT ITEM",
+  quantity: "QUANTITY",
+  move: "MOVE",
+};
 const menu = useTemplateRef<InstanceType<typeof ItemMenu>>("menu");
+let menuOpener: HTMLElement | null = null;
 
 async function openEditor(item: Item, opener: HTMLElement) {
   editingId.value = item.id;
+  sheetView.value = "actions";
+  menuOpener = opener;
   if (window.matchMedia("(min-width: 1024px)").matches) {
     // 中身を描いてから開く。開くときにメニューの高さで置き場所を決め、最初のボタンにフォーカスを移すため。
     await nextTick();
@@ -137,6 +150,19 @@ async function openEditor(item: Item, opener: HTMLElement) {
   } else {
     sheetOpen.value = true;
   }
+}
+
+/**
+ * メニューで選んだ部分を出す。スマホは開いているシートの中身を切り替える。
+ * PC はメニューを閉じてダイアログを開く。閉じたらフォーカスが「…」へ戻るよう、先に戻しておく。
+ */
+function openSection(section: ItemEditorSection) {
+  if (!sheetOpen.value) {
+    menu.value?.close();
+    menuOpener?.focus();
+  }
+  sheetView.value = section;
+  sheetOpen.value = true;
 }
 
 function closeEditor() {
@@ -279,37 +305,48 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
     </section>
   </main>
 
-  <AppBottomSheet v-model:open="sheetOpen" title-en="EDIT ITEM" :title="editing?.name ?? ''">
+  <AppBottomSheet
+    v-model:open="sheetOpen"
+    :title-en="SHEET_TITLE_EN[sheetView]"
+    :title="editing?.name ?? ''"
+  >
     <template v-if="editing">
-      <p class="text-body">いまは「{{ shownStoreName(editing, stores) }}」に入っています。</p>
-      <ItemEditor
+      <ItemActions
+        v-if="sheetView === 'actions'"
         :item="editing"
         :stores="stores"
-        :group-id="params.groupId"
-        with-stepper
-        @quantity="(quantity, unit) => editing && setQuantity(editing, quantity, unit)"
-        @move="(storeId, name) => editing && move(editing, storeId, name)"
+        @edit="openSection"
         @remove="editing && remove(editing)"
       />
+      <template v-else>
+        <p v-if="sheetView === 'move'" class="text-body">
+          いまは「{{ shownStoreName(editing, stores) }}」に入っています。
+        </p>
+        <ItemEditor
+          :item="editing"
+          :stores="stores"
+          :group-id="params.groupId"
+          :section="sheetView"
+          @quantity="(quantity, unit) => editing && setQuantity(editing, quantity, unit)"
+          @move="(storeId, name) => editing && move(editing, storeId, name)"
+        />
+      </template>
     </template>
     <button
       type="button"
       class="min-h-touch text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       @click="sheetOpen = false"
     >
-      キャンセル
+      {{ sheetView === "quantity" ? "閉じる" : "キャンセル" }}
     </button>
   </AppBottomSheet>
 
   <ItemMenu ref="menu" @closed="editingId = sheetOpen ? editingId : null">
-    <ItemEditor
+    <ItemActions
       v-if="editing"
       :item="editing"
       :stores="stores"
-      :group-id="params.groupId"
-      :with-stepper="false"
-      @quantity="(quantity, unit) => editing && setQuantity(editing, quantity, unit)"
-      @move="(storeId, name) => editing && move(editing, storeId, name)"
+      @edit="openSection"
       @remove="editing && remove(editing)"
     />
   </ItemMenu>

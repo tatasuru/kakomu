@@ -93,6 +93,9 @@ export function aiPlacementMessage(
   return `「${saved.name}」はAIが判定:${shownStoreName(saved, stores)}`;
 }
 
+/** 品目の編集のうち、シートに出す部分。「…」のメニュー(ItemActions)から選ぶ。 */
+export type ItemEditorSection = "quantity" | "move";
+
 /** 品目を移せる先(F-3.8)。表示中の売り場と「その他」のうち、いま出している所を除く。 */
 export function moveTargets(
   item: Item,
