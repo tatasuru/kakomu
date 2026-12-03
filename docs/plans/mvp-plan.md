@@ -745,15 +745,16 @@ Google の資格情報がまだないので、2本の PR に分ける(2026-12-03
 
 - [x] manifest とアイコン(`public/manifest.webmanifest`・`public/icons/`)。head に manifest・favicon・apple-touch-icon を足した
 - [x] Service Worker は置かないことにした(下の「決めたこと」)
+- [x] `crons/purge.ts`: 30日を過ぎた削除済みの品目(先にその品目を指す `item_add` の行)・30日を過ぎた `item_add`、1日を過ぎた `join_attempt`・`login_code_send`、前日以前の `email_quota` を消す。毎日 JST 4:00(UTC 19:00)。中身は `src/server/purge.ts`
+- [ ] `dish_cache` の30日を過ぎた行も消す(P3-2 で表ができてから `purgeOld` に足す)
+- [ ] 本番の環境変数とシークレットを入れる(ユーザーと一緒に)
+- [ ] iOS Safari・Android Chrome でホーム画面に追加して、ログイン → グループ → 追加 → 購入済み → 料理から → 履歴、を通す
+- [ ] 要件の未決事項のうち、商標・ロゴ・規約が決まっているかをユーザーに確かめる
+
+**確かめること:** 本番で、家族2人が1つのグループを使えること。
 
 決めたこと(2026-12-03):
 
 - **Service Worker を置かない:** 設計 §10 の Service Worker は、ハッシュ付きの JS・CSS だけをキャッシュする予定だった。ところが Void は、ビルドした `dist/client/_headers` で、それらのファイルに `Cache-Control: public, max-age=31536000, immutable` をもう付けている。ブラウザのキャッシュで同じことができるので、Service Worker を足しても速くならない。古い Service Worker が残って新しい版を読まない、という障害の種も増える。ホーム画面への追加にも、いまの Chrome と iOS は Service Worker を求めない。オフラインでリストを見る機能(次に回すもの)を作るときに置く。
 - **アイコン:** だんごのマークを、地の色(cream)の上の中央 6 割に置いた。Android が丸や角丸に切っても欠けないよう、同じ 512px の画像を `maskable` にも使う。iOS 用は 180px の `apple-touch-icon`。画像は `BrandLogo.vue` と同じ SVG を、ブラウザで描いて PNG にした。
 - **theme_color:** manifest はリストの帯の色(pink)。画面を移ると `AppHeader` が `theme-color` の meta を帯の色に書き換える。
-- [ ] `crons/purge.ts`: 30日を過ぎた削除済みの品目(先にその品目を指す `item_add` の行)・30日を過ぎた `item_add`・`dish_cache`、1日を過ぎた `join_attempt`・`login_code_send`、前日以前の `email_quota` を消す
-- [ ] 本番の環境変数とシークレットを入れる(ユーザーと一緒に)
-- [ ] iOS Safari・Android Chrome でホーム画面に追加して、ログイン → グループ → 追加 → 購入済み → 料理から → 履歴、を通す
-- [ ] 要件の未決事項のうち、商標・ロゴ・規約が決まっているかをユーザーに確かめる
-
-**確かめること:** 本番で、家族2人が1つのグループを使えること。
