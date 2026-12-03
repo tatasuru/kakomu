@@ -312,7 +312,7 @@ Google の資格情報がまだないので、2本の PR に分ける(2026-12-03
 決めたこと:
 
 - **CSP はページの loader で付ける。** `middleware/` だけでなく `void.config.ts` の `routing.headers` も、静的ファイルの Worker の迂回を止める(`node_modules/void/dist/headers-*.mjs` の `resolveAssetWorkerBypass` が `headerRuleCount > 0` でも迂回しない)。`routing.headers` を足してビルドすると、`dist/ssr/wrangler.json` の `run_worker_first` が `["/**"]` になり、ハッシュ付きの JS の `_headers` も出なくなった。`<meta http-equiv>` では `frame-ancestors` が効かない。そこで `src/server/page.ts` の `pageHeaders` を loader のミドルウェアにして付ける。loader のないページには付かないので、`src/server/page.test.ts` で、`pages/` の本番のページすべてに `page.ts` の loader があるかを確かめる
-- **ログインの確認はページごとの loader で行う。** Void のレイアウトは `.server.ts` を持てない(`node_modules/void/dist/scan-*.mjs` の `scanPages` は `layout` に loader を探さない)。`/g/:groupId` の下のページは、どれも `authPageLoader` を使う。P1-2 の `requireMember` も同じ所に足す
+- **ログインの確認はページごとの loader で行う。** Void のレイアウトは `.server.ts` を持てない(`node_modules/void/dist/scan-*.mjs` の `scanPages` は `layout` に loader を探さない)。`/g/:groupId` の下のページは、どれも `authPageLoader` を使う。P1-2 の `requireMember` も同じ所に足す(P1-2 で `groupPageLoader` に替えた)
 
 #### P1-1b Google でのログイン
 
@@ -326,17 +326,33 @@ Google の資格情報がまだないので、2本の PR に分ける(2026-12-03
 
 ### P1-2 グループをつくる・権限(F-2.1〜F-2.3、F-2.9)
 
-**Files:** `db/schema.ts`(`store`)、`src/server/access.ts`、`src/server/groups.ts`、`routes/api/groups.ts`、`pages/groups/new.vue`、`pages/index.server.ts`、`src/server/page.ts`(`authPageLoader`)
+**Files:** `db/schema.ts`(`store`)、`src/shared/stores.ts`、`src/shared/schemas.ts`、`src/server/access.ts`、`src/server/groups.ts`、`routes/api/groups.ts`、`pages/groups/new.vue`(と `.server.ts`)、`pages/index.server.ts`、`pages/_not-found.vue`、`src/server/page.ts`、`src/client/components/BandFrame.vue`(`LoginFrame` から名前を替えた)
 
-- [ ] `store` の表と migration
-- [ ] `requireMember` / `requireOwner`(ほかのグループで 404・オーナーでなければ 403。単体テスト)
-- [ ] `countMyGroups` と `organizationLimit`(3つまで)
-- [ ] `POST /api/groups`: 名前・表示名・使う売り場 → グループ・メンバーの表示名・`store` の行。途中で失敗したらグループを消す
-- [ ] C2/E2 の「つくる」: ボタンは一度押したら止め、結果のカードまでスクロールする(F-2.9)
-- [ ] `/`: 最後に開いたグループへ。グループが0なら `/groups/new`
-- [ ] `/g/:groupId` の下のページの loader(`authPageLoader`)で `requireMember`。Void のレイアウトは loader を持てない(P1-1a)
+- [x] `store` の表と migration(表を足すだけ。作り直しや `DROP` は無い)
+- [x] `requireMember` / `requireOwner`(ほかのグループで 404・オーナーでなければ 403。単体テスト)
+- [x] `countMyGroups` と `organizationLimit`(3つまで)。同時に送られたときのために、作った後にも数える(下の「決めたこと」)
+- [x] `POST /api/groups`: 名前・表示名・使う売り場 → グループ・メンバーの表示名・`store` の行。途中で失敗したらグループを消す
+- [x] C2/E2 の「つくる」: ボタンは一度押したら止め、結果のカードまでスクロールする(F-2.9)
+- [x] `/`: 最後に開いたグループへ。グループが0なら `/groups/new`
+- [x] `/g/:groupId` の下のページの loader(`groupPageLoader`)で `requireMember`。Void のレイアウトは loader を持てない(P1-1a)
+- [x] 確かめたこと(`pnpm dev`、2026-12-03): 3つ持つ人の4つ目は 403 で、行は増えない。2つ持つ人が3つ同時に送ると、1つだけでき、2つは 403 になる。ほかの人のグループの `/g/:groupId`・`/log`・`/dish` は 404。グループが0の人の `/` は `/groups/new` へ、つくった後の `/` は最後につくったグループへ送られる。未ログインの `/` は `/login` へ送られる。`body` に `liveEpoch` などの余分な項目があると 400
 
 **確かめること:** 4つ目のグループをつくれない。ほかの人のグループの URL を開くと 404。
+
+決めたこと:
+
+- **上限は、作った後にもう一度数える。** `organizationLimit` は数えてから作るので、同時に送られると4つ目ができる。`pnpm dev` で2つ持つ人が3つ同時に送ると、少なくとも2つが `organizationLimit` を通った(1つだけなら数え直しで消えないが、3つとも消えた)。作った後に「その人の何番目に入ったグループか」を `member.createdAt`(同じなら `id`)の順で数え、4番目以降なら消して 403 を返す。どの要求から数えても順番は同じなので、上限までは残る。初めは「作った後の数が3を超えたら消す」にしたが、同時の要求がどれも超えたと数え、全部が消えた
+- **売り場の行は、選んだものだけを入れる。** 選ばなかった初期の売り場は入れない。あとから使うときは P1-5 の「追加」で足す。隠した行として入れておく案もあったが、8つまでの枠を使ってしまうのでとらなかった
+- **ないページとメンバーでないグループで、同じ 404 の画面を出す**(`pages/_not-found.vue`)。グループがあるかを伝えないため(設計 §3)。グループのページの 404 には loader の `pageHeaders` が CSP を付けるが、どのページにも当たらない URL の 404 には付かない(loader が無いため)。画面にはリンクが1つあるだけなので、そのままにした
+- **ディレクトリごとのミドルウェアは Void に無い。** `node_modules/void/docs/guide/server-routing.md` の Middleware は、全体(`middleware/`)とハンドラごとの2つだけ。`/g/:groupId` の下は、ページごとの loader に `groupPageLoader` を置き、置き忘れは `page.test.ts` で捕まえる
+- **ログインの画面の枠を `BandFrame` にした。** C2・E2 もログインと同じ「帯と1つのフォーム」の組み方で、帯の色だけが違うため
+
+キャンバスと違えたところ:
+
+- 結果のカードのスターバースト(「1 NEW BOX」)は置かない。`AppStarburst` がまだ無く、「NEW」は screen-rules §0.6 の「意味のない英字の飾り」に当たる
+- 結果のカードの主の行き先は「リストを見る」だけにした。「メンバーを招待する」は招待の画面(C3)ができる P1-3 で足す
+- 参加のタブ(「招待で参加する」)は P1-3 で足す。それまでは見出しを、キャンバスの「つくる・参加する」ではなく「グループをつくる」にした
+- 表示名の上限は、キャンバスの12文字ではなく設計 §4.2 の20文字にした。**どちらにするかはユーザーに確かめる**。グループの名前の上限は設計に無いので、キャンバスの20文字にした
 
 ### P1-3 招待と参加(F-2.4〜F-2.6)
 

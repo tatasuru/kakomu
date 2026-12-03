@@ -138,8 +138,8 @@ Better Auth の organization の表を使う。グループに足す列は `sche
   - `/sign-in/email-otp`・`/get-session`・`/sign-out`・`/organization/set-active`・`/organization/list`。Google を入れたら `/sign-in/social` と `/callback/google`
   - `useActiveOrganization` は `get-full-organization` を呼ぶので使わない
   - 断る場所は `auth.ts` の `hooks.before`。HTTP で届いた呼び出し(`ctx.request` がある)のうち、エンドポイントのパス(`ctx.path`)が許可リスト(`src/server/authAllowlist.ts`)にないものを 404 にする。サーバーの `getAuth(c).api` からの呼び出しは `ctx.request` を持たないので断られない。`middleware/` でも断れて D1 の文の数も同じだが、`middleware/` にファイルを置くと Void が静的ファイルも Worker に通すので使わない(P0-2a で確かめた。[ADR 0001](../adr/0001-use-void-auth.md))。`routes/api/auth/...` にファイルを置いて上書きする方法は効かない(P0 の試作で確かめた)。
-- 1人3つまで(F-2.3): つくる・参加するを合わせた `member` の行数で数える。`organizationLimit` に関数を渡して、つくるときに数える。参加は自前の処理(§4.4)で同じ関数を使う。関数は `src/server/groups.ts` の `countMyGroups(userId)` 1つにまとめる。
-- グループをつくる(F-2.1・F-2.2): `routes/api/groups.ts` の POST が、名前・自分の表示名・使う売り場(初期の5つから1つ以上)を受け取り、`getAuth(c).api.createOrganization` の後に `member.displayName` と `store` の行を入れる。D1 はトランザクションを使えないので、`db.batch` で `store` をまとめて入れ、失敗したらグループを消す。
+- 1人3つまで(F-2.3): つくる・参加するを合わせた `member` の行数で数える。`organizationLimit` に関数を渡して、つくるときに数える。`organizationLimit` は数えてから作るので、同時に送られると4つ目ができる。作った後に、そのグループがその人の何番目か(`member.createdAt`、同じなら `id` の順)を数え、4番目以降なら消す。参加は自前の処理(§4.4)で同じ関数を使う。関数は `src/server/groups.ts` の `countMyGroups(userId)` 1つにまとめる。
+- グループをつくる(F-2.1・F-2.2): `routes/api/groups.ts` の POST が、名前・自分の表示名・使う売り場(初期の5つから1つ以上)を受け取り、`getAuth(c).api.createOrganization` の後に `member.displayName` と `store` の行を入れる。D1 はトランザクションを使えないので、`db.batch` で表示名と `store` をまとめて入れ、失敗したらグループを消す。売り場の行は選んだものだけを入れる。
 - オーナーの操作(F-2.8): 外す=`removeMember`、グループの削除=`deleteOrganization`。最後のオーナーは外せず、抜けられない(引き継いでから抜ける)。
 - 引き継ぎ(F-2.8): 1回の更新ではできないので、必ず「相手を `owner` にする」→「自分を `member` にする」の順で2回更新する。途中で失敗しても、オーナーが2人になるだけで0人にはならない。2人のまま残ったら、画面からもう一度引き継ぎを押せば直る。
 - メンバーを外す・抜けるときは、`liveEpoch` を1つ上げる(§7.1)。順番は「`liveEpoch` を上げる → `member` の行を消す」。逆にすると、その間に流れた通知が外された人に届く。
@@ -153,7 +153,7 @@ Better Auth の organization の表を使う。グループに足す列は `sche
 - 判定は `src/server/access.ts` の `requireMember(c, groupId)` 1つにまとめる。`requireAuth(c)` で人を取り、`member` 表を `groupId` と `userId` で引く。無ければ 404。戻り値は `{ user, member }`。
 - オーナーだけの操作は `requireOwner(c, groupId)`。`member.role !== "owner"` なら 403。
 - グループにぶら下がる表を読み書きするクエリには、必ず `where group_id = ?` を付ける。品目の id だけで引かない(ほかのグループの id を渡されても触れないように)。
-- `/g/:groupId` の下の各ページの loader と、`routes/api/g/[groupId]/` 以下の各ハンドラの最初で `requireMember` を呼ぶ。Void のレイアウトは loader を持てないので、ページの loader は `src/server/page.ts` の `authPageLoader` にまとめる(P1-1a で確かめた)。ディレクトリ単位でミドルウェアを掛ける仕組みが Void にあれば、それに寄せる(`node_modules/void/docs/guide/server-routing.md` の Middleware を P1-2 で読む)。どちらの場合も、クエリには `group_id` の条件を付ける(二重にする)。
+- `/g/:groupId` の下の各ページの loader と、`routes/api/g/[groupId]/` 以下の各ハンドラの最初で `requireMember` を呼ぶ。Void のレイアウトは loader を持てないので、ページの loader は `src/server/page.ts` の `groupPageLoader` にまとめる(P1-1a で確かめた)。Void にディレクトリ単位でミドルウェアを掛ける仕組みは無い(`node_modules/void/docs/guide/server-routing.md` の Middleware は、全体とハンドラごとの2つだけ。P1-2 で読んだ)。置き忘れは `src/server/page.test.ts` で捕まえる。どちらの場合も、クエリには `group_id` の条件を付ける(二重にする)。
 
 ### 4.4 招待コード(F-2.4〜F-2.6)
 

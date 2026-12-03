@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { Link } from "@void/vue";
 import { routeUrl } from "void/routes";
-import LoginFrame from "../../src/client/components/LoginFrame.vue";
+import BandFrame from "../../src/client/components/BandFrame.vue";
 import type { Props } from "./index.server";
 
 const { redirect } = defineProps<Props>();
@@ -14,7 +14,8 @@ const emailHref = routeUrl("/login/email", {
 
 <!-- C1 / E1。Google のボタン(P1-1b)は、キャンバスどおりメールのリンクの上に主のボタンとして入る。 -->
 <template>
-  <LoginFrame
+  <BandFrame
+    band="pink"
     :band-title="'SHARE\nTHE LIST'"
     title="家族の買い物リストを、ひとつに。"
     lead="夫婦や家族で同じリストを見て、買ったらその場でチェック。料理名から材料も出せます。"
@@ -25,5 +26,5 @@ const emailHref = routeUrl("/login/email", {
     >
       メールアドレスで続ける
     </Link>
-  </LoginFrame>
+  </BandFrame>
 </template>

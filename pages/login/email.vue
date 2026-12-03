@@ -6,7 +6,7 @@ import { computed, onBeforeUnmount, ref } from "vue";
 import { loginCodeRequestSchema } from "../../src/shared/schemas";
 import { authClient } from "../../src/client/auth";
 import AppButton from "../../src/client/components/AppButton.vue";
-import LoginFrame from "../../src/client/components/LoginFrame.vue";
+import BandFrame from "../../src/client/components/BandFrame.vue";
 import { SEND_FAILED_MESSAGE, verifyErrorMessage } from "../../src/client/loginMessages";
 import type { Props } from "./email.server";
 
@@ -152,7 +152,8 @@ const resendLabel = computed(() =>
 
 <!-- C1-2 / E1-2。コードを送るのは自前の POST /api/login/code、ログインは Better Auth の /sign-in/email-otp。 -->
 <template>
-  <LoginFrame
+  <BandFrame
+    band="pink"
     band-title="MAIL"
     title="メールアドレスでログイン"
     lead="パスワードは使いません。届いた6桁のコードを入れるだけでログインできます。はじめての方は、そのまま登録されます。"
@@ -261,5 +262,5 @@ const resendLabel = computed(() =>
       </div>
       <p v-if="resendError" role="alert" class="text-body text-error">{{ resendError }}</p>
     </form>
-  </LoginFrame>
+  </BandFrame>
 </template>

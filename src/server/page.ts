@@ -1,9 +1,12 @@
 import { HTTPException } from "hono/http-exception";
 import { defineHandler, defineMiddleware } from "void";
 import type { CloudContext } from "void";
-import { getUser, requireAuth } from "void/auth";
+import { getSession, getUser, requireAuth } from "void/auth";
 import type { AuthUser } from "void/auth";
+import { routeUrl } from "void/routes";
 import { loginPath, safeRedirect } from "../shared/redirect";
+import { requireMember } from "./access";
+import { countMyGroups, homeGroupId, MAX_GROUPS_PER_USER } from "./groups";
 
 /**
  * ページの応答に付ける見出し。ほかのサイトの中に画面を埋め込ませない(mvp-design §10.1)。
@@ -15,10 +18,28 @@ export const pageHeaders = defineMiddleware(async (c, next) => {
   await next();
 });
 
-/** ログインの要るページの loader。グループのページは P1-2 でメンバーかの確認を足す。 */
-export const authPageLoader = defineHandler(pageHeaders, (c) => {
+/**
+ * `/g/:groupId` の下のページの loader。Void のレイアウトは loader を持てないので、ページごとにこれを使う。
+ * メンバーでなければ 404(設計 §3)。どのページがこれを使っているかは page.test.ts が確かめる。
+ */
+export const groupPageLoader = defineHandler(pageHeaders, async (c) => {
   requirePageUser(c);
+  await requireMember(c, c.req.param("groupId") ?? "");
   return {};
+});
+
+/** `/` の loader。最後に開いたグループへ送る。グループが0なら、グループをつくる画面へ送る(設計 §3)。 */
+export const homePageLoader = defineHandler(pageHeaders, async (c) => {
+  const user = requirePageUser(c);
+  const groupId = await homeGroupId(user.id, getSession()?.session.activeOrganizationId);
+  const to = groupId ? routeUrl("/g/[groupId]", { params: { groupId } }) : routeUrl("/groups/new");
+  throw new HTTPException(302, { res: c.redirect(to) });
+});
+
+/** グループをつくる画面の loader。上限までの残りを出すため、入っているグループの数を返す。 */
+export const newGroupPageLoader = defineHandler(pageHeaders, async (c) => {
+  const user = requirePageUser(c);
+  return { groupCount: await countMyGroups(user.id), maxGroups: MAX_GROUPS_PER_USER };
 });
 
 /**

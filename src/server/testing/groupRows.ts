@@ -1,0 +1,40 @@
+import { memberTable, organizationTable, userTable } from "@auth-schema";
+import { db } from "void/db";
+
+/**
+ * テスト専用。`vi.mock("void/db")` で createSqliteDb に差し替えた db に、人とグループの行を入れる。
+ * 外部キーが効いているので、member より先に user と organization を入れる。
+ */
+export async function insertUser(id: string): Promise<void> {
+  const now = new Date();
+  await db
+    .insert(userTable)
+    .values({ id, name: id, email: `${id}@example.com`, createdAt: now, updatedAt: now });
+}
+
+/** Better Auth の createOrganization が入れるのと同じ、グループとオーナーの行を入れる。 */
+export async function insertGroup(
+  groupId: string,
+  ownerId: string,
+  createdAt = new Date(),
+): Promise<void> {
+  await db
+    .insert(organizationTable)
+    .values({ id: groupId, name: groupId, slug: groupId, createdAt, liveEpoch: 0 });
+  await insertMember(groupId, ownerId, "owner", createdAt);
+}
+
+export async function insertMember(
+  groupId: string,
+  userId: string,
+  role: "owner" | "member",
+  createdAt = new Date(),
+): Promise<void> {
+  await db.insert(memberTable).values({
+    id: `${groupId}:${userId}`,
+    organizationId: groupId,
+    userId,
+    role,
+    createdAt,
+  });
+}

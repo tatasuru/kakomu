@@ -55,7 +55,7 @@ tests/                  # テスト(routes/ と pages/ に置くとルートに�
 - グループの操作(つくる・参加・メンバーの追加と削除・役割の変更・削除)は自前の API だけを通す。Better Auth の `/api/auth/*` は許可リストで開け、リストにないパスは 404 にする(`disabledPaths` の禁止リストにしない。[mvp-design §4.2](../specs/mvp-design.md#42-グループorganization))。Better Auth の版を上げたら、増えたパスが閉じたままかを確かめる。
 - **権限の判定は `src/server/access.ts` の `requireMember` / `requireOwner` だけで行う**。セッションの `activeOrganizationId` は権限に使わない(URL の `groupId` を信じて、毎回 `member` 表を引く)。
 - グループにぶら下がる表のクエリには、必ず `group_id` の条件を付ける。品目などの id だけで引かない。
-- 未ログインで要ログインのページを開いたら、`requireAuth(c, { throwRedirect })` でログインの画面へ送り、今の URL を `?redirect=` に入れる(`src/server/page.ts` の `authPageLoader`)。ログイン後に戻す先は `src/shared/redirect.ts` の `safeRedirect` で確かめる。文字列の先頭だけで判定しない(`/\evil.example` や、タブ・改行を挟んだ `/\t/evil.example` は、ブラウザが `//evil.example` と読む)。決まった仮のオリジンを基準に `new URL` で解釈し、`origin` がその仮のオリジンのままのときだけ `pathname + search + hash` を使う。それ以外と、パスが `//` で始まるもの(`/.//evil.example` は解釈すると `//evil.example` になる)は `/` にする。
+- 未ログインで要ログインのページを開いたら、`requireAuth(c, { throwRedirect })` でログインの画面へ送り、今の URL を `?redirect=` に入れる(`src/server/page.ts` の loader。`/g/:groupId` の下は `groupPageLoader` がメンバーかも確かめる)。ログイン後に戻す先は `src/shared/redirect.ts` の `safeRedirect` で確かめる。文字列の先頭だけで判定しない(`/\evil.example` や、タブ・改行を挟んだ `/\t/evil.example` は、ブラウザが `//evil.example` と読む)。決まった仮のオリジンを基準に `new URL` で解釈し、`origin` がその仮のオリジンのままのときだけ `pathname + search + hash` を使う。それ以外と、パスが `//` で始まるもの(`/.//evil.example` は解釈すると `//evil.example` になる)は `/` にする。
 - 画面から受け取る値は Zod の `.strict()` で、受け取ってよい項目だけにする。`groupId` は URL の値、作った人・時刻などはサーバーが入れる。ほかの表の id(`storeId` など)は、同じグループのものかを確かめる([mvp-design §6.6](../specs/mvp-design.md#66-操作と楽観的更新))。
 - POST などの書き込みは、ほかのオリジンからだとセッションが付かない(Void の既定。`trustedOrigins` を足さない)。
 
