@@ -1,6 +1,6 @@
 # KAKOMU MVP 実装計画
 
-作成日: 2026-12-03 / 更新日: 2026-12-03
+作成日: 2026-12-03 / 更新日: 2026-12-03(P0 を PR 単位に分けた)
 
 > **For agentic workers:** タスクは上から順に進める。各タスクのチェックボックス(`- [ ]`)を、終わったら `- [x]` にする。superpowers:executing-plans か superpowers:subagent-driven-development で進める。
 
@@ -34,11 +34,11 @@
 3. **AI の上限の同時押し**: 2つのタブで同時に「料理から」を押しても30回を超えない(P3-1)。
 4. **招待コードの総当たり**: 10分に11回目の参加が止まる。期限切れ・取り消し済みのコードで入れない(P1-3)。
 5. **最後のオーナー**: オーナーが1人のグループで、オーナーが抜けられない・外せない(P1-4)。
-6. **秘密値の漏れ**: `dist/client` に API キーの名前とサーバー専用のコードが無い(P0-1 で CI に入れる)。
+6. **秘密値の漏れ**: `dist/client` に API キーの名前が無い(grep)。画面のコードがサーバー専用のモジュールを import していない(lint)。どちらも P0-1a で CI に入れる。
 7. **ログイン後の戻り先**: `/login?redirect=//evil.example`・`/\evil.example`・`/\t/evil.example` で外に飛ばない(P1-1)。
-8. **Better Auth のエンドポイントの直叩き**: 許可リストにないパス(`/api/auth/organization/create`・`get-full-organization`・`/api/auth/forget-password/email-otp` など)をブラウザから呼ぶと 404 になる(P0-2・P1-2)。
+8. **Better Auth のエンドポイントの直叩き**: 許可リストにないパス(`/api/auth/organization/create`・`get-full-organization`・`/api/auth/forget-password/email-otp`・`/api/auth/email-otp/send-verification-otp` など)をブラウザから呼ぶと 404 になる(P0-2a・P1-2)。
 9. **外したメンバーの再参加**: 外された人が、手元に残った招待リンクで戻れない(P1-4)。
-10. **メールの送りすぎ**: 同じアドレスへの60秒以内の再送と、1日81通目が送られない。パスワード再設定の経路からも送れない(P0-2・P1-1)。
+10. **メールの送りすぎ**: 同じアドレスへの60秒以内の再送と、1日81通目が送られない。コードを送れるのは自前の `/api/login/code` だけで、Better Auth の送信の経路はすべて 404(P0-2b・P1-1)。
 11. **AI の枠の使い切り**: 振り分けの日次の上限で止まる。「料理から」の途中で接続を切っても回数が戻らない(P3-1・P3-2)。
 12. **画面から渡す id**: ほかのグループの品目と同じ id での追加、ほかのグループの `storeId` での移動が断られる(P2-2)。
 
@@ -46,8 +46,9 @@
 
 ```mermaid
 flowchart TB
-  P01[P0-1 道具とテスト] --> P02[P0-2 認証の検証]
+  P01[P0-1 道具とテスト] --> P02[P0-2 認証]
   P01 --> P03[P0-3 画面の枠とテーマ]
+  %% P0 の PR ごとの順序は「P0 の順序と触るファイル」
   P02 --> P11[P1-1 ログイン]
   P03 --> P11
   P11 --> P12[P1-2 グループをつくる・権限]
@@ -72,63 +73,218 @@ flowchart TB
 
 ## P0 土台
 
-### P0-1 道具とテスト
+P0 は 11 本の PR に分ける。1本の PR は1つの変更で、自分の確認で終わる。各 PR の「確かめること」は、単体(テスト)・手(実物を動かす場面と合否)・性能(測るもの・main での値・落とす値)の3つで、全部に印が付くまでマージしない。
 
-**Goal:** テスト・CI・環境変数の型・Tailwind を入れ、Void のスターターの中身を消す。
+前提は 2026-12-03 の試作で確かめた(使い捨て。`.claude/worktrees/agent-*` に残してある。結果は [ADR 0001](../adr/0001-use-void-auth.md) と下の各 PR に書いた)。main の基準値(手元・warm・3回): `pnpm check` 0.9秒、`pnpm typecheck` 0.75秒、`pnpm build` 0.5秒、`dist/client` 164KB(最大の JS は gzip 44.0KB)。この規模ではどれもプロセスの起動で決まるので、時間は「倍になったら調べる」程度の目安にする。
 
-**Files:** `package.json`、`vite.config.ts`、`env.ts`、`pages/index.vue`・`pages/index.server.ts`・`pages/style.css`・`routes/api/hello.ts`(消す)、`db/schema.ts`・`db/seed.ts`(`messages` を消す)、`.github/workflows/ci.yml`、`src/shared/`
+### P0 の順序と触るファイル
 
-- [ ] `package.json` に `"test": "vp test"` を足す。`src/shared/example.test.ts` で1本動くことを確かめてから消す
-- [ ] Tailwind CSS v4 を入れる(`@tailwindcss/vite`。公式の Vite の手順)。`src/client/styles/app.css` に `@import "tailwindcss"` と `@theme` を置く
-- [ ] `env.ts` に [environments](../guidelines/environments.md#環境変数) の変数を書く
-- [ ] スターターのページ・API・`messages` の表を消し、`pnpm void db generate` で消す migration を作る(`20261203022742_fluffy_mole_man.sql` は本番に流れている前提で、書き換えずに足す)
-- [ ] `.github/workflows/ci.yml` を足す。PR で `pnpm check`・`pnpm typecheck`・`pnpm test`・`pnpm build`・`dist/client` の grep([testing-strategy](../guidelines/testing-strategy.md#バンドルの確認))
-- [ ] `vue-tsc` を入れて `typecheck` を `vue-tsc --noEmit` にする(`.vue` のテンプレートを型検査するため。CLAUDE.md に未導入とある)
+```mermaid
+flowchart LR
+  A[P0-1a CI] --> B[P0-1b テスト] --> C[P0-1c vue-tsc] --> D[P0-1d スターター削除] --> E[P0-1e Tailwind]
+  D --> F[P0-2a 認証の土台] --> G[P0-2b コードの送信]
+  E --> H[P0-3a テーマ]
+  H --> I[P0-3b Button・Header]
+  H --> J[P0-3c Toast・BottomSheet]
+  H --> K[P0-3d 枠]
+  G & I --> P11[P1-1]
+```
 
-**確かめること:** `pnpm dev` が空のページで起動する。CI が PR で緑になる。
+| PR | 待つ PR | 触るファイル | ユーザーの確認が要る |
+|---|---|---|---|
+| P0-1a | — | `.github/workflows/ci.yml`、`.oxlintrc.json` か `vite.config.ts` の lint 設定、`docs/guidelines/testing-strategy.md` | |
+| P0-1b | 1a | `package.json`、`ci.yml`、`src/shared/time.ts`・`time.test.ts`、`tsconfig.json`、`.jscpd.json` | |
+| P0-1c | 1b | `package.json`、`CLAUDE.md`、`scripts/claude-stop-check.sh` | |
+| P0-1d | 1c | `pages/`、`routes/api/hello.ts`、`db/schema.ts`、`db/seed.ts`、`db/migrations/`、`vite.config.ts`(fmt の除外) | マージ前(本番の `messages` 表が消える) |
+| P0-1e | 1d | `package.json`、`vite.config.ts`、`pages/layout.vue`、`src/client/styles/app.css` | |
+| P0-2a | 1d | `package.json`、`auth.ts`、`void.config.ts`、`middleware/01.auth-allowlist.ts`、`src/server/authAllowlist.ts`、`src/client/auth.ts`、`db/migrations/`、`docs/adr/0001-use-void-auth.md` | |
+| P0-2b | 2a | `env.ts`、`tsconfig.json`、`db/schema.ts`、`db/migrations/`、`src/server/email.ts`、`src/server/loginCode.ts`、`routes/api/login/code.ts` | マージ前(本番に `EMAIL_MODE` などの secret を入れる) |
+| P0-3a | 1e | `src/client/styles/app.css`、`package.json`(`@fontsource`)、`pages/_dev/components.vue`、`docs/guidelines/screen-rules.md` | |
+| P0-3b | 3a | `src/client/components/AppButton.vue`・`AppHeader.vue`、`pages/_dev/components.vue` | 見た目(操作が変わる) |
+| P0-3c | 3a | `src/client/components/AppToast.vue`・`AppBottomSheet.vue`、`pages/_dev/components.vue` | 見た目(操作が変わる) |
+| P0-3d | 3a | `src/client/components/AppTabBar.vue`・`AppSidebar.vue`・`AppIcon.vue`、`pages/g/[groupId]/layout.vue` | 着手前に下の「P0-3 の前に決めること」、マージ前に見た目 |
 
-### P0-2 認証の検証
+- 1a〜1e は `package.json`・`ci.yml` を順に書き換えるので、並べずに1本ずつ入れる。
+- 2a・2b と 3a〜3d は別のファイルを触るので、1d・1e が入れば並べて進めてよい。3b・3c・3d は `pages/_dev/components.vue` だけを共有する。見本は部品ごとに `pages/_dev/` の別ページに分け、ぶつからないようにする。
+- 必須の環境変数は、それを使う PR で足す。`void deploy` は、`env.ts` の必須のキーがすべて本番にないと止まる(`node_modules/void/docs/guide/env-vars.md`)。
 
-**Goal:** [ADR 0001](../adr/0001-use-void-auth.md) の「確かめていないこと」を全部確かめ、ADR を Accepted にするか、自前に切り替える。
+### P0 の前にユーザーがすること
 
-**Files:** `auth.ts`、`void.config.ts`、`src/client/auth.ts`、`src/server/email.ts`、`db/migrations/`
+- [ ] ホームの `~/package.json`・`~/node_modules`(12/03 11:20 作成、`void` 入り)を消すか決める。リポジトリの外にあるのに、Node は親のディレクトリをさかのぼってここの `better-auth` を見つけてしまう。依存の足し忘れが手元で隠れ、別の版の型がぶつかる(試作で TS2345)
 
-- [ ] `auth.ts` に `defineAuth` で `emailOTP`(設計 §4.1 の設定)と `organization`(`creatorRole: "owner"`、`member.displayName`、`organization.liveEpoch`)を足す。`void.config.ts` の `auth.providers` を `["google"]` にして、メールとパスワードのログインを入れない
-- [ ] `better-auth` を直接の依存に足す必要があるかを確かめる。足すなら `1.7.29` に固定する
-- [ ] `/api/auth/*` を許可リストで開ける(設計 §4.2)。画面の `authClient` が呼ぶパスを見てリストを決め、ほかは 404 にする。organization の書き込み系・`get-full-organization`・`list-members`、パスワード再設定の3つ(`/email-otp/request-password-reset`・`/forget-password/email-otp`・`/email-otp/reset-password`)がブラウザから 404 になり、サーバーの `getAuth(c).api` からは呼べることを確かめる。開けたパスの一覧を ADR 0001 に書く
-- [ ] `additionalFields`(`liveEpoch`・`displayName`)に `input: false` を付け、サーバーから値を入れられることを確かめる
-- [ ] `sendVerificationOTP` の中で、同じアドレスへの60秒以内の再送と、1日80通を超える送信を断る(設計 §4.1。`email_quota` の表と migration)
-- [ ] `rateLimit.storage` を `"database"` にし、`customRules` で `/email-otp/send-verification-otp` を IP ごとに60秒1回にする。migration を作り、D1 の書き込みの増え方を見る
-- [ ] `env.ts` で、本番では `EMAIL_MODE` に `resend` 以外を受け付けないようにする
-- [ ] `src/client/auth.ts` で `createAuthClient` に `emailOTPClient()`・`organizationClient()` を渡し、型が付くかを確かめる
-- [ ] `src/server/email.ts`: `EMAIL_MODE=log` ならログに出し、`resend` なら Resend の API を呼ぶ
-- [ ] `pnpm void db generate` で Better Auth の表の migration を作り、`member` に `display_name` があるかを見る
-- [ ] D1 の外部キーが効くか(`organization` を消したとき `store` が消えるか)をローカルで確かめ、[database-rules](../guidelines/database-rules.md#外部キー) に結果を書く
-- [ ] 一時的なページで、コードでログイン → グループをつくる → 2人目が `addMember` で入る、まで通す。通ったら一時的なページを消す
-- [ ] ADR 0001 のステータスと「確かめていないこと」を書き直す
+### P0-1a CI に build・migrate・バンドルの確認を足す
 
-**確かめること:** ログのコードでログインできる。2人目が同じグループのメンバーになる。動かないものがあれば、ここで止めてユーザーに相談する。
+- [ ] 待つ PR: なし
+- [ ] 触るファイル: 上の表
+- [ ] 変更: 今の `ci.yml`(`.node-version` と pnpm/action-setup)の check ジョブに、`pnpm build`、`dist/client` の grep、`pnpm void db migrate`(新しいローカル D1 に全部当たるか)を足す。`pages/**`・`src/client/**` から `src/server/**`・`void/db`・`void/auth` などのサーバー専用の import を `no-restricted-imports` で禁じる。testing-strategy の「バンドルの確認」を、grep(秘密値の名前だけ)と lint(サーバー専用の import)の2つに書き直す
+- [ ] 見える結果: PR の CI に build と migrate の手順が出て緑になる
+- [ ] 単体: なし(CI の手順そのものを足す PR)
+- [ ] 手: (1) `dist/client` に `ANTHROPIC_API_KEY` の文字を混ぜたコミットで grep の手順が赤になり、外すと緑。(2) `pages/` に `import "../src/server/x"` を書くと `pnpm check` が lint のエラーで落ちる。どちらも捨てるコミットで試し、PR には入れない
+- [ ] 性能: CI の check ジョブの時間。この PR の前の main の実行時間を先に控え、手順を足した後が2倍を超えたら調べる
 
-### P0-3 画面の枠とテーマ
+試作で分かったこと: `src/server/` を grep しても捕まらない。Vite はクライアントのバンドルにモジュールのパスを残さないため。資格情報も `void connect` も要らず、build と migrate は手元で完結する。
 
-**Goal:** デザインシステムのトークンを Tailwind のテーマにし、デザインシステムの部品と画面の枠を作る([screen-rules §0](../guidelines/screen-rules.md#0-見た目の元))。
+### P0-1b テストを動かす
 
-**Files:** `src/client/styles/app.css`、`src/client/components/`(`AppHeader`・`AppButton`・`AppListRow`・`AppPillTabs`・`AppTextField`・`AppChip`・`AppStarburst`・`AppToast`・`AppBottomSheet`・`AppTabBar`・`AppSidebar`)、`pages/g/[groupId]/_layout.vue`
+- [ ] 待つ PR: P0-1a
+- [ ] 変更: `"test": "vp test"` を足し、CI に `pnpm test` を足す。最初のテストは捨てずに残す本物にする。P2-1 の `jstDayStart` / `jstMonth`(`src/shared/time.ts`)をここで作り、テストを付ける。`.jscpd.json` の `path` に `src` を足す(スターターを消した後に "analyzed no files" になるため)
+- [ ] 見える結果: `pnpm test` が緑。CI に test の手順が出る
+- [ ] 単体: `time.test.ts`。JST の 0:00 の前後(UTC 14:59:59.999 と 15:00:00.000)で日が変わる。月末から月初への境目でも同じことを確かめる
+- [ ] 手: テストを1本わざと落とすと `pnpm test` が exit 1 になり、CI が赤になる
+- [ ] 性能: `pnpm test` の時間(試作では 0.5秒)。5秒を超えたら調べる
 
-- [ ] デザインシステムの `project/tokens.json`・`project/README.md`・`project/components/*/README.md` を claude-artifacts の MCP で読む(値はキャンバスから写さない)
-- [ ] `tokens.json` の値を、screen-rules §0.2 の表どおりに `@theme` に置く。`--color-*: initial;` と `--radius-*: initial;` で既定を消す。書き方は Tailwind v4 の公式ドキュメント(Theme variables)で確かめる
-- [ ] 書体: `@fontsource` で Jost(600・800)と Noto Sans JP(400・500・700・900)を入れる(screen-rules §0.3)
-- [ ] 色の組み合わせのコントラストを測って screen-rules §6 に表で残す(文字 4.5:1、大きな文字と部品の形 3:1)
-- [ ] ユーザーに確かめる: PC のサイドバーの選択中の地(`#262626`)をデザインシステムに足すか、アイコンを自作するかアイコンセットにするか(screen-rules §0.7)
-- [ ] `AppButton`(主・次点・戻る・戻せない操作。処理中は「〜しています…」に替わり、幅が変わらない。`aria-busy`)
-- [ ] `AppHeader`(帯の色を props で受け取る。120px のスクロールで縮み、8px 未満で戻る。V 字の切り欠き)
-- [ ] `AppToast`(1つだけ・取り消すボタン・4秒/3秒・`role="status"`)
-- [ ] `AppBottomSheet`(`<dialog>` の `showModal()`・フォーカスの移動と戻し・Esc・背面のタップ)
-- [ ] `AppListRow`・`AppPillTabs`・`AppTextField`・`AppChip`・`AppStarburst` は、使う画面のタスクで作ってよい。作るときは部品の README を読み直す
-- [ ] グループの中の枠: スマホは下のタブ、`lg` 以上は左のサイドバー(F-8.1)。中身は仮でよい
-- [ ] `prefers-reduced-motion` のときに動きを止める共通の CSS
+試作で分かったこと: テストファイルが0本だと `vp test` は exit 1 になる。もとの計画のように「1本動かしてから消す」と、P2-1 まで CI が赤のままになる。`void/db` を `vi.mock` で差し替えたテストは動く。
 
-**確かめること:** 360px と 1280px で枠が崩れない。VoiceOver でボタンとトーストが読まれる。`app.css` とコンポーネントに `[#`・`[` + 数字 + `px]` の任意値のクラスがない(`grep`)。キャンバスの B1・D1 と並べて、帯・タブ・サイドバーの組み方が合っている。
+### P0-1c `.vue` のテンプレートを型検査する
+
+- [ ] 待つ PR: P0-1b
+- [ ] 変更: `vue-tsc`(3.3.x)を入れ、`typecheck` を `vue-tsc --noEmit` にする。CLAUDE.md の「vue-tsc は未導入」の文と、Stop フックの説明を直す。TypeScript は 6.0.3 のままにする。npm の latest は 7 だが、上げない
+- [ ] 見える結果: `pnpm typecheck` が `.vue` のテンプレートの型の誤りを捕まえる
+- [ ] 単体: なし
+- [ ] 手: 数値に `.toUpperCase()` を呼ぶテンプレートを `pages/index.vue` に書く。`pnpm typecheck` が TS2339 で exit 2 になる。試作では、`tsc` はこの誤りを見逃して exit 0 だった
+- [ ] 性能: `pnpm typecheck` の時間。main では 0.75秒、試作では 1.14秒。3秒を超えたら調べる
+
+### P0-1d スターターを消す
+
+- [ ] 待つ PR: P0-1c
+- [ ] 変更: スターターの `pages/index.*`・`pages/style.css`・`routes/api/hello.ts`・`messages` の表を消す。`pnpm void db generate` で DROP の migration を作り、先頭に `-- void:allow-destructive` を足す。`fmt.ignorePatterns` に `db/migrations/meta/**` を足す(生成された JSON で `vp check` が落ちるため)。`/` には中身の空の `pages/index.vue` を残す。`20261203022742_fluffy_mole_man.sql` は本番に流れている前提で、書き換えない
+- [ ] 見える結果: `pnpm dev` の `/` が 200 で空のページを返す
+- [ ] 単体: なし
+- [ ] 手: (1) `.void/` を消した新しいローカル D1 に `pnpm void db migrate` が2本当たり、`pnpm void db generate` をもう一度実行しても差分が出ない。(2) `curl -s -o /dev/null -w '%{http_code}' localhost:5173/` が 200、`/api/hello` が 404
+- [ ] 性能: `dist/client` の大きさ。main の 164KB より小さくなる
+- [ ] **マージ前にユーザーに確かめる。** main に入ると、本番の `messages` 表が DROP される
+
+試作で分かったこと: Void は破壊的な migration を、pragma の行がないと当てない(dev では "No migrations were applied")。`pnpm build` はこの行がなくても通るので、気づけるのは P0-1a の migrate の手順だけ。
+
+### P0-1e Tailwind CSS v4
+
+- [ ] 待つ PR: P0-1d
+- [ ] 変更: `tailwindcss` と `@tailwindcss/vite`(4.3.x)を入れる。`pages/layout.vue` で `src/client/styles/app.css` を読み、そこに `@import "tailwindcss"` を置く。テーマはまだ入れない(P0-3a)
+- [ ] 見える結果: `pages/index.vue` に付けたクラスが効く
+- [ ] 単体: なし
+- [ ] 手: `pnpm build` の後、`dist/client/assets/*.css` に `index.vue` で使ったクラスがある。`pnpm dev` で新しく足したクラスが、保存してすぐ効く
+- [ ] 性能: `dist/client` の CSS の大きさ。P0-1d の後の値を先に控え、増えたのが 10KB(gzip)を超えたら調べる
+
+### P0-2a 認証の土台(void/auth と許可リスト)
+
+- [ ] 待つ PR: P0-1d
+- [ ] 変更:
+  - `better-auth` を `1.7.29` に固定して直接の依存に足す。Void の `package.json` は `^1.7.27` で固定していないので、Void を上げるときは一緒に上げる
+  - `auth.ts`: `emailOTP`(設計 §4.1)と `organization`(`creatorRole: "owner"`、`organizationLimit`)。`organization.liveEpoch` は最初から `required: true`・`defaultValue: 0`・`input: false`、`member.displayName` は `input: false`。`emailAndPassword: { enabled: false }`。新しく登録した人の `user.name` が `""` になるので、`databaseHooks.user.create.before` でメールアドレスの @ より前を入れる
+  - `middleware/01.auth-allowlist.ts`: `/api/auth/` の下は許可リストのパスだけを通し、ほかは 404 にする(設計 §4.2)
+  - `src/client/auth.ts`: `createAuthClient({ plugins: [emailOTPClient(), organizationClient()] })`
+  - Better Auth の表の migration を作る
+- [ ] 見える結果: 許可リストのパスだけが答える
+- [ ] 単体: `authAllowlist.test.ts`。許可リストの判定を純関数にし、末尾のスラッシュ・`//`・`%2F`・大文字・`;x`・`../` が通らないことを確かめる
+- [ ] 手: 一時的な確認用のスクリプトで、次の2つを確かめる(PR には入れない。試作の `proto-evidence/allowlist-test.sh` を元にする)。(1) curl で `organization/create`・`update-member-role`・`get-full-organization`・`list-members`・`forget-password/email-otp`・`email-otp/request-password-reset`・`email-otp/send-verification-otp` が 404、`sign-in/email-otp`・`get-session`・`sign-out`・`organization/list`・`organization/set-active` が 404 以外。(2) サーバーの `getAuth(c).api.createOrganization` を一時的なルートから呼ぶと通る。結果を ADR 0001 の「開けたパス」に書く
+- [ ] 性能: 断ったリクエスト1回あたりの D1 の文の数。試作では、ミドルウェアで断ると2文、`hooks.before` で断ると4文だった。3文以上なら、断る場所がレート制限の後ろに回っていないかを調べる
+- [ ] migration の SQL を読み、`organization` と `user` の表を作り直す文がないことを確かめる。試作で `liveEpoch` を後から `required` に変えたら、表を作り直す migration が出た。D1 では `foreign_keys=OFF` が効かないので、ローカルで流すと `member` と `store` の行が全部消えた
+
+### P0-2b ログインのコードを送る
+
+- [ ] 待つ PR: P0-2a
+- [ ] 変更:
+  - `env.ts` に `EMAIL_MODE`・`EMAIL_FROM`・`RESEND_API_KEY` を足す。`EMAIL_MODE` は `import.meta.env?.PROD === true ? oneOf(["resend"]) : oneOf(["log", "resend"])` にする。`tsconfig.json` の `include` に `env.ts` を足す
+  - `POST /api/login/code`(自前の API。設計 §4.1)を作る。次の順に確かめる: IP ごとの数 → アドレスごとの60秒 → 1日80通(`email_quota`)。通ったら `getAuth(c).api.createVerificationOTP({ body: { email, type: "sign-in" } })` でコードを受け取り、`src/server/email.ts` で送る。送れなければ 502 を返し、画面に「送れませんでした」を出す。`/email-otp/send-verification-otp` は許可リストに入れない
+  - 送信の記録の表 `login_code_send` と `email_quota` の migration を作る。`rateLimit.storage` は既定のままにする
+- [ ] 見える結果: 自前の API でコードが届き(ローカルではログに出る)、`/sign-in/email-otp` でログインできる
+- [ ] 単体: `loginCode.test.ts`。`void/db` を mock にし、60秒以内の再送・81通目・同じ IP の上限超えが、それぞれの文言で断られることを確かめる。断ったときに `createVerificationOTP` を呼ばないことも確かめる
+- [ ] 手:
+  - (1) `pnpm dev` で、本物の `authClient` を使う。2つのアドレスがコードを受け取ってログインし、サーバー側で片方がグループをつくり、もう片方を `addMember` で入れて `displayName` を drizzle で入れる。ここまで通す(試作の `src/proto/client-e2e.mjs` と同じ流れ。一時的なルートは PR に入れない)
+  - (2) 上限を一時的に2にして、3通目が 429 になる
+  - (3) `vp build` の後に `EMAIL_MODE=log` で `vp preview` すると起動時に 500、`resend` なら 200
+  - (4) `EMAIL_MODE=resend` のとき、ログに6桁のコードが出ない(`grep -E '[0-9]{6}'` が0件)
+- [ ] 性能: コードの送信1回あたりの D1 の文の数を数える。上限の確認と記録で6文以下ならよしとする(推測。試作の `rateLimit` の database 方式で送信が6文だった)
+- [ ] **マージ前にユーザーと一緒に、本番に `EMAIL_MODE=resend`・`EMAIL_FROM`・`RESEND_API_KEY` を `void secret put` で入れる。** 入れていないと `void deploy` が止まる
+
+試作で分かったこと:
+- `sendVerificationOTP` の中で投げた例外は HTTP では `200 {"success":true}` になる。Better Auth がバックグラウンドの処理として握りつぶすため
+- `sendVerificationOTP` が呼ばれた時点で、そのアドレスの新しいコードの行がもう入っている。そのため `verification` 表で「前回から60秒」は見られない
+- `rateLimit.storage: "database"` にすると、ブラウザから届くすべての `/api/auth/*` に読み1・書き1が足される
+- dev では IP が取れず、全員が1つの枠を共有する
+
+### P0 で確かめ終えたこと(PR にしない)
+
+- D1 の外部キー: `PRAGMA foreign_keys` は 1。`organization` の行を消すと、`ON DELETE CASCADE` の子の行(`member`・`store`)も消えた。[database-rules](../guidelines/database-rules.md#外部キー) に書いた
+- 2人目が `addMember` で同じグループに入れる(試作。P0-2b の手の確認でもう一度通す)
+- `organizationLimit` は `(user) => boolean`(`true` が上限到達)で、`createOrganization` の中でだけ呼ばれる。参加では自前で `countMyGroups` を呼ぶ(P1-3)
+
+### P0-3 の前に決めること(ユーザー)
+
+P0-3a は決めずに始められる。P0-3b・P0-3d は、下が決まるまで着手しない。
+
+- [ ] `#262626`: サイドバーの選択中とホバーの地、下の区切り線、`kbd` の地に使われている。デザインシステムに1つのトークン(例 `ink-raised`)として足すか(screen-rules §0.7)
+- [ ] アイコン: キャンバスは手書きの SVG で、線の太さが 2〜3.2 とばらばら。使うのは8個前後。案は、`AppIcon` 1つにパスを持たせて線を2にそろえる(依存は増えない)か、Lucide などのアイコンセットを入れるか
+- [ ] PC の帯の大きさ: D1 の帯の英字は 96px で、トークンの最大は 64px。PC 用の大見出しをデザインシステムに足すか、64px のままにするか
+- [ ] PC のメニューの影: キャンバスの `box-shadow: 0 12px 40px` は screen-rules §0.6「影なし」とぶつかる。枠線で区切るか
+- [ ] 帯が縮む動き: キャンバスは `font-size` と `padding` を 300ms で変える。screen-rules §7 は transform と opacity だけを動かす決まり。scale で縮め、外の入れ物の高さだけを切り替える形でよいか
+
+### P0-3a テーマと書体
+
+- [ ] 待つ PR: P0-1e
+- [ ] 変更:
+  - `tokens.json` の値を `@theme` に置く(screen-rules §0.2)。`--color-*`・`--radius-*`・`--text-*`・`--shadow-*` を `initial` にして、既定の値を消す。英字の文字スタイル5つは `--text-*` に書体を持てないので、`@utility` にする
+  - `@fontsource` で Jost(600・800)と Noto Sans JP(400・500・700・900)を入れる
+  - `prefers-reduced-motion` の共通の CSS を足す
+  - 色の組み合わせのコントラストを測り、screen-rules §6 に表で残す
+  - `pages/_dev/` に色と文字の見本を出す。`/_dev/*` は本番で 404 にする(`import.meta.env.DEV` で判定)
+- [ ] 見える結果: `/_dev/tokens` に16色と10の文字スタイルが出る
+- [ ] 単体: なし
+- [ ] 手:
+  - (1) 360px と 1280px で `/_dev/tokens` を撮る
+  - (2) `grep -rE '\[#|\[[0-9]+px\]|\b(p|m|gap|space-[xy])[trblxy]?-(5|7|9|1[0-9])\b' src pages` が0件。余白のトークンにない段を見つけるため
+  - (3) `bg-red-500` を書いてもビルドの CSS に出ない
+  - (4) `vp build` の後の `vp preview` で `/_dev/tokens` が 404
+- [ ] 性能: `/_dev/tokens` を開いたときの書体の転送量を測る(DevTools の Network、Font)。Noto Sans JP は unicode-range で分かれて届く。ページの文字に要る分だけが届き、合計が 500KB 以下ならよしとする。ここで値を測り、P0-3b 以降の基準値にする
+
+### P0-3b AppButton と AppHeader
+
+- [ ] 待つ PR: P0-3a(と、上で決めた「帯が縮む動き」)
+- [ ] 変更: `AppButton` を作る。主・次点・戻る・戻せない操作の4つ。処理中は文言が「〜しています…」に替わり、幅は変わらず、`aria-busy` が付く。`AppHeader` を作る。帯の5色、slot、120px のスクロールで縮み、8px 未満で戻る
+- [ ] 見える結果: `/_dev/button`・`/_dev/header` に全部の形が出る
+- [ ] 単体: `AppHeader` の縮む・戻るの判定を純関数にしてテストする(119px → 縮まない、120px → 縮む、縮んだ後に 9px → 縮んだまま、7px → 戻る)
+- [ ] 手:
+  - (1) 360px と 1280px で撮る
+  - (2) スクロールで縮み・戻る様子を録画する
+  - (3) 処理中のボタンの幅が、押す前と同じ px のまま(DevTools で見る)
+  - (4) reduced motion にすると、縮むのが即時になる
+- [ ] 性能: スクロール中のレイアウトのやり直しを測る。DevTools の Performance で、帯が縮む間に Layout が出ない(transform と opacity だけで動いている)
+- [ ] マージ前に、ユーザーが見た目を確かめる
+
+### P0-3c AppToast と AppBottomSheet
+
+- [ ] 待つ PR: P0-3a
+- [ ] 変更: `AppToast` を作る。1つだけ出し、新しいものと入れ替える。「取り消す」のボタンを持ち、4秒か3秒で消える。`role="status"`。`AppBottomSheet` を作る。`<dialog>` の `showModal()` で開き、フォーカスを移して戻す。Esc と背面のタップで閉じる
+- [ ] 見える結果: `/_dev/toast`・`/_dev/sheet` で動く
+- [ ] 単体: なし(振る舞いはブラウザで確かめる)
+- [ ] 手:
+  - (1) VoiceOver で、トーストの文言とシートの見出しが読まれる
+  - (2) シートを開くとフォーカスが中へ移り、Esc で閉じると開いたボタンに戻る
+  - (3) 背面を押すと閉じる
+  - (4) iOS Safari でも (2)(3) を試す
+  - 結果を録画で残す
+- [ ] 性能: シートを開いてから表示されるまでの時間。DevTools の Performance で 100ms 以下
+- [ ] マージ前に、ユーザーが見た目を確かめる
+
+### P0-3d グループの中の枠
+
+- [ ] 待つ PR: P0-3a(と、上で決めた `#262626`・アイコン・PC の帯)
+- [ ] 変更: `AppTabBar`(スマホ)、`AppSidebar`(`lg` 以上)、`AppIcon`、`pages/g/[groupId]/layout.vue` を作る。中身は仮でよい。メンバーかの確認(loader)は P1-2 で入れる。それまでは誰でも `/g/<任意>` で空の枠を見られる。中身がないので、承知の上で進める
+- [ ] 見える結果: `/g/x` が、スマホでは下のタブ、PC では左のサイドバーで出る
+- [ ] 単体: なし
+- [ ] 手:
+  - (1) 360px と 1280px のスクショを、キャンバスの B1・D1 と並べる
+  - (2) 1023px と 1024px の間で、タブとサイドバーが入れ替わる
+  - (3) タブを Tab キーで順にたどれ、今のページに `aria-current="page"` が付く
+- [ ] 性能: 枠だけの `/g/x` の JS の大きさ(gzip)。P0-3a の後の `/` と比べて 20KB 以上増えたら調べる
+- [ ] マージ前に、ユーザーが見た目を確かめる
+
+### P0 で確かめていないこと
+
+- GitHub Actions 上での実行。CI の手順は手元で同じ順に流しただけ
+- Google でのログイン(資格情報がまだない)。`auth.providers` を空にすると Void が "must not be empty" で断るので、試作では Google を外して `emailAndPassword: false` にした。`["google"]` にしたとき、資格情報がないローカルで起動できるかは P0-2a で見る
+- 本番(Cloudflare)での IP の取れ方。Void は `advanced.ipAddress` を設定していないときだけ `cf-connecting-ip` を使う。試作は dev なので、全員が1つの IP の枠を共有した
+- 書体の転送量の値(P0-3a で初めて測る)
 
 ---
 
@@ -143,7 +299,7 @@ flowchart TB
 - [ ] `void.config.ts` の `auth.providers` に `google`。ローカルのリダイレクト URI で通す
 - [ ] 要ログインのページは `requireAuth(c, { throwRedirect })`。戻り先は `safeRedirect(path)` で、`new URL` で解釈してオリジンが同じものだけ([architecture](../guidelines/architecture.md#認証と権限)。単体テストは [testing-strategy](../guidelines/testing-strategy.md#必ず書くテスト) の表)
 - [ ] ログアウト(F-1.5)
-- [ ] 送信の上限(アドレスごと・1日・IP ごと。P0-2 で入れたもの)に当たったときの文言を画面に出す
+- [ ] 送信の上限(アドレスごと・1日・IP ごと。P0-2b の `/api/login/code` が返す)に当たったときの文言を画面に出す。コードの送信は `authClient.emailOtp` ではなく `/api/login/code` を呼ぶ
 - [ ] `middleware/` で全ページの応答に `Content-Security-Policy: frame-ancestors 'none'` を付ける(設計 §10.1)
 
 **確かめること:** 新しいアドレスでログインすると登録される(F-1.4)。10分を過ぎたコードが通らない。Google で入れる。
@@ -209,7 +365,7 @@ flowchart TB
 - [ ] `nameKey`(設計 §6.2)。テストは [testing-strategy](../guidelines/testing-strategy.md#必ず書くテスト) の表
 - [ ] 単位の一覧と増減量(設計 §6.4)
 - [ ] `parseItemInput`(設計 §6.4 の表をそのままテストにする)
-- [ ] `jstDayStart` / `jstMonth`
+- [x] `jstDayStart` / `jstMonth`(P0-1b に移した)
 - [ ] 品目・売り場・グループの入力の Zod スキーマ
 - [ ] 辞書を150品ほど作る(設計 §6.3)。作ったら一覧をユーザーに見せて直してもらう
 
@@ -329,7 +485,7 @@ flowchart TB
 **Files:** `public/manifest.webmanifest`、`public/sw.js`、`public/icons/`、`crons/purge.ts`
 
 - [ ] manifest と Service Worker(ビルドしたファイルだけをキャッシュ。設計 §10)
-- [ ] `crons/purge.ts`: 30日を過ぎた削除済みの品目・`dish_cache`、1日を過ぎた `join_attempt`、前日以前の `email_quota` を消す
+- [ ] `crons/purge.ts`: 30日を過ぎた削除済みの品目・`dish_cache`、1日を過ぎた `join_attempt`・`login_code_send`、前日以前の `email_quota` を消す
 - [ ] 本番の環境変数とシークレットを入れる(ユーザーと一緒に)
 - [ ] iOS Safari・Android Chrome でホーム画面に追加して、ログイン → グループ → 追加 → 購入済み → 料理から → 履歴、を通す
 - [ ] 要件の未決事項のうち、商標・ロゴ・規約が決まっているかをユーザーに確かめる

@@ -40,13 +40,15 @@
 
 ## バンドルの確認
 
-`pnpm build` の後、`dist/client` に秘密値の名前とサーバー専用の import が無いことを確かめる。
+2つで確かめ、どちらも CI に入れる(計画の P0-1a)。
 
-```bash
-! grep -rE "ANTHROPIC_API_KEY|RESEND_API_KEY|src/server/" dist/client
-```
+- `pnpm build` の後、`dist/client` に秘密値の名前が無いこと。
 
-CI にも入れる(計画の P0)。
+  ```bash
+  ! grep -rE "ANTHROPIC_API_KEY|RESEND_API_KEY" dist/client
+  ```
+
+- 画面のコード(`pages/**`・`src/client/**`)が `src/server/**`・`void/db`・`void/auth` を import していないこと。oxlint の `no-restricted-imports` で止める。Vite はクライアントのバンドルにモジュールのパスを残さないので、`src/server/` を grep しても捕まらない(P0 の試作で確かめた)。
 
 ## 書かないこと
 

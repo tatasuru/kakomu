@@ -19,7 +19,7 @@
 - `group` は SQL の予約語(`GROUP BY`)なので、表の名前にしない。`group_id`・`group_invite` のように、列名や接頭辞として使う。
 - グループにぶら下がる表は、すべて `group_id`(`organization.id` への外部キー)を持つ。
 - 読み書きのクエリには必ず `eq(table.groupId, groupId)` を付ける。`groupId` は `requireMember` を通した値だけを使う。
-- グループをまたぐ表は `dish_cache`、`ai_usage` のアプリ全体の行(`__app__`)、`ai_user_usage`、`email_quota`、`join_attempt` だけ。どれもグループのデータを持たない。
+- グループをまたぐ表は `dish_cache`、`ai_usage` のアプリ全体の行(`__app__`)、`ai_user_usage`、`email_quota`、`login_code_send`、`join_attempt` だけ。どれもグループのデータを持たない。
 - 画面がつくった id で insert するときは、`onConflictDoUpdate({ target: id })` や `INSERT OR REPLACE` を使わない。主キーはグループをまたいで1つなので、ほかのグループの行を上書きしてしまう。先に `id` と `group_id` で引き、無ければ insert し、衝突したらエラーにする。
 - ほかの表を指す id(`store_id` など)を画面から受け取ったら、同じグループの行かを確かめる。外部キーは行があるかしか見ない。
 
@@ -44,7 +44,8 @@
 
 ## 外部キー
 
-- D1 は外部キーの制約を既定で効かせる(Cloudflare の D1 のドキュメント「Foreign keys」)。実際に cascade が効くかは P0 で確かめ、ここに結果を書く。
+- D1 は外部キーの制約を既定で効かせる(Cloudflare の D1 のドキュメント「Foreign keys」)。ローカルで `PRAGMA foreign_keys` は 1 で、`organization` の行を消すと `ON DELETE CASCADE` の `member`・`store` の行も消えた(2026-12-03 の P0 の試作)。
+- **表を作り直す migration に気をつける。** drizzle-kit は列の変更で `PRAGMA foreign_keys=OFF` と表の作り直しを出すが、D1 では OFF が効かず、親を消した時点で子の行が cascade で消える(P0 の試作で `member`・`store` が全部消えた)。Void は `-- void:allow-destructive` が無いと当てないので、その行を足す前に SQL に `DROP TABLE` か作り直しが無いかを読む。
 - グループの削除は、cascade に頼らずアプリから各表の行を消す([mvp-design §5.4](../specs/mvp-design.md#54-抜けた人消したグループ))。
 
 ## 読み取りの量
