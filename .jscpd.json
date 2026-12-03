@@ -1,0 +1,7 @@
+{
+  "path": ["pages", "routes", "db"],
+  "format": ["typescript", "vue"],
+  "ignore": ["**/node_modules/**", "**/.void/**", "**/dist/**", "**/*.d.ts"],
+  "gitignore": true,
+  "reporters": ["console"]
+}
