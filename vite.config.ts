@@ -29,6 +29,41 @@ export default defineConfig({
           "no-undef": "off",
         },
       },
+      {
+        // 画面のバンドルにサーバーのコードと秘密値を入れない。
+        files: ["pages/**", "src/client/**"],
+        excludeFiles: ["pages/**/*.server.ts"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                {
+                  // src/client/ からは ../server/ と書くので、src/ の有無を問わない。
+                  regex: "(^|/)server(/|$)",
+                  message: "src/server/ はサーバー専用。画面と共有するものは src/shared/ に置く。",
+                },
+                {
+                  group: [
+                    "void",
+                    "void/*",
+                    "!void/client",
+                    "!void/client/*",
+                    "!void/env",
+                    "!void/routes",
+                    "!void/ws",
+                    "!void/live/client",
+                    "!void/sse/client",
+                  ],
+                  allowTypeImports: true,
+                  message:
+                    "この void のモジュールはサーバー専用。処理は *.server.ts か routes/ に置く。",
+                },
+              ],
+            },
+          ],
+        },
+      },
     ],
   },
   plugins: [voidPlugin(), voidVue()],
