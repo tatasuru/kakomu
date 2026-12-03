@@ -26,6 +26,11 @@ const sections = computed(() =>
   }),
 );
 
+/** 届いた材料がある区分だけを出す。調べ終わったら、0品の区分も「ありません」と出す。 */
+const shownSections = computed(() =>
+  sections.value.filter((section) => section.rows.length > 0 || !props.loading),
+);
+
 /** 「材料6品・調味料3品」(screen-rules §10 の、事実で書く)。 */
 const summary = computed(() =>
   sections.value.map((section) => `${section.title}${section.rows.length}品`).join("・"),
@@ -35,16 +40,30 @@ const summary = computed(() =>
 <template>
   <div class="flex flex-col gap-6">
     <div class="flex flex-col gap-1 rounded-card bg-navy px-6 py-6 text-ink-inverse" role="status">
-      <span class="text-label-en">{{ loading ? "SEARCHING" : "FOUND!" }}</span>
+      <span class="flex items-center gap-3">
+        <span class="text-label-en">{{ loading ? "SEARCHING" : "FOUND!" }}</span>
+        <!-- 調べている間は、だんごの3つの玉が順に跳ねる。 -->
+        <span v-if="loading" aria-hidden="true" class="flex items-end gap-1.5">
+          <span class="dango-bounce size-2.5 rounded-full bg-pink" />
+          <span class="dango-bounce size-2.5 rounded-full bg-ink-inverse [animation-delay:150ms]" />
+          <span class="dango-bounce size-2.5 rounded-full bg-[#8fbf5a] [animation-delay:300ms]" />
+        </span>
+      </span>
       <p class="text-heading break-words">{{ asked.dishName }}・{{ asked.servings }}人分</p>
       <p class="text-body">
         {{ loading ? `材料を調べています…(${rows.length}品)` : summary }}
       </p>
     </div>
 
-    <div class="flex flex-col gap-6">
+    <!-- 区分と材料の行は、届いたときにふわっと出す。 -->
+    <TransitionGroup
+      tag="div"
+      class="flex flex-col gap-6"
+      enter-active-class="transition-[opacity,translate] duration-400 ease-out motion-reduce:transition-none"
+      enter-from-class="translate-y-3 opacity-0"
+    >
       <section
-        v-for="section in sections"
+        v-for="section in shownSections"
         :key="section.kind"
         :aria-labelledby="`pick-${section.kind}`"
         class="flex flex-col gap-3"
@@ -57,7 +76,13 @@ const summary = computed(() =>
             {{ section.title }}・{{ section.kept }}/{{ section.rows.length }}品を追加
           </h2>
         </div>
-        <ul v-if="section.rows.length > 0" class="rounded-card bg-surface px-4">
+        <TransitionGroup
+          v-if="section.rows.length > 0"
+          tag="ul"
+          class="rounded-card bg-surface px-4"
+          enter-active-class="transition-[opacity,translate] duration-400 ease-out motion-reduce:transition-none"
+          enter-from-class="translate-y-2 opacity-0"
+        >
           <li
             v-for="row in section.rows"
             :key="row.index"
@@ -99,11 +124,30 @@ const summary = computed(() =>
               </span>
             </button>
           </li>
-        </ul>
+        </TransitionGroup>
         <p v-else-if="!loading" class="text-center text-body text-ink-muted">
           {{ section.title }}はありません。
         </p>
       </section>
-    </div>
+    </TransitionGroup>
   </div>
 </template>
+
+<style scoped>
+@keyframes dango-bounce {
+  0%,
+  60%,
+  100% {
+    translate: 0 0;
+  }
+  30% {
+    translate: 0 -6px;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .dango-bounce {
+    animation: dango-bounce 1s ease-in-out infinite;
+  }
+}
+</style>
