@@ -12,6 +12,7 @@ import { recentDishes, recentPurchases } from "./dish";
 import { countMyGroups, groupName, groupWithMembers, homeGroupId, myGroups } from "./groups";
 import { currentInvite } from "./invites";
 import { listItems, purchaseCounts } from "./items";
+import { purchaseLog } from "./log";
 import { listStores } from "./stores";
 
 /**
@@ -86,6 +87,14 @@ export const dishPageLoader = defineHandler(pageHeaders, async (c) => {
     recentPurchases: purchases,
     quota: { remaining, limit: DISH_GROUP_MONTHLY_LIMIT },
   };
+});
+
+/** 履歴(B4・D3)の loader。買ったものの新しい14日分(設計 §5.2)。listPageLoader と同じく、メンバーかの確かめと並べて読む。 */
+export const logPageLoader = defineHandler(pageHeaders, async (c) => {
+  requirePageUser(c);
+  const groupId = c.req.param("groupId") ?? "";
+  const [, log] = await Promise.all([loadGroupPage(c), purchaseLog(groupId, null)]);
+  return log;
 });
 
 /** 売り場の編集(C5・E5)の loader。グループの名前と、並べる順の売り場を返す。 */
