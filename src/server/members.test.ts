@@ -4,7 +4,7 @@ import { and, db, eq, sql } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { currentInvite, joinGroup } from "./invites";
 import { leaveGroup, removeMember, renameMe, transferOwnership } from "./members";
-import { insertGroup, insertMember, resetUsers } from "./testing/groupRows";
+import { insertGroup, insertMember, resetGroupRows } from "./testing/groupRows";
 
 vi.mock("void/db", async (importOriginal) =>
   (await import("./testing/sqliteD1")).withSqliteDb(importOriginal),
@@ -12,7 +12,7 @@ vi.mock("void/db", async (importOriginal) =>
 
 beforeEach(async () => {
   await db.run(sql`drop trigger if exists fail_demote`);
-  await resetUsers("owner", "hana", "ken");
+  await resetGroupRows(["owner", "hana", "ken"]);
   await insertGroup("home", "owner");
   await insertMember("home", "hana", "member");
   await insertMember("home", "ken", "member");

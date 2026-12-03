@@ -2,19 +2,6 @@ import { memberTable, organizationTable, userTable } from "@auth-schema";
 import { groupInviteTable, joinAttemptTable, storeTable } from "@schema";
 import { db } from "void/db";
 
-/** テスト専用。人・グループ・グループにぶら下がる表の行を子の表から全部消し、`userIds` の人を入れ直す。 */
-export async function resetUsers(...userIds: Array<string>): Promise<void> {
-  await db.delete(joinAttemptTable);
-  await db.delete(groupInviteTable);
-  await db.delete(storeTable);
-  await db.delete(memberTable);
-  await db.delete(organizationTable);
-  await db.delete(userTable);
-  for (const id of userIds) {
-    await insertUser(id);
-  }
-}
-
 /**
  * テスト専用。`vi.mock("void/db")` で createSqliteDb に差し替えた db に、人とグループの行を入れる。
  * 外部キーが効いているので、member より先に user と organization を入れる。

@@ -13,7 +13,7 @@ import {
   USER_ATTEMPT_LIMIT,
   USER_ATTEMPT_WINDOW_MS,
 } from "./invites";
-import { insertGroup, resetUsers } from "./testing/groupRows";
+import { insertGroup, resetGroupRows } from "./testing/groupRows";
 
 vi.mock("void/db", async (importOriginal) =>
   (await import("./testing/sqliteD1")).withSqliteDb(importOriginal),
@@ -22,7 +22,7 @@ vi.mock("void/db", async (importOriginal) =>
 const NOW = Date.parse("2026-12-03T03:00:00Z");
 
 beforeEach(async () => {
-  await resetUsers("owner", "joiner", "other");
+  await resetGroupRows(["owner", "joiner", "other"]);
   await insertGroup("home", "owner", new Date(NOW - 1000));
   await db.update(memberTable).set({ displayName: "たつ" }).where(eq(memberTable.userId, "owner"));
 });
