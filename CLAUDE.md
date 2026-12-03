@@ -10,7 +10,16 @@
 
 導入済み: Void 1.12(Vite+ / Cloudflare Workers)、Vue 3 + TypeScript、Hono、D1 + Drizzle(`void/db`)、Zod 4、oxlint(`@cloudflare/oxlint-config`)。
 
-予定: Better Auth(organization 機能。Google とメールの6桁コードでログイン)、Resend、AI SDK 経由の Claude API、Tailwind CSS。入れるときは Void のドキュメント(`node_modules/void/docs/guide/auth.md`、`email.md`、`ai.md`)を先に読み、Void の機能で済むかを確かめる。
+予定: `void/auth`(Better Auth。`auth.ts` で emailOTP・organization のプラグインを足す。[ADR 0001](docs/adr/0001-use-void-auth.md))、`void/live`(リアルタイム)、Resend(HTTP API を直接呼ぶ)、AI SDK 経由の Claude API、Tailwind CSS v4。入れるときは Void のドキュメント(`node_modules/void/docs/guide/`)を先に読み、Void の機能で済むかを確かめる。
+
+## 社内ドキュメント
+
+[architecture](docs/guidelines/architecture.md) / [database-rules](docs/guidelines/database-rules.md) / [screen-rules](docs/guidelines/screen-rules.md)(画面の共通ルール) / [testing-strategy](docs/guidelines/testing-strategy.md) / [environments](docs/guidelines/environments.md) / 設計書 [docs/specs/mvp-design.md](docs/specs/mvp-design.md) / 実装計画 [docs/plans/mvp-plan.md](docs/plans/mvp-plan.md) / [docs/adr/](docs/adr/)
+
+デザインの資料は次の2つ。どちらも Claude の artifact で、claude-artifacts の MCP の `read_file` で読む。使い分けは [screen-rules §0](docs/guidelines/screen-rules.md#0-見た目の元) に書いた。
+
+- [デザインシステム「買い物×献立アプリ Design System」](https://claude.ai/artifact/5TsnRSm8ULxJ4he4WAUKRz): 値(`project/tokens.json`)と部品(`project/components/`)の正。CSS の値はここからだけ取る
+- [デザインキャンバス「買い物×献立アプリ」](https://claude.ai/artifact/RmV3NkESey9FE6Qj4FMs9i): 画面ごとの組み方と文言(`project/*.dc.html`)。値は写さない
 
 ## Commands
 
@@ -25,13 +34,13 @@ Node と pnpm は mise が `mise.toml` で固定している。非対話シェ�
 
 ## Conventions
 
-- 箱(organization)がデータの単位。業務データはすべて箱にぶら下げ、読み書きのたびにその人がその箱のメンバーかを確かめる。ほかの箱のデータは読めず、書けない。
-- AI を呼ぶのは「料理から」と「品目の振り分け」の2か所だけ。返事は JSON で受け取り、売り場はその箱の売り場の中から選ばせる。振り分けの結果は `item_memory` に保存し、同じ品目で AI を呼ぶのは箱ごとに1回にする。AI が失敗しても上限を超えても、リストへの追加は止めない(売り場は「その他」にする)。
+- グループ(organization)がデータの単位。業務データはすべてグループにぶら下げ、読み書きのたびにその人がそのグループのメンバーかを確かめる。ほかのグループのデータは読めず、書けない。
+- AI を呼ぶのは「料理から」と「品目の振り分け」の2か所だけ。返事は JSON で受け取り、売り場はそのグループの売り場の中から選ばせる。振り分けの結果は `item_memory` に保存し、同じ品目で AI を呼ぶのはグループごとに1回にする。AI が失敗しても上限を超えても、リストへの追加は止めない(売り場は「その他」にする)。
 - AI に送るのは品目名・料理名・売り場名だけ。メールアドレスや表示名は送らない。
 - 品目名は全角半角・カタカナひらがな・空白の違いをそろえてから覚える。「牛乳」と「ぎゅうにゅう」は同じ品目、「牛乳」と「低脂肪乳」は別の品目。
 - 履歴専用のテーブルは作らない。購入済みの `item` と `dish_log` から出す。
-- 品目の追加・購入済みは押した瞬間に画面に出し、保存は裏で行う。待ちが入るボタンは、押したら押せなくしてスピナーに替える。
-- アクセシビリティ: ボタンとリンクは本物の要素で作る。押せる場所は 44px 以上、コントラストは 4.5:1 以上。`prefers-reduced-motion` のときは動きを止める。
+- 品目の追加・購入済みは押した瞬間に画面に出し、保存は裏で行う。待ちが入るボタンは、押したら押せなくして文言を「〜しています…」に替える。
+- アクセシビリティ: ボタンとリンクは本物の要素で作る。押せる場所は 44px 以上、コントラストは文字 4.5:1 以上(大きな文字と部品の形は 3:1。[screen-rules §6](docs/guidelines/screen-rules.md#6-色と文字))。`prefers-reduced-motion` のときは動きを止める。
 - 日本語の文章(docs/、CLAUDE.md、PR 説明、コミット本文)を書いたら、仕上げに yomiyasu スキルで推敲する。
 - specs / plans のファイル名に日付を入れない。作成日・更新日は本文に書く。
 
