@@ -8,6 +8,14 @@ export default defineConfig({
     meta: [
       // viewport-fit=cover がないと、iOS で env(safe-area-inset-*) が 0 になる(screen-rules §0.2)。
       { name: "viewport", content: "width=device-width, initial-scale=1, viewport-fit=cover" },
+      // ホーム画面に置いたときの名前(iOS)。
+      { name: "apple-mobile-web-app-title", content: "KAKOMU" },
+    ],
+    // PWA(設計 §10)。アイコンはだんごのマークを、丸く切られても欠けない中央に置いたもの。
+    link: [
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "icon", href: "/favicon.ico", sizes: "32x32" },
+      { rel: "apple-touch-icon", href: "/icons/apple-touch-icon.png" },
     ],
   },
   routing: {
