@@ -1,6 +1,7 @@
 import type { AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 import { APICallError, Output, generateText } from "ai";
 import { env } from "void/env";
+import { logger } from "void/log";
 import { z } from "zod";
 import type { Placement } from "../../shared/placement";
 import { QUANTITY_MAX, UNITS } from "../../shared/units";
@@ -43,10 +44,15 @@ export async function classifyWithAi({
 }: ClassifyInput): Promise<Placement | null> {
   const model = claudeModel(CLASSIFY_MODEL_ID);
   if (!model) {
+    logger.info("ai: 振り分けを使わない(ANTHROPIC_API_KEY が無い)");
     return null;
   }
   const claim = await claimClassify(groupId, now, env.AI_APP_MONTHLY_LIMIT_CLASSIFY);
   if (!claim) {
+    // 上限が0(AI_APP_MONTHLY_LIMIT_CLASSIFY を入れていない)か、グループの日・アプリの月の上限に当たった。
+    logger.info("ai: 振り分けを使わない(回数の上限)", {
+      appMonthlyLimit: env.AI_APP_MONTHLY_LIMIT_CLASSIFY,
+    });
     return null;
   }
   const storeNames: [string, ...Array<string>] = [OTHER_STORE_NAME, ...stores.map((s) => s.name)];
@@ -83,9 +89,19 @@ export async function classifyWithAi({
     };
   } catch (error) {
     // 時間切れで打ち切ったときは、Anthropic がもう処理していて料金が掛かっているかもしれないので戻さない。
-    if (APICallError.isInstance(error) && !timeout.aborted) {
+    const refunded = APICallError.isInstance(error) && !timeout.aborted;
+    if (refunded) {
       await releaseClassify(claim);
     }
+    // 品目名は書かない。理由を追えるよう、エラーの種類と API の返事だけを書く。
+    logger.warn("ai: 振り分けに失敗したので「その他」にする", {
+      timedOut: timeout.aborted,
+      refunded,
+      error: error instanceof Error ? error.name : typeof error,
+      message: error instanceof Error ? error.message.slice(0, 500) : undefined,
+      statusCode: APICallError.isInstance(error) ? error.statusCode : undefined,
+      responseBody: APICallError.isInstance(error) ? error.responseBody?.slice(0, 1000) : undefined,
+    });
     return null;
   }
 }
