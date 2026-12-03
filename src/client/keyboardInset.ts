@@ -1,3 +1,5 @@
+import { showKeyboardDebug } from "./keyboardDebug";
+
 /**
  * 入力中の入力欄(data-composer)を、キーボードが出てから、見えている範囲(visual viewport)の下端、
  * つまりキーボードの上端に合わせる。
@@ -38,7 +40,24 @@ export function trackKeyboardInset(): () => void {
     inset = next;
     root.style.setProperty("--keyboard-inset", `${next}px`);
   };
+  let nudges = 0;
   const sync = () => {
+    syncInner();
+    showKeyboardDebug({
+      innerH: window.innerHeight,
+      vvH: viewport.height,
+      vvTop: viewport.offsetTop,
+      fullH: fullHeight,
+      scrollY: window.scrollY,
+      inset,
+      composerBottom:
+        document.querySelector("[data-composer]")?.getBoundingClientRect().bottom ?? -1,
+      vvBottom: viewport.offsetTop + viewport.height,
+      typing,
+      nudges,
+    });
+  };
+  const syncInner = () => {
     if (window.innerWidth !== width) {
       width = window.innerWidth;
       fullHeight = viewport.height;
@@ -49,6 +68,7 @@ export function trackKeyboardInset(): () => void {
     if (keyboardOpen && composer && !typing) {
       typing = true;
       settle();
+      nudgeScroll();
       scrollBeforeTyping = scrollAtTouch;
     }
     if (!keyboardOpen && typing) {
@@ -82,6 +102,24 @@ export function trackKeyboardInset(): () => void {
   const rememberScroll = () => {
     if (!typing) {
       scrollAtTouch = window.scrollY;
+    }
+  };
+  // ホーム画面から開いた iOS では、キーボードの上のバーの分が、指でスクロールするまで見えている範囲に入らない。
+  // 指でスクロールしたのと同じように、1px だけ動かして戻す。出始めと、出きった頃の2回。
+  const nudgeScroll = () => {
+    if (!matchMedia("(display-mode: standalone)").matches) {
+      return;
+    }
+    for (const delay of [0, 400]) {
+      setTimeout(() => {
+        const y = window.scrollY;
+        window.scrollTo({ top: y > 0 ? y - 1 : y + 1, behavior: "instant" });
+        requestAnimationFrame(() => {
+          window.scrollTo({ top: y, behavior: "instant" });
+          nudges++;
+          sync();
+        });
+      }, delay);
     }
   };
   // ホーム画面から開いた iOS では、キーボードとその上のバーが出きった後に、見えている範囲が変わったという知らせが
