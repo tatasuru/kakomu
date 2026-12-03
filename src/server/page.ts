@@ -4,15 +4,10 @@ import type { CloudContext } from "void";
 import { getSession, getUser, requireAuth } from "void/auth";
 import type { AuthUser } from "void/auth";
 import { routeUrl } from "void/routes";
+import { MAX_GROUPS_PER_USER } from "../shared/myGroups";
 import { loginPath, safeRedirect } from "../shared/redirect";
-import { requireMember, requireOwner } from "./access";
-import {
-  countMyGroups,
-  groupName,
-  groupWithMembers,
-  homeGroupId,
-  MAX_GROUPS_PER_USER,
-} from "./groups";
+import { findMember } from "./access";
+import { countMyGroups, groupName, groupWithMembers, homeGroupId, myGroups } from "./groups";
 import { currentInvite } from "./invites";
 import { listStores } from "./stores";
 
@@ -27,28 +22,34 @@ export const pageHeaders = defineMiddleware(async (c, next) => {
 });
 
 /**
- * `/g/:groupId` の下のページの loader。Void のレイアウトは loader を持てないので、ページごとにこれを使う。
- * メンバーでなければ 404(設計 §3)。どのページがこれを使っているかは page.test.ts が確かめる。
+ * `/g/:groupId` の下のページの loader の共通の入口。Void のレイアウトは loader を持てないので、ページごとに呼ぶ。
+ * メンバーでなければ `/` へ送る(設計 §3)。外された・グループが消えた人の画面は、次の操作で `/` に戻る。
+ * グループが無いときも同じく `/` へ送るので、グループがあることはメンバーでない人に知られない。
+ * レイアウトのグループの切り替え(F-2.7)が読む、自分のグループの一覧も shared に入れる。
  */
+async function loadGroupPage(c: CloudContext) {
+  const user = requirePageUser(c);
+  const groupId = c.req.param("groupId") ?? "";
+  const member = await findMember(groupId, user.id);
+  if (!member) {
+    throw new HTTPException(302, { res: c.redirect(routeUrl("/")) });
+  }
+  c.set("shared", { ...c.get("shared"), myGroups: await myGroups(user.id) });
+  return { user, member, groupId };
+}
+
+/** `/g/:groupId` の下のページの loader。どのページがこれらを使っているかは page.test.ts が確かめる。 */
 export const groupPageLoader = defineHandler(pageHeaders, async (c) => {
-  await requireGroupPage(c);
+  await loadGroupPage(c);
   return {};
 });
 
 /** 売り場の編集(C5・E5)の loader。グループの名前と、並べる順の売り場を返す。 */
 export const storesPageLoader = defineHandler(pageHeaders, async (c) => {
-  const groupId = await requireGroupPage(c);
+  const { groupId } = await loadGroupPage(c);
   const [name, stores] = await Promise.all([groupName(groupId), listStores(groupId)]);
   return { groupName: name, stores };
 });
-
-/** グループの中のページの入口。ログインしていなければログインの画面へ、メンバーでなければ 404。 */
-async function requireGroupPage(c: CloudContext): Promise<string> {
-  requirePageUser(c);
-  const groupId = c.req.param("groupId") ?? "";
-  await requireMember(c, groupId);
-  return groupId;
-}
 
 /** `/` の loader。最後に開いたグループへ送る。グループが0なら、グループをつくる画面へ送る(設計 §3)。 */
 export const homePageLoader = defineHandler(pageHeaders, async (c) => {
@@ -75,12 +76,13 @@ export const newGroupPageLoader = defineHandler(pageHeaders, async (c) => {
 
 /**
  * 招待の画面(C3/E3)の loader。オーナーだけ(設計 §3)。今の招待コードを返し、無いか切れていれば出す。
- * `/g/:groupId` の下なので、groupPageLoader と同じくメンバーかも確かめる(requireOwner がする)。
+ * メンバーでなければ、ほかのグループのページと同じく `/` へ送る。メンバーでオーナーでなければ 403。
  */
 export const invitePageLoader = defineHandler(pageHeaders, async (c) => {
-  const user = requirePageUser(c);
-  const groupId = c.req.param("groupId") ?? "";
-  await requireOwner(c, groupId);
+  const { user, member, groupId } = await loadGroupPage(c);
+  if (member.role !== "owner") {
+    throw new HTTPException(403);
+  }
   const [invite, group] = await Promise.all([
     currentInvite(groupId, user.id, Date.now()),
     groupWithMembers(groupId),
@@ -96,6 +98,27 @@ export const invitePageLoader = defineHandler(pageHeaders, async (c) => {
     expiresAt: invite.expiresAt,
     // 招待リンクは、いま開いているオリジンで作る(本番・pnpm dev のどちらでも同じ書き方にする)。
     origin: new URL(c.req.url).origin,
+  };
+});
+
+/**
+ * メンバーの画面(C4/E4)の loader。メンバーなら誰でも開ける。外す・引き継ぐ・削除はオーナーだけが画面に出る
+ * (API でも requireOwner で確かめる)。メールアドレスは返さない(設計 §4.2)。
+ */
+export const membersPageLoader = defineHandler(pageHeaders, async (c) => {
+  const { user, member, groupId } = await loadGroupPage(c);
+  const group = await groupWithMembers(groupId);
+  return {
+    groupName: group.name,
+    isOwner: member.role === "owner",
+    myDisplayName: member.displayName,
+    members: group.members.map(({ id, userId, displayName, role, createdAt }) => ({
+      memberId: id,
+      displayName,
+      isOwner: role === "owner",
+      isMe: userId === user.id,
+      joinedAt: createdAt.getTime(),
+    })),
   };
 });
 

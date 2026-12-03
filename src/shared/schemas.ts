@@ -45,6 +45,12 @@ export const inviteCodeSchema = z
     return code;
   });
 
+/** PATCH /api/g/:groupId/members/me の body(自分の表示名を変える)。 */
+export const renameRequestSchema = z.object({ displayName: displayNameSchema }).strict();
+
+/** PUT /api/g/:groupId/owner の body(オーナーを引き継ぐ相手の member.id)。 */
+export const transferRequestSchema = z.object({ memberId: z.string().min(1).max(64) }).strict();
+
 /** POST /api/join の body。 */
 export const joinRequestSchema = z
   .object({ code: inviteCodeSchema, displayName: displayNameSchema })

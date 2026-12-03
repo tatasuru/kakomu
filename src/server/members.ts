@@ -1,5 +1,6 @@
 import { memberTable, organizationTable } from "@auth-schema";
 import { groupInviteTable } from "@schema";
+import type { CloudContext } from "void";
 import { and, db, eq, exists, isNull, ne, or, sql } from "void/db";
 import type { SQL } from "void/db";
 
@@ -22,6 +23,15 @@ export const MEMBER_ERRORS = {
 
 export type MemberError = keyof typeof MEMBER_ERRORS;
 export type MemberResult = { ok: true } | { ok: false; reason: MemberError };
+
+/** API の応答。断ったときは、理由ごとの状態と文言を返す。 */
+export function memberResponse(c: CloudContext, result: MemberResult) {
+  if (result.ok) {
+    return c.json({ ok: true as const });
+  }
+  const { status, message } = MEMBER_ERRORS[result.reason];
+  return c.json({ message }, status);
+}
 
 const OK: MemberResult = { ok: true };
 const fail = (reason: MemberError): MemberResult => ({ ok: false, reason });
