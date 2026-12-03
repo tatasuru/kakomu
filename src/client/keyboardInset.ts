@@ -9,6 +9,8 @@
  * 量は「画面の下端と見えている範囲の下端の差」から決め打ちしない。iOS の Safari では、入力欄がすでに
  * 見えている範囲の下端にあるのに差がキーボードの高さほど残ることがあり、決め打ちするとヘッダーより上まで上がる。
  * 入力欄の今の位置を測り、見えている範囲の下端とのずれだけ量を直す。
+ *
+ * 入力を終えたら、キーボードを出すときに iOS が動かしたスクロールを、入力を始めたときの位置へ戻す。
  * 止める関数を返す。
  */
 export function trackKeyboardInset(): () => void {
@@ -20,6 +22,11 @@ export function trackKeyboardInset(): () => void {
   let inset = 0;
   /** 入力を始めたときの、見えている範囲の高さ。キーボードが出たかは、ここからどれだけ縮んだかで見る。 */
   let heightBeforeKeyboard: number | undefined;
+  /** 入力を始めたときのスクロール位置。入力中に指でスクロールしたら undefined にし、戻さない。 */
+  let scrollBeforeInput: number | undefined;
+  /** 入力を終えた後、キーボードが閉じきったら戻す位置。 */
+  let pendingRestore: { y: number; height: number; until: number } | undefined;
+  let touchStartY = 0;
   const apply = (next: number) => {
     inset = next;
     root.style.setProperty("--keyboard-inset", `${next}px`);
@@ -27,12 +34,25 @@ export function trackKeyboardInset(): () => void {
   const sync = () => {
     const composer = document.querySelector<HTMLElement>("[data-composer]:focus-within");
     if (!composer) {
+      if (heightBeforeKeyboard !== undefined && scrollBeforeInput !== undefined) {
+        pendingRestore = {
+          y: scrollBeforeInput,
+          height: heightBeforeKeyboard,
+          until: Date.now() + RESTORE_WAIT_MS,
+        };
+      }
       heightBeforeKeyboard = undefined;
+      scrollBeforeInput = undefined;
       root.removeAttribute("data-keyboard-open");
       apply(0);
+      restoreScrollOnceKeyboardCloses();
       return;
     }
-    heightBeforeKeyboard ??= viewport.height;
+    pendingRestore = undefined;
+    if (heightBeforeKeyboard === undefined) {
+      heightBeforeKeyboard = viewport.height;
+      scrollBeforeInput = window.scrollY;
+    }
     if (!isKeyboardOpen(heightBeforeKeyboard, viewport.height)) {
       root.removeAttribute("data-keyboard-open");
       apply(0);
@@ -52,6 +72,32 @@ export function trackKeyboardInset(): () => void {
       apply(next);
     }
   };
+  // キーボードを出すと、iOS は入力欄が見えるようにページをスクロールし、閉じても戻さない。
+  // 入力を始めたときの位置へ、キーボードが閉じきってから戻す。閉じる途中で戻すと、iOS がまた動かす。
+  const restoreScrollOnceKeyboardCloses = () => {
+    if (!pendingRestore) {
+      return;
+    }
+    if (Date.now() > pendingRestore.until) {
+      pendingRestore = undefined;
+      return;
+    }
+    if (isKeyboardOpen(pendingRestore.height, viewport.height)) {
+      return;
+    }
+    window.scrollTo({ top: pendingRestore.y, behavior: "instant" });
+    pendingRestore = undefined;
+  };
+  // 入力中に指でスクロールしたら、そこが見たい所なので、終えても戻さない。外をタップしたときの指の揺れは数えない。
+  const rememberTouchStart = (event: TouchEvent) => {
+    touchStartY = event.touches[0]?.clientY ?? 0;
+  };
+  const forgetScrollOnTouchMove = (event: TouchEvent) => {
+    const y = event.touches[0]?.clientY ?? touchStartY;
+    if (heightBeforeKeyboard !== undefined && Math.abs(y - touchStartY) > TAP_SLOP) {
+      scrollBeforeInput = undefined;
+    }
+  };
   // 枠の中で入力欄から「×N」へ移るときは、出る方が先に来る。移り終えてから見る。
   const syncAfterFocusMoves = () => requestAnimationFrame(sync);
   apply(0);
@@ -60,12 +106,16 @@ export function trackKeyboardInset(): () => void {
   window.addEventListener("resize", sync);
   document.addEventListener("focusin", sync);
   document.addEventListener("focusout", syncAfterFocusMoves);
+  document.addEventListener("touchstart", rememberTouchStart, { passive: true });
+  document.addEventListener("touchmove", forgetScrollOnTouchMove, { passive: true });
   return () => {
     viewport.removeEventListener("resize", sync);
     viewport.removeEventListener("scroll", sync);
     window.removeEventListener("resize", sync);
     document.removeEventListener("focusin", sync);
     document.removeEventListener("focusout", syncAfterFocusMoves);
+    document.removeEventListener("touchstart", rememberTouchStart);
+    document.removeEventListener("touchmove", forgetScrollOnTouchMove);
     root.removeAttribute("data-keyboard-open");
     root.style.removeProperty("--keyboard-inset");
   };
@@ -73,6 +123,12 @@ export function trackKeyboardInset(): () => void {
 
 /** Safari の下のツールバーが畳まれる・開く程度の差では、キーボードが出たとみなさない。 */
 const KEYBOARD_MIN_HEIGHT = 120;
+
+/** 入力を終えてから、キーボードが閉じきるのを待つ長さ。過ぎたら戻さない。 */
+const RESTORE_WAIT_MS = 1000;
+
+/** タップとみなす指の揺れの幅。これより動いたらスクロールとみなす。 */
+const TAP_SLOP = 10;
 
 /** 入力を始めたときの見えている範囲の高さから、今の高さがキーボードほど縮んでいれば true。 */
 export function isKeyboardOpen(heightBeforeKeyboard: number, height: number): boolean {
