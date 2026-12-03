@@ -53,7 +53,7 @@ const BAND_CLASS = {
           {{ bandTitle }}
         </span>
         <h1 class="text-heading">{{ title }}</h1>
-        <p class="text-body">{{ lead }}</p>
+        <p class="max-w-md text-body">{{ lead }}</p>
       </div>
       <!-- 帯の切れ込み。スマホの帯は下向き、PC の面は中身のある右を向く。境目に線が出ないよう 1 だけ重ねる。 -->
       <svg
