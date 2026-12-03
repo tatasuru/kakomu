@@ -16,6 +16,7 @@ const props = defineProps<Props>();
 const params = useParams<"/g/[groupId]">();
 const router = useRouter();
 const listHref = routeUrl("/g/[groupId]", { params: { groupId: params.groupId } });
+const membersHref = routeUrl("/g/[groupId]/members", { params: { groupId: params.groupId } });
 
 // 再発行したら、画面の中だけで新しいコードに替える。
 const invite = ref({ code: props.code as InviteCode, expiresAt: props.expiresAt });
@@ -97,7 +98,7 @@ async function reissue() {
     band="orange"
     band-title="INVITE"
     :title="`「${groupName}」にメンバーを招待`"
-    :back="{ href: listHref, label: 'リストに戻る' }"
+    :back="{ href: membersHref, label: 'メンバー・グループの設定に戻る' }"
   >
     <p class="text-body">
       招待リンクかコードを送ると、相手はログイン後にメンバーとして参加できます。
