@@ -38,9 +38,6 @@ function amountOf(option: Suggestion): string {
 
 /** スマホはチップ(デザインシステムの Chip)、PC は行。選んでいる候補は地の色と輪で示す。 */
 function optionClass(option: Suggestion, active: boolean): string {
-  if (option.inList) {
-    return "cursor-not-allowed border-disabled bg-cream text-border-control lg:bg-transparent";
-  }
   return active
     ? "cursor-pointer border-ink bg-cream text-ink outline-2 -outline-offset-2 outline-ink"
     : "cursor-pointer border-ink bg-surface text-ink lg:bg-transparent lg:hover:bg-cream";
@@ -83,7 +80,6 @@ function optionClass(option: Suggestion, active: boolean): string {
           :key="option.key"
           role="option"
           :aria-selected="index === active"
-          :aria-disabled="option.inList || undefined"
           :class="optionClass(option, index === active)"
           class="flex min-h-touch shrink-0 items-center gap-1.5 rounded-pill border-control px-3.5 whitespace-nowrap lg:gap-3 lg:rounded-thumb lg:border-0 lg:px-3"
           @mousedown.prevent
@@ -93,8 +89,9 @@ function optionClass(option: Suggestion, active: boolean): string {
           <span class="w-28 shrink-0 text-caption text-ink-muted max-lg:hidden">
             {{ option.storeName }}
           </span>
-          <span :class="option.inList || 'text-ink-muted'" class="text-body lg:w-24 lg:text-right">
-            {{ option.inList ? "リストにあり" : amountOf(option) }}
+          <span v-if="option.inList" class="text-caption text-ink-muted">リストにあり</span>
+          <span class="text-body text-ink-muted lg:w-24 lg:text-right">
+            {{ option.inList && amountOf(option) ? `+${amountOf(option)}` : amountOf(option) }}
           </span>
         </li>
       </ul>
