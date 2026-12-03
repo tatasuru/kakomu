@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import AppToast from "../../src/client/components/AppToast.vue";
 import { showToast } from "../../src/client/toast";
 
 const items = ["牛乳", "卵", "食パン"];
@@ -54,9 +53,4 @@ function buy(name: string) {
       </div>
     </section>
   </main>
-
-  <!-- 本番では入力バーかタブのすぐ上に置く。この見本には入力バーもタブもないので、画面の下端に置く。 -->
-  <div class="fixed inset-x-0 bottom-0">
-    <AppToast />
-  </div>
 </template>
