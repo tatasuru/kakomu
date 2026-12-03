@@ -2,8 +2,12 @@ import { readonly, shallowRef } from "vue";
 
 export type ToastAction = { label: string; run: () => void };
 
+/** 成功(チェック)か失敗(バツ)か。アイコンの形と色で見分ける(screen-rules §4)。 */
+export type ToastTone = "success" | "error";
+
 export type Toast = {
   id: number;
+  tone: ToastTone;
   message: string;
   action?: ToastAction;
   durationMs: number;
@@ -19,11 +23,21 @@ let lastId = 0;
 
 export const toast = readonly(current);
 
+/** 操作が通ったことを知らせる。取り消せる操作なら action に「取り消す」を渡す。 */
 export function showToast(message: string, action?: ToastAction): void {
-  const durationMs = action ? TOAST_MS.withAction : TOAST_MS.plain;
+  show({ tone: "success", message, action });
+}
+
+/** 操作が失敗したことを知らせる。画面の状態は呼ぶ側が元に戻す。 */
+export function showErrorToast(message: string): void {
+  show({ tone: "error", message });
+}
+
+function show(next: { tone: ToastTone; message: string; action?: ToastAction }): void {
+  const durationMs = next.action ? TOAST_MS.withAction : TOAST_MS.plain;
   clearTimeout(timer);
   lastId += 1;
-  current.value = { id: lastId, message, action, durationMs };
+  current.value = { id: lastId, ...next, durationMs };
   timer = setTimeout(dismissToast, durationMs);
 }
 

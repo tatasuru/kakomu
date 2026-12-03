@@ -1,7 +1,7 @@
 import type { useRouter } from "@void/vue";
 import { FetchError } from "void/client";
 import { z } from "zod";
-import { showToast } from "./toast";
+import { showErrorToast } from "./toast";
 
 /** `/api/g/:groupId/...` が理由つきで断ったときの body(src/server/members.ts の memberResponse)。 */
 const refusalSchema = z.object({ message: z.string() });
@@ -17,20 +17,20 @@ export async function reportGroupError(
   fallback: string,
 ): Promise<void> {
   if (!(error instanceof FetchError)) {
-    showToast(fallback);
+    showErrorToast(fallback);
     return;
   }
   const refusal = refusalSchema.safeParse(error.data);
   if (refusal.success) {
-    showToast(refusal.data.message);
+    showErrorToast(refusal.data.message);
     await router.refresh();
   } else if (error.status === 404) {
-    showToast("このグループのメンバーではなくなりました");
+    showErrorToast("このグループのメンバーではなくなりました");
     await router.visit("/");
   } else if (error.status === 403) {
-    showToast("この操作はオーナーだけができます");
+    showErrorToast("この操作はオーナーだけができます");
     await router.refresh();
   } else {
-    showToast(fallback);
+    showErrorToast(fallback);
   }
 }
