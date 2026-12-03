@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { runToastAction, toast } from "../toast";
+import AppIcon from "./AppIcon.vue";
 </script>
 
 <!-- 読み上げのため、role="status" の枠は文言を入れる前から置いておく。位置は置く側が決める。 -->
@@ -17,6 +18,14 @@ import { runToastAction, toast } from "../toast";
         :key="toast.id"
         class="ribbon flex items-center gap-3 bg-ink px-6 py-1 text-ink-inverse"
       >
+        <!-- 成功は turquoise のチェック(ink 上 8.8:1)、失敗は error のバツ(ink 上 3.4:1)。形でも見分けられる。
+             読み上げは文言だけにする。 -->
+        <AppIcon
+          :name="toast.tone === 'success' ? 'check' : 'x'"
+          :size="20"
+          class="shrink-0"
+          :class="toast.tone === 'success' ? 'text-turquoise' : 'text-error'"
+        />
         <p class="flex min-h-touch flex-1 items-center text-title">{{ toast.message }}</p>
         <button
           v-if="toast.action"

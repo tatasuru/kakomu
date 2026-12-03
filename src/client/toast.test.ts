@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { dismissToast, runToastAction, showToast, toast } from "./toast";
+import { dismissToast, runToastAction, showErrorToast, showToast, toast } from "./toast";
 
 const undo = () => ({ label: "取り消す", run: vi.fn() });
 
@@ -68,6 +68,21 @@ describe("runToastAction", () => {
     });
     runToastAction();
     expect(toast.value?.message).toBe("「牛乳」を買うものに戻しました");
+    vi.advanceTimersByTime(3000);
+    expect(toast.value).toBeNull();
+  });
+});
+
+describe("成功と失敗の見分け", () => {
+  it("showToast は成功、showErrorToast は失敗として出す", () => {
+    showToast("売り場を保存しました");
+    expect(toast.value?.tone).toBe("success");
+    showErrorToast("保存できませんでした");
+    expect(toast.value).toMatchObject({ tone: "error", message: "保存できませんでした" });
+  });
+
+  it("失敗のトーストも3秒で消える", () => {
+    showErrorToast("保存できませんでした");
     vi.advanceTimersByTime(3000);
     expect(toast.value).toBeNull();
   });

@@ -6,7 +6,7 @@ import { computed, ref } from "vue";
 import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
 import { reportGroupError } from "../../../src/client/groupErrors";
-import { showToast } from "../../../src/client/toast";
+import { showErrorToast, showToast } from "../../../src/client/toast";
 import { formatInviteCode } from "../../../src/shared/inviteCode";
 import type { InviteCode } from "../../../src/shared/inviteCode";
 import { jstDotDate } from "../../../src/shared/time";
@@ -35,7 +35,7 @@ async function copyLink(): Promise<boolean> {
   try {
     await navigator.clipboard.writeText(link.value);
   } catch {
-    showToast("コピーできませんでした。コードを書き写して送ってください");
+    showErrorToast("コピーできませんでした。コードを書き写して送ってください");
     return false;
   }
   copied.value = true;
@@ -80,7 +80,7 @@ async function reissue() {
     showToast("新しいコードを発行しました。前のコードは使えません");
   } catch (error) {
     if (error instanceof FetchError && error.status === 403) {
-      showToast("コードを出し直せるのはオーナーだけです");
+      showErrorToast("コードを出し直せるのはオーナーだけです");
     } else {
       await reportGroupError(error, router, "コードを出し直せませんでした。もう一度お試しください");
     }

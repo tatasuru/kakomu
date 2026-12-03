@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref } from "vue";
-import { showToast } from "../../src/client/toast";
+import { showErrorToast, showToast } from "../../src/client/toast";
 
 const items = ["牛乳", "卵", "食パン"];
 const bought = ref<Array<string>>([]);
@@ -49,6 +49,20 @@ function buy(name: string) {
           @click="showToast('売り場の並びを保存しました')"
         >
           売り場を保存する
+        </button>
+      </div>
+    </section>
+
+    <section class="flex flex-col gap-3">
+      <h2 class="text-label-en">ERROR</h2>
+      <p class="text-body">失敗。バツのアイコンで出し、3秒で消える。</p>
+      <div>
+        <button
+          type="button"
+          class="min-h-touch rounded-pill border border-ink px-4 text-title"
+          @click="showErrorToast('保存できませんでした。もう一度お試しください')"
+        >
+          失敗させる
         </button>
       </div>
     </section>
