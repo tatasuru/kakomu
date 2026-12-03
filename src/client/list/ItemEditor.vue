@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Link } from "@void/vue";
 import { routeUrl } from "void/routes";
-import { computed } from "vue";
+import { computed, useId } from "vue";
 import type { Item } from "../../shared/items";
 import { UNITS } from "../../shared/units";
 import type { Unit } from "../../shared/units";
+import AppIcon from "../components/AppIcon.vue";
 import QuantityStepper from "./QuantityStepper.vue";
 import { moveTargets, quantityForUnit } from "./model";
 import type { ListStore } from "./model";
@@ -22,6 +23,7 @@ const emit = defineEmits<{
   move: [storeId: string | null, storeName: string];
 }>();
 
+const labelId = useId();
 const targets = computed(() => moveTargets(props.item, props.stores));
 const storesHref = computed(() =>
   routeUrl("/g/[groupId]/stores", { params: { groupId: props.groupId } }),
@@ -32,9 +34,6 @@ function pickUnit(unit: Unit) {
     emit("quantity", quantityForUnit(props.item.quantity, props.item.unit, unit), unit);
   }
 }
-
-const actionClass =
-  "flex min-h-touch items-center rounded-pill px-4 text-left text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 </script>
 
 <template>
@@ -64,20 +63,33 @@ const actionClass =
       </button>
     </div>
 
-    <div v-if="section === 'move'" class="flex flex-col">
-      <button
-        v-for="target in targets"
-        :key="target.storeId ?? 'other'"
-        type="button"
-        :class="actionClass"
-        @click="emit('move', target.storeId, target.name)"
-      >
-        「{{ target.name }}」に移す
-      </button>
-      <p class="px-4 text-caption text-ink-muted">
+    <div v-if="section === 'move'" class="flex flex-col gap-3">
+      <p :id="labelId" class="text-caption text-ink-muted">移す先</p>
+      <ul :aria-labelledby="labelId" class="overflow-hidden rounded-card bg-surface">
+        <li
+          v-for="target in targets"
+          :key="target.storeId ?? 'other'"
+          class="border-b border-line last:border-b-0"
+        >
+          <button
+            type="button"
+            :aria-label="`「${target.name}」に移す`"
+            class="flex min-h-touch w-full items-center gap-3 px-4 text-left text-title hover:bg-cream focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink"
+            @click="emit('move', target.storeId, target.name)"
+          >
+            <span class="min-w-0 flex-1 break-words">{{ target.name }}</span>
+            <AppIcon name="arrow-right" :size="16" />
+          </button>
+        </li>
+      </ul>
+      <p class="text-caption text-ink-muted">
         移した品目は、次からこのグループでは移した先に入ります。
       </p>
-      <Link :href="storesHref" :class="actionClass" class="underline">お店を追加・編集する</Link>
+      <Link
+        :href="storesHref"
+        class="flex min-h-touch items-center self-start text-title underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        >お店を追加・編集する</Link
+      >
     </div>
   </div>
 </template>
