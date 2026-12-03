@@ -1,10 +1,11 @@
 <script setup lang="ts">
 import { Link } from "@void/vue";
 import { routeUrl } from "void/routes";
-import { BAND_DOT_CLASS, NAV_DESTINATIONS } from "../nav";
+import { NAV_DESTINATIONS } from "../nav";
 import { useSignOut } from "../signOut";
 import BrandLogo from "./BrandLogo.vue";
 import GroupSwitcher from "./GroupSwitcher.vue";
+import NavIcon from "./NavIcon.vue";
 
 defineProps<{ groupId: string }>();
 
@@ -12,7 +13,8 @@ const { signingOut, signOut } = useSignOut();
 </script>
 
 <!-- PC の左のサイドバー。デザインシステムに部品がないので、組み方はキャンバス D1、値はトークンから取る(screen-rules §0.5)。
-     選ばれている行き先の地(ink-raised)は ink との差が 1.25:1 しかない。文字の色と太さ、帯の色で塗った点でも示す(screen-rules §6)。 -->
+     選ばれている行き先の地(ink-raised)は ink との差が 1.25:1 しかない。文字の色と太さ、だんごの色で塗ったアイコンでも示す
+     (screen-rules §6)。行き先はアイコンと英字で示し、和文は読み上げの名前にだけ残す。 -->
 <template>
   <aside
     class="sticky top-0 flex h-dvh w-62 shrink-0 flex-col gap-6 overflow-y-auto overscroll-none bg-ink px-4 py-6"
@@ -34,19 +36,11 @@ const { signingOut, signOut } = useSignOut();
             :active-match="dest.match"
             class="group flex min-h-input items-center gap-3 rounded-card px-4 text-ink-on-dark-muted hover:bg-ink-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse data-void-active:bg-ink-raised data-void-active:text-ink-inverse"
           >
-            <span
-              aria-hidden="true"
-              class="size-2 shrink-0 rounded-full border-control border-ink-muted group-data-void-active:hidden"
-            />
-            <span
-              aria-hidden="true"
-              :class="BAND_DOT_CLASS[dest.band]"
-              class="hidden size-2 shrink-0 rounded-full group-data-void-active:block"
-            />
+            <NavIcon :name="dest.key" />
             <span class="text-label-en font-semibold group-data-void-active:font-extrabold">
               {{ dest.en }}
             </span>
-            <span class="text-caption text-ink-on-dark-muted">{{ dest.ja }}</span>
+            <span class="sr-only">{{ dest.ja }}</span>
           </Link>
         </li>
       </ul>
@@ -56,15 +50,23 @@ const { signingOut, signOut } = useSignOut();
     <div class="mt-auto flex flex-col gap-1 border-t border-ink-raised pt-4">
       <Link
         :href="routeUrl('/g/[groupId]/members', { params: { groupId } })"
-        class="flex min-h-touch items-center rounded-card px-4 text-title text-ink-on-dark-muted hover:bg-ink-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse data-void-active:bg-ink-raised data-void-active:text-ink-inverse"
+        class="group flex min-h-touch items-center gap-3 rounded-card px-4 text-ink-on-dark-muted hover:bg-ink-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse data-void-active:bg-ink-raised data-void-active:text-ink-inverse"
       >
-        メンバー・グループの設定
+        <NavIcon name="members" />
+        <span class="text-label-en font-semibold group-data-void-active:font-extrabold"
+          >MEMBERS</span
+        >
+        <span class="sr-only">メンバー・グループの設定</span>
       </Link>
       <Link
         :href="routeUrl('/g/[groupId]/stores', { params: { groupId } })"
-        class="flex min-h-touch items-center rounded-card px-4 text-title text-ink-on-dark-muted hover:bg-ink-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse data-void-active:bg-ink-raised data-void-active:text-ink-inverse"
+        class="group flex min-h-touch items-center gap-3 rounded-card px-4 text-ink-on-dark-muted hover:bg-ink-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse data-void-active:bg-ink-raised data-void-active:text-ink-inverse"
       >
-        売り場の編集
+        <NavIcon name="stores" />
+        <span class="text-label-en font-semibold group-data-void-active:font-extrabold"
+          >STORES</span
+        >
+        <span class="sr-only">売り場の編集</span>
       </Link>
       <button
         type="button"
