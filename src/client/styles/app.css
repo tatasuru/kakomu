@@ -116,6 +116,12 @@
     color: var(--color-ink);
   }
 
+  /* 端まで送ったときに画面が跳ねないようにする(iOS や Mac のトラックパッドのバウンド)。SP の帯、PC のサイドバーと帯が
+     引っ張られて、外に地の色が見えるのも防ぐ。 */
+  html {
+    overscroll-behavior: none;
+  }
+
   /* 0 ではなく 0.01ms にして、transitionend と animationend を発火させる。 */
   @media (prefers-reduced-motion: reduce) {
     *,

@@ -15,7 +15,7 @@ const { signingOut, signOut } = useSignOut();
      選ばれている行き先の地(ink-raised)は ink との差が 1.25:1 しかない。文字の色と太さ、帯の色で塗った点でも示す(screen-rules §6)。 -->
 <template>
   <aside
-    class="sticky top-0 flex h-dvh w-62 shrink-0 flex-col gap-6 overflow-y-auto bg-ink px-4 py-6"
+    class="sticky top-0 flex h-dvh w-62 shrink-0 flex-col gap-6 overflow-y-auto overscroll-none bg-ink px-4 py-6"
   >
     <Link
       :href="routeUrl('/g/[groupId]', { params: { groupId } })"
