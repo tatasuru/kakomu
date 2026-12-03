@@ -6,8 +6,11 @@ import AppIcon from "./AppIcon.vue";
 <!-- 読み上げのため、role="status" の枠は文言を入れる前から置いておく。位置は置く側が決める。 -->
 <template>
   <div role="status">
-    <!-- 上から降りてきて、消えるときは上へ戻る。reduced motion では app.css の規則で即時になる。 -->
+    <!-- 上から降りてきて、消えるときは上へ戻る。reduced motion では app.css の規則で即時になる。
+         入れ替えは out-in。前のリボンが上へ戻りきってから次を降ろす。同時に出すと2枚が縦に並び、
+         前のリボンが消えた瞬間に次が1枚ぶん跳ね上がる。 -->
     <Transition
+      mode="out-in"
       enter-from-class="-translate-y-4 opacity-0"
       enter-active-class="transition"
       leave-active-class="transition"
