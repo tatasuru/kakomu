@@ -52,7 +52,7 @@ function optionClass(option: Suggestion, active: boolean): string {
         ? 'visible translate-y-0 opacity-100'
         : 'invisible translate-y-4 opacity-0 lg:-translate-y-1.5'
     "
-    class="absolute -inset-x-4 bottom-[calc(100%+var(--spacing)*3-var(--radius-sheet))] -z-10 flex h-[calc(var(--spacing)*8+var(--spacing-touch)+var(--spacing)*4+var(--radius-sheet))] flex-col rounded-t-sheet bg-surface pb-(--radius-sheet) transition-[translate,opacity,visibility] duration-200 will-change-opacity lg:inset-x-0 lg:top-full lg:bottom-auto lg:z-20 lg:mt-2 lg:h-auto lg:rounded-card lg:border-control lg:border-border-control lg:p-2"
+    class="absolute -inset-x-4 bottom-[calc(100%+var(--spacing)*3-var(--radius-sheet))] -z-10 flex h-[calc(var(--spacing)*8+var(--spacing-touch)+var(--spacing)*4+var(--radius-sheet))] flex-col rounded-t-sheet bg-surface pb-(--radius-sheet) transition-[translate,opacity,visibility] duration-200 will-change-opacity lg:inset-x-0 lg:top-full lg:bottom-auto lg:z-20 lg:mt-2 lg:h-auto lg:rounded-card lg:border-control lg:border-ink lg:p-2"
   >
     <div
       :key="`head-${contentKey}`"
