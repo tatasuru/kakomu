@@ -1,9 +1,35 @@
 <script setup lang="ts">
 import { Link } from "@void/vue";
 import { NAV_DESTINATIONS } from "../nav";
+import { onBeforeUnmount, onMounted } from "vue";
 import NavIcon from "./NavIcon.vue";
+import { nextTabBarScroll } from "./tabBarScroll";
 
 defineProps<{ groupId: string }>();
+
+// 下へスクロールしたら隠し、上へスクロールしたら出す(SP のみ。隠し方は app.css)。
+// タブの上に貼り付いた入力欄なども一緒に下げるので、印は html に付ける。
+let state = { hidden: false, anchorY: 0 };
+
+function onScroll() {
+  // iOS は上下の端で引っ張ると範囲の外の位置を返すので、範囲の中に収める。
+  const maxY = document.documentElement.scrollHeight - window.innerHeight;
+  const next = nextTabBarScroll(state, Math.min(Math.max(window.scrollY, 0), maxY));
+  if (next.hidden !== state.hidden) {
+    document.documentElement.toggleAttribute("data-tabbar-hidden", next.hidden);
+  }
+  state = next;
+}
+
+onMounted(() => {
+  state = { hidden: false, anchorY: window.scrollY };
+  window.addEventListener("scroll", onScroll, { passive: true });
+});
+
+onBeforeUnmount(() => {
+  window.removeEventListener("scroll", onScroll);
+  document.documentElement.removeAttribute("data-tabbar-hidden");
+});
 </script>
 
 <!-- 形はデザインシステムの TabBar。行き先はアイコンと和文で示す。

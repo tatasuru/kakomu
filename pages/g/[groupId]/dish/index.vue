@@ -249,6 +249,7 @@ const listHref = computed(() => routeUrl("/g/[groupId]", { params: { groupId: pa
         <!-- タブバーの上端に下端を合わせて貼り付ける(リストの入力欄と同じ)。PC は下端に貼り付ける。 -->
         <div
           v-if="result"
+          data-above-tabbar
           class="sticky bottom-[calc(var(--spacing)*3+var(--spacing-touch)+var(--spacing-safe-bottom))] z-10 flex flex-col gap-2 bg-cream py-3 lg:bottom-0"
         >
           <AppButton
