@@ -286,7 +286,7 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 | month | text | 主キーの2つ目。JST の `YYYY-MM` |
 | dish_count | integer | 料理からの回数(キャッシュに当たった分は数えない) |
 | classify_count | integer | 振り分けの回数 |
-| classify_day | text | 振り分けの日次の上限(§8.4)を数えている日。JST の `YYYY-MM-DD` |
+| classify_day | text null | 振り分けの日次の上限(§8.4)を数えている日。JST の `YYYY-MM-DD`。料理からで先に行ができたときは null |
 | classify_day_count | integer | `classify_day` の日の振り分けの回数 |
 
 外部キーを付けない(`__app__` の行があるため)。グループを消すときに、そのグループの行もアプリが消す。
