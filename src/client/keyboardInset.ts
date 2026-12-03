@@ -48,6 +48,7 @@ export function trackKeyboardInset(): () => void {
     const composer = document.querySelector<HTMLElement>("[data-composer]:focus-within");
     if (keyboardOpen && composer && !typing) {
       typing = true;
+      settle();
       scrollBeforeTyping = scrollAtTouch;
     }
     if (!keyboardOpen && typing) {
@@ -83,14 +84,35 @@ export function trackKeyboardInset(): () => void {
       scrollAtTouch = window.scrollY;
     }
   };
+  // ホーム画面から開いた iOS では、キーボードとその上のバーが出きった後に、見えている範囲が変わったという知らせが
+  // 来ないことがある。出始めの値で置いたままになり、入力欄がバーの裏に入る。出始めから少しの間、毎フレーム測り直す。
+  let settleUntil = 0;
+  let settleFrame = 0;
+  const settle = () => {
+    settleUntil = performance.now() + SETTLE_MS;
+    if (settleFrame) {
+      return;
+    }
+    const tick = () => {
+      sync();
+      settleFrame = performance.now() < settleUntil ? requestAnimationFrame(tick) : 0;
+    };
+    settleFrame = requestAnimationFrame(tick);
+  };
   const onFocusIn = () => {
     rememberScroll();
     sync();
+    settle();
   };
   // 入力中に指でスクロールしたら、そこが見たい所なので、閉じても戻さない。外をタップしたときの指の揺れは数えない。
   const onTouchStart = (event: TouchEvent) => {
     touchStartY = event.touches[0]?.clientY ?? 0;
     rememberScroll();
+    // 「閉じる」ボタンで閉じた後に入力欄をタップし直すときは、フォーカスが残っていて focusin が来ない。
+    const composer = document.querySelector("[data-composer]");
+    if (composer && event.composedPath().includes(composer)) {
+      settle();
+    }
   };
   const onTouchMove = (event: TouchEvent) => {
     const y = event.touches[0]?.clientY ?? touchStartY;
@@ -116,6 +138,7 @@ export function trackKeyboardInset(): () => void {
     document.removeEventListener("focusout", syncAfterFocusMoves);
     document.removeEventListener("touchstart", onTouchStart);
     document.removeEventListener("touchmove", onTouchMove);
+    cancelAnimationFrame(settleFrame);
     root.removeAttribute("data-keyboard-open");
     root.style.removeProperty("--keyboard-inset");
   };
@@ -123,6 +146,9 @@ export function trackKeyboardInset(): () => void {
 
 /** Safari の下のツールバーが畳まれる・開く程度の差では、キーボードが出たとみなさない。 */
 const KEYBOARD_MIN_HEIGHT = 120;
+
+/** キーボードを出し始めてから、毎フレーム測り直す長さ。キーボードとその上のバーが出きるまで。 */
+const SETTLE_MS = 1000;
 
 /** タップとみなす指の揺れの幅。これより動いたらスクロールとみなす。 */
 const TAP_SLOP = 10;
