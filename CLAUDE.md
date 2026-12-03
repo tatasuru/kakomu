@@ -26,11 +26,11 @@
 Node と pnpm は mise が `mise.toml` で固定している。非対話シェルでは自動で切り替わらないため、`mise exec -- <command>` で実行する(複数なら `mise exec -- bash -c '...'`)。グローバルの node・pnpm で動かすと、CI とバージョンがずれる。
 
 - 開発サーバ: `pnpm dev`
-- 確認: `pnpm check`(整形・lint)/ `pnpm typecheck`(`tsc --noEmit`)。整形は `pnpm check --fix` で直す
+- 確認: `pnpm check`(整形・lint)/ `pnpm typecheck`(`vue-tsc --noEmit`)。整形は `pnpm check --fix` で直す
 - DB: `db/schema.ts` を変えたら `pnpm void db generate` で migration を作る。ローカルを作り直すのは `pnpm void db seed`(リセットしてから `db/seed.ts` を入れる)
 - Void の CLI は `node_modules/void/docs/reference/cli.md` を見る
 
-編集のたびに PostToolUse フックがそのファイルを oxlint にかけ(`scripts/claude-post-edit.sh`)、ターンの終わりに Stop フックが TS / Vue の変更があれば `check` と `typecheck` を通す(`scripts/claude-stop-check.sh`)。`.vue` のテンプレートは `tsc` では型検査されない(vue-tsc は未導入)。
+編集のたびに PostToolUse フックがそのファイルを oxlint にかけ(`scripts/claude-post-edit.sh`)、ターンの終わりに Stop フックが TS / Vue の変更があれば `check` と `typecheck` を通す(`scripts/claude-stop-check.sh`)。`typecheck` は vue-tsc で `.vue` のテンプレートも型検査する。
 
 ## Conventions
 
