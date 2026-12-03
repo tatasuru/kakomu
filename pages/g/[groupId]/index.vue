@@ -1,19 +1,307 @@
 <script setup lang="ts">
-import { useParams } from "@void/vue";
+import { useParams, useRouter } from "@void/vue";
+import { computed, nextTick, onBeforeUnmount, reactive, ref, useTemplateRef, watch } from "vue";
+import AppBottomSheet from "../../../src/client/components/AppBottomSheet.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
+import AppIcon from "../../../src/client/components/AppIcon.vue";
+import AppPillTabs from "../../../src/client/components/AppPillTabs.vue";
 import GroupSwitcher from "../../../src/client/components/GroupSwitcher.vue";
+import { reportGroupError } from "../../../src/client/groupErrors";
+import ItemComposer from "../../../src/client/list/ItemComposer.vue";
+import ItemEditor from "../../../src/client/list/ItemEditor.vue";
+import ItemMenu from "../../../src/client/list/ItemMenu.vue";
+import ToBuyRow from "../../../src/client/list/ToBuyRow.vue";
+import { itemsApi } from "../../../src/client/list/api";
+import {
+  formatQuantity,
+  groupToBuy,
+  purchasedItems,
+  shownStoreName,
+  storeHeadingEn,
+} from "../../../src/client/list/model";
+import { createListState } from "../../../src/client/list/state";
+import type { Undo } from "../../../src/client/list/state";
+import { showToast } from "../../../src/client/toast";
+import type { Item } from "../../../src/shared/items";
+import type { AddItemRequest } from "../../../src/shared/schemas";
+import { jstTime } from "../../../src/shared/time";
+import type { Unit } from "../../../src/shared/units";
+import type { Props } from "./index.server";
 
+const props = defineProps<Props>();
 const params = useParams<"/g/[groupId]">();
+const router = useRouter();
+
+const list = createListState(
+  props.items,
+  () => ({ memory: props.memory, stores: props.stores }),
+  itemsApi(params.groupId),
+  (error) => void reportGroupError(error, router, "保存できませんでした"),
+);
+// 断られて画面を読み直したら(reportGroupError)、サーバーの今の品目に入れ替える。
+watch(
+  () => props.items,
+  (items) => list.reset(items),
+);
+
+type Tab = "to-buy" | "purchased";
+const tab = ref<Tab>("to-buy");
+
+/** 購入済みにして、行を畳むまでの品目(F-3.5)。450ms はチェックと取り消し線を見せる時間(設計 §6.6)。 */
+const leaving = reactive(new Set<string>());
+const timers = new Set<ReturnType<typeof setTimeout>>();
+onBeforeUnmount(() => timers.forEach(clearTimeout));
+const CHECKED_MS = 450;
+
+/** 購入済みにしたが、まだ畳んでいない品目。取り消して買うものに戻したら外れる。 */
+const checkedIds = computed(
+  () =>
+    new Set(
+      list.items.value.flatMap((item) =>
+        leaving.has(item.id) && item.status === "purchased" ? [item.id] : [],
+      ),
+    ),
+);
+const isChecked = (item: Item) => checkedIds.value.has(item.id);
+const groups = computed(() =>
+  groupToBuy(
+    list.items.value.map((item) =>
+      isChecked(item) ? { ...item, status: "to_buy" as const } : item,
+    ),
+    props.stores,
+  ),
+);
+const purchased = computed(() => purchasedItems(list.items.value));
+const toBuyCount = computed(() => list.items.value.filter((i) => i.status === "to_buy").length);
+const tabs = computed(() => [
+  { id: "to-buy" as const, label: "買うもの", count: toBuyCount.value },
+  { id: "purchased" as const, label: "購入済み", count: purchased.value.length },
+]);
+
+function toast(message: string, undo: Undo | undefined) {
+  showToast(message, undo && { label: "取り消す", run: undo });
+}
+
+function add(request: AddItemRequest) {
+  const { prediction, undo } = list.add(request);
+  const { row, merged } = prediction;
+  tab.value = "to-buy";
+  toast(
+    merged
+      ? `「${row.name}」を${formatQuantity(row.quantity, row.unit)}にしました`
+      : `「${row.name}」を${shownStoreName(row, props.stores)}に追加しました`,
+    undo,
+  );
+}
+
+function buy(item: Item) {
+  if (isChecked(item)) {
+    return;
+  }
+  const undo = list.setStatus(item.id, "purchased");
+  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    leaving.add(item.id);
+    const timer = setTimeout(() => {
+      leaving.delete(item.id);
+      timers.delete(timer);
+    }, CHECKED_MS);
+    timers.add(timer);
+  }
+  toast(`「${item.name}」を購入済みにしました`, undo);
+}
+
+function unbuy(item: Item) {
+  toast(`「${item.name}」を買うものに戻しました`, list.setStatus(item.id, "to_buy"));
+}
+
+// 「…」で開いている品目。スマホはシート、PC はメニュー(F-4.5)。
+const editingId = ref<string | null>(null);
+const editing = computed(() => list.items.value.find((item) => item.id === editingId.value));
+const sheetOpen = ref(false);
+const menu = useTemplateRef<InstanceType<typeof ItemMenu>>("menu");
+
+async function openEditor(item: Item, opener: HTMLElement) {
+  editingId.value = item.id;
+  if (window.matchMedia("(min-width: 1024px)").matches) {
+    // 中身を描いてから開く。開くときにメニューの高さで置き場所を決め、最初のボタンにフォーカスを移すため。
+    await nextTick();
+    menu.value?.open(opener);
+  } else {
+    sheetOpen.value = true;
+  }
+}
+
+function closeEditor() {
+  sheetOpen.value = false;
+  menu.value?.close();
+}
+
+function setQuantity(item: Item, quantity: number, unit: Unit = item.unit) {
+  list.setQuantity(item.id, quantity, unit);
+}
+
+function move(item: Item, storeId: string | null, storeName: string) {
+  closeEditor();
+  toast(`「${item.name}」を${storeName}に移しました`, list.move(item.id, storeId));
+}
+
+function remove(item: Item) {
+  closeEditor();
+  toast(`「${item.name}」を消しました`, list.remove(item.id));
+}
+
+const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
 </script>
 
-<!-- 仮の画面。リストは P2-3 で作る。グループの切り替えはスマホだけ帯に置く(キャンバス B1)。PC はサイドバーにある。 -->
+<!-- B1 / D1。スマホは入力欄をタブのすぐ上に固定し、PC はタブの横に置く。 -->
 <template>
   <AppHeader band="pink" band-title="LIST" title="買い物リスト">
     <div class="lg:hidden">
       <GroupSwitcher :group-id="params.groupId" variant="band" />
     </div>
   </AppHeader>
-  <main class="px-4 py-8">
-    <p class="text-body">この画面は準備中です。</p>
+
+  <main
+    class="flex flex-1 flex-col gap-6 pt-8 lg:flex-row lg:flex-wrap lg:content-start lg:items-start lg:px-8 lg:pb-8"
+  >
+    <AppPillTabs v-model="tab" :tabs="tabs" class="px-4 lg:px-0" />
+
+    <!-- タブバーの上端(タブバーの上の余白・押せる高さ・下の余白)に下端を合わせて貼り付ける。 -->
+    <div
+      class="sticky bottom-[calc(var(--spacing)*3+var(--spacing-touch)+var(--spacing-safe-bottom))] z-10 order-last mt-auto rounded-t-sheet bg-surface px-4 py-3 lg:static lg:order-none lg:mt-0 lg:min-w-0 lg:flex-1 lg:rounded-none lg:bg-transparent lg:p-0"
+    >
+      <ItemComposer ref="composer" @add="add" />
+    </div>
+
+    <section
+      v-if="tab === 'to-buy'"
+      id="to-buy-panel"
+      role="tabpanel"
+      aria-labelledby="to-buy-tab"
+      class="flex basis-full flex-col gap-6 px-4 lg:grid lg:grid-cols-2 lg:items-start lg:px-0"
+    >
+      <section
+        v-for="group in groups"
+        :key="group.storeId ?? 'other'"
+        :aria-labelledby="`store-${group.storeId ?? 'other'}`"
+        class="flex flex-col gap-3"
+      >
+        <div class="flex flex-col items-center lg:flex-row lg:items-baseline lg:gap-3">
+          <span
+            v-if="storeHeadingEn(group)"
+            aria-hidden="true"
+            class="text-section-title lg:text-compact-title"
+          >
+            {{ storeHeadingEn(group) }}
+          </span>
+          <h2 :id="`store-${group.storeId ?? 'other'}`" class="text-title">{{ group.name }}</h2>
+          <span class="font-display text-title text-ink-muted max-lg:hidden lg:ml-auto">
+            {{ group.items.length }}
+          </span>
+        </div>
+        <TransitionGroup
+          tag="ul"
+          class="relative rounded-card bg-surface px-4"
+          move-class="transition-transform duration-250"
+          leave-active-class="absolute inset-x-4 transition-opacity duration-250"
+          leave-to-class="opacity-0"
+        >
+          <ToBuyRow
+            v-for="item in group.items"
+            :key="item.id"
+            :item="item"
+            :checked="isChecked(item)"
+            @buy="buy(item)"
+            @quantity="(quantity) => setQuantity(item, quantity)"
+            @menu="(opener) => openEditor(item, opener)"
+          />
+        </TransitionGroup>
+      </section>
+      <div
+        v-if="groups.length === 0"
+        class="flex flex-col items-center gap-3 py-8 text-center lg:col-span-2"
+      >
+        <p class="text-item">買うものはありません。</p>
+        <button
+          type="button"
+          class="min-h-touch rounded-pill border-control border-ink px-6 text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          @click="composer?.focus()"
+        >
+          品目を入力する
+        </button>
+      </div>
+    </section>
+
+    <section
+      v-else
+      id="purchased-panel"
+      role="tabpanel"
+      aria-labelledby="purchased-tab"
+      class="flex basis-full flex-col gap-3 px-4 lg:max-w-2xl lg:px-0"
+    >
+      <div class="flex flex-col items-center lg:flex-row lg:items-baseline lg:gap-3">
+        <span aria-hidden="true" class="text-section-title lg:text-compact-title">TODAY</span>
+        <h2 class="text-title">今日買ったもの</h2>
+      </div>
+      <ul v-if="purchased.length > 0" class="rounded-card bg-surface px-4">
+        <li v-for="item in purchased" :key="item.id" class="border-b border-line last:border-b-0">
+          <button
+            type="button"
+            :aria-label="`${item.name}を買うものに戻す`"
+            class="flex min-h-row w-full items-center gap-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            @click="unbuy(item)"
+          >
+            <span
+              class="inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-turquoise text-ink"
+            >
+              <AppIcon name="check" :size="16" />
+            </span>
+            <span class="min-w-0 flex-1 text-item text-ink-muted line-through">{{
+              item.name
+            }}</span>
+            <span v-if="item.purchasedAt" class="font-display text-title text-ink-muted">
+              {{ jstTime(item.purchasedAt) }}
+            </span>
+          </button>
+        </li>
+      </ul>
+      <p v-else class="py-6 text-center text-item">今日買ったものはありません。</p>
+      <p class="text-caption text-ink-muted">押すと「買うもの」に戻ります。</p>
+    </section>
   </main>
+
+  <AppBottomSheet v-model:open="sheetOpen" title-en="EDIT ITEM" :title="editing?.name ?? ''">
+    <template v-if="editing">
+      <p class="text-body">いまは「{{ shownStoreName(editing, stores) }}」に入っています。</p>
+      <ItemEditor
+        :item="editing"
+        :stores="stores"
+        :group-id="params.groupId"
+        with-stepper
+        @quantity="(quantity, unit) => editing && setQuantity(editing, quantity, unit)"
+        @move="(storeId, name) => editing && move(editing, storeId, name)"
+        @remove="editing && remove(editing)"
+      />
+    </template>
+    <button
+      type="button"
+      class="min-h-touch text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+      @click="sheetOpen = false"
+    >
+      キャンセル
+    </button>
+  </AppBottomSheet>
+
+  <ItemMenu ref="menu" @closed="editingId = sheetOpen ? editingId : null">
+    <ItemEditor
+      v-if="editing"
+      :item="editing"
+      :stores="stores"
+      :group-id="params.groupId"
+      :with-stepper="false"
+      @quantity="(quantity, unit) => editing && setQuantity(editing, quantity, unit)"
+      @move="(storeId, name) => editing && move(editing, storeId, name)"
+      @remove="editing && remove(editing)"
+    />
+  </ItemMenu>
 </template>
