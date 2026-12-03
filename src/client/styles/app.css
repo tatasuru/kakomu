@@ -55,6 +55,9 @@
   --spacing-row: 64px;
   --spacing-tabbar: 80px;
 
+  /* 操作の部品の枠。tokens.json にはなく、デザインシステムの Button・TextField の README の値。 */
+  --border-width-control: 1.5px;
+
   --radius-thumb: 8px;
   --radius-card: 15px;
   --radius-sheet: 20px;
