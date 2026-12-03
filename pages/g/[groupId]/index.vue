@@ -23,7 +23,7 @@ import ItemActions from "../../../src/client/list/ItemActions.vue";
 import ItemEditor from "../../../src/client/list/ItemEditor.vue";
 import ItemMenu from "../../../src/client/list/ItemMenu.vue";
 import { keepBox, retire, useLingeringItem } from "../../../src/client/list/leaving";
-import { nextRowId, rowControl, undoAction } from "../../../src/client/list/rowFocus";
+import { menuReturnTarget, nextRowId, undoAction } from "../../../src/client/list/rowFocus";
 import ToBuyRow from "../../../src/client/list/ToBuyRow.vue";
 import { trackKeyboardInset } from "../../../src/client/keyboardInset";
 import { itemsApi } from "../../../src/client/list/api";
@@ -136,10 +136,9 @@ const tabs = computed(() => [
   { id: "purchased" as const, label: "購入済み", count: purchased.value.length },
 ]);
 
-/** トーストを出し、あとで言い換えられるよう id を返す。 */
-function toast(message: string, undo: Undo | undefined, rowId: string | null) {
-  return showToast(message, undoAction(undo, rowId));
-}
+/** 品目の操作を知らせる。取り消したら、rowId の行へフォーカスを置く(rowFocus.ts)。 */
+const toast = (message: string, undo: Undo | undefined, rowId: string | null) =>
+  showToast(message, undoAction(undo, rowId));
 
 // 足した行と、AI が売り場を決めた行を、少しの間だけ地の色で示す。トーストが消えた後も、どこに入ったかを追えるように。
 const HIGHLIGHT_MS = 2000;
@@ -176,19 +175,19 @@ function add(request: AddItemRequest) {
   };
   tab.value = "to-buy";
   highlight(row.id);
-  const shown = toast(
+  const action = undoAction(undo, merged ? row.id : null);
+  const shown = showToast(
     merged
       ? `「${row.name}」を${formatQuantity(row.quantity, row.unit)}にしました`
       : `「${row.name}」を${shownStoreName(row, props.stores)}に追加しました`,
-    undo,
-    merged ? row.id : null,
+    action,
   );
   // AI が売り場を決めたら、追加した本人にだけ知らせる(F-5.4)。取り消しはそのまま使える。
   // 追加のトーストがまだ出ていれば、そのリボンの文言だけを言い換える。出し直すとリボンが2枚重なる。
   void done.then((saved) => {
     const message = aiPlacementMessage(request.id, saved, props.stores);
     if (message && saved && !undone) {
-      updateToast(shown, message, undoAction(undo, merged ? row.id : null));
+      updateToast(shown, message, action);
       highlight(saved.id);
     }
   });
@@ -238,11 +237,9 @@ const SHEET_TITLE_EN: Record<SheetView, string> = {
 };
 const menu = useTemplateRef<InstanceType<typeof ItemMenu>>("menu");
 let menuOpener: HTMLElement | null = null;
-// 閉じたらフォーカスを戻す品目の「…」(screen-rules §9)。移した行は描き直されるので、id で探し直す。
-// 消したら、その位置に繰り上がる行へ。行が1つも無い・ほかの人が消したときは「買うもの」のタブへ。
+// 閉じたらフォーカスを戻す「…」の品目(screen-rules §9)。消したら、その位置に繰り上がる行。
 let returnId: string | null = null;
-const returnFocus = () =>
-  (returnId && rowControl(returnId, "[aria-haspopup]")) || document.getElementById("to-buy-tab");
+const returnFocus = () => menuReturnTarget(returnId);
 
 async function openEditor(item: Item, opener: HTMLElement) {
   editingId.value = item.id;

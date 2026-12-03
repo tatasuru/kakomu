@@ -16,6 +16,14 @@ export function rowControl(itemId: string, selector: string): HTMLElement | null
   return null;
 }
 
+/**
+ * 「…」のメニュー・シートを閉じたあとの戻り先。品目の行の「…」。移した行は描き直されるので、id で探し直す。
+ * 行が無い(リストが空になった・ほかの人が消した)ときは「買うもの」のタブ。
+ */
+export function menuReturnTarget(itemId: string | null): HTMLElement | null {
+  return (itemId && rowControl(itemId, "[aria-haspopup]")) || document.getElementById("to-buy-tab");
+}
+
 /** 品目を消したら、その位置に繰り上がる行(最後の行なら1つ上の行)。並びは画面と同じ、売り場の順・売り場の中の順。 */
 export function nextRowId(groups: ReadonlyArray<StoreGroup>, itemId: string): string | null {
   const ids = groups.flatMap((group) => group.items.map((item) => item.id));
