@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  # 整形・lint(max-lines とサーバー専用の import を含む)、型検査、build、migrate。
+  # 整形・lint(max-lines とサーバー専用の import を含む)、型検査、テスト、build、migrate。
   check:
     name: Check
     runs-on: ubuntu-latest
@@ -26,6 +26,7 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm typecheck
+      - run: pnpm test
       - name: Build
         run: pnpm build
       # 秘密値の名前が画面のバンドルに入っていたら、ファイル名と名前を出して落とす。

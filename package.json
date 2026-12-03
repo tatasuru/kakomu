@@ -6,6 +6,7 @@
     "dev": "vp dev",
     "check": "vp check",
     "typecheck": "tsc --noEmit",
+    "test": "vp test",
     "dup": "jscpd --exit-code",
     "build": "vp build",
     "preview": "vp preview",
