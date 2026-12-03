@@ -1,8 +1,8 @@
 import { organizationTable } from "@auth-schema";
 import { storeTable } from "@schema";
-import { and, asc, db, eq, sql } from "void/db";
+import { and, asc, db, eq, inArray, sql } from "void/db";
 import type { SaveStoresRequest } from "../shared/schemas";
-import { MAX_STORES } from "../shared/stores";
+import { MAX_STORES, storeKindOfName } from "../shared/stores";
 
 export type Store = { id: string; name: string; visible: boolean };
 
@@ -17,24 +17,32 @@ export async function listStores(groupId: string): Promise<Array<Store>> {
 
 export type SaveStoresResult =
   | { ok: true; stores: Array<Store> }
-  | { ok: false; reason: "unknown_store" | "store_limit" | "duplicate_name" };
+  | { ok: false; reason: "unknown_store" | "store_limit" | "duplicate_name" | "no_visible_store" };
 
 /**
- * 売り場の名前・並び・表示を、送られた順のとおりに書き、id の無い行を足す(F-5.1・F-5.2)。
+ * 売り場の名前・並び・表示を、送られた順のとおりに書き、id の無い行を足し、deletedIds の行を消す(F-5.1・F-5.2)。
  * 書き込みは1つの batch にまとめ、全部が通るか、どれも残らないかにする。
  *
+ * - 消すのは deletedIds に書かれた行だけ。送られなかった行(ほかの人が同時に足した行)は消さない。
+ *   消してから足すので、8つの数には消した行が入らない。
  * - 8つまでは、足す行の insert の SQL の中で数える。数えてから書くと、同時に足されたときに9つ目ができる。
  *   上限を超えたら position を null にして NOT NULL で batch ごと失敗させる。
- * - 表示は1つ以上: 送られた行のどれかは表示(入口の Zod)で、送られた行は全部この値で上書きするので、同時に保存されても0にならない。
+ * - 表示は1つ以上: batch の最後に、表示中の行が無ければ name を null にした行を入れ、NOT NULL で batch ごと失敗させる。
+ *   送られた行がほかの人に同時に消されていると、送られた行の表示だけでは守れないため。
  * - 名前を入れ替える(A→B、B→A)と、1行ずつ書く途中で一意の索引に当たる。先に送られた行の名前を id にしてから付け直す。
+ * - 足す行の名前が初期の売り場の名前と同じで、その種類の売り場がまだ無ければ、kind を戻す(消してから足し直したとき)。
  */
 export async function saveStores(
   groupId: string,
-  stores: SaveStoresRequest["stores"],
+  { stores, deletedIds }: SaveStoresRequest,
   now: number,
 ): Promise<SaveStoresResult> {
   const known = new Set((await listStores(groupId)).map((store) => store.id));
-  if (stores.some((store) => store.id !== undefined && !known.has(store.id))) {
+  const sentIds = [
+    ...stores.flatMap((store) => (store.id === undefined ? [] : [store.id])),
+    ...deletedIds,
+  ];
+  if (sentIds.some((id) => !known.has(id))) {
     return { ok: false, reason: "unknown_store" };
   }
 
@@ -45,6 +53,13 @@ export async function saveStores(
   const added = stores.flatMap((store, position) =>
     store.id === undefined ? [{ ...store, position }] : [],
   );
+  // P2-2: 消す売り場を指す item と item_memory の store_id を null にする文を、batch の deleted の前に足す
+  // (品目は「その他」に移る)。D1 は外部キーを効かせるので、item が残っていると delete が断られる。
+  // cascade には頼らない(deleteGroup と同じ)。
+  // deletedIds が空なら、inArray は false になり、何も消さない。
+  const deleted = db
+    .delete(storeTable)
+    .where(and(eq(storeTable.groupId, groupId), inArray(storeTable.id, deletedIds)));
   const statements = [
     ...existing.map((store) =>
       db.update(storeTable).set({ name: store.id }).where(ofGroup(store.id)),
@@ -55,15 +70,19 @@ export async function saveStores(
         .set({ name: store.name, visible: store.visible, position: store.position })
         .where(ofGroup(store.id)),
     ),
-    ...added.map((store) =>
-      db.insert(storeTable).select(
+    ...added.map((store) => {
+      const kind = storeKindOfName(store.name);
+      return db.insert(storeTable).select(
         // 1行だけ返す organization から選び、値を組み立てる(drizzle の select は from が要る)。
         db
           .select({
             id: sql<string>`${crypto.randomUUID()}`.as("id"),
             groupId: organizationTable.id,
             name: sql<string>`${store.name}`.as("name"),
-            kind: sql<null>`null`.as("kind"),
+            kind: (kind === null
+              ? sql<null>`null`
+              : sql<string>`case when not exists (select 1 from ${storeTable} where ${storeTable.groupId} = ${groupId} and ${storeTable.kind} = ${kind}) then ${kind} end`
+            ).as("kind"),
             position:
               sql<number>`case when (select count(*) from ${storeTable} where ${storeTable.groupId} = ${groupId}) < ${MAX_STORES} then ${store.position} end`.as(
                 "position",
@@ -73,16 +92,32 @@ export async function saveStores(
           })
           .from(organizationTable)
           .where(eq(organizationTable.id, groupId)),
-      ),
-    ),
+      );
+    }),
   ];
-  const [first, ...rest] = statements;
-  if (first === undefined) {
-    return { ok: true, stores: await listStores(groupId) };
-  }
+  // 最後に置く。表示中の行が無ければ、name が null の行を入れようとして batch ごと失敗する。
+  const keepVisible = db.insert(storeTable).select(
+    db
+      .select({
+        id: sql<string>`${crypto.randomUUID()}`.as("id"),
+        groupId: organizationTable.id,
+        name: sql<string>`null`.as("name"),
+        kind: sql<null>`null`.as("kind"),
+        position: sql<number>`0`.as("position"),
+        visible: sql<boolean>`0`.as("visible"),
+        createdAt: sql<number>`${now}`.as("created_at"),
+      })
+      .from(organizationTable)
+      .where(
+        and(
+          eq(organizationTable.id, groupId),
+          sql`not exists (select 1 from ${storeTable} where ${storeTable.groupId} = ${groupId} and ${storeTable.visible} = 1)`,
+        ),
+      ),
+  );
 
   try {
-    await db.batch([first, ...rest]);
+    await db.batch([deleted, ...statements, keepVisible]);
   } catch (error) {
     const reason = constraintReason(error);
     if (reason) {
@@ -94,13 +129,16 @@ export async function saveStores(
 }
 
 /** batch が制約で断られた理由。ほかの人が同時に足した・名前を付けたときに起きる。 */
-function constraintReason(error: unknown): "store_limit" | "duplicate_name" | null {
+function constraintReason(error: unknown): Exclude<SaveStoresError, "unknown_store"> | null {
   for (let e = error; e instanceof Error; e = e.cause) {
     if (e.message.includes("NOT NULL constraint failed: store.position")) {
       return "store_limit";
     }
     if (e.message.includes("UNIQUE constraint failed: store.group_id, store.name")) {
       return "duplicate_name";
+    }
+    if (e.message.includes("NOT NULL constraint failed: store.name")) {
+      return "no_visible_store";
     }
   }
   return null;
@@ -122,5 +160,10 @@ export const SAVE_STORES_ERRORS = {
     status: 409,
     message:
       "同じ名前の売り場があります。ほかの人が名前を付けました。画面を読み込み直してください。",
+  },
+  no_visible_store: {
+    status: 409,
+    message:
+      "表示する売り場がなくなります。ほかの人が売り場を変えました。画面を読み込み直してください。",
   },
 } as const satisfies Record<SaveStoresError, { status: 404 | 409; message: string }>;

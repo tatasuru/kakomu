@@ -1,8 +1,9 @@
 import { storeTable } from "@schema";
-import { db } from "void/db";
+import { and, db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { MAX_STORES } from "../shared/stores";
-import { listStores, saveStores } from "./stores";
+import type { SaveStoresRequest } from "../shared/schemas";
+import { listStores, saveStores as saveStoresRequest } from "./stores";
 import { insertGroup, resetGroupRows } from "./testing/groupRows";
 
 vi.mock("void/db", async (importOriginal) =>
@@ -26,6 +27,13 @@ async function insertStores(groupId: string, names: Array<string>): Promise<Arra
   );
   return ids;
 }
+
+const saveStores = (
+  groupId: string,
+  stores: SaveStoresRequest["stores"],
+  now: number,
+  deletedIds: Array<string> = [],
+) => saveStoresRequest(groupId, { stores, deletedIds }, now);
 
 const names = async (groupId: string) => (await listStores(groupId)).map((store) => store.name);
 
@@ -120,5 +128,115 @@ describe("saveStores", () => {
     expect(results.filter((result) => result.ok)).toHaveLength(1);
     expect(results).toContainEqual({ ok: false, reason: "duplicate_name" });
     expect((await names("home")).filter((name) => name === "八百屋")).toHaveLength(1);
+  });
+
+  it("deletedIds の行を消し、送らなかった行は残す", async () => {
+    const [added] = await insertStores("home", ["八百屋"]);
+
+    const result = await saveStores(
+      "home",
+      [{ id: ids[c], name: "ネット通販", visible: true }],
+      NOW,
+      [ids[a] ?? "", ids[b] ?? ""],
+    );
+
+    expect(result.ok).toBe(true);
+    expect((await listStores("home")).map((store) => store.id).sort()).toEqual(
+      [ids[c], added].sort(),
+    );
+  });
+
+  it("消した数だけ、8つの中で足せる", async () => {
+    const result = await saveStores(
+      "home",
+      [
+        { id: ids[c], name: "ネット通販", visible: true },
+        ...Array.from({ length: MAX_STORES - 1 }, (_, i) => ({ name: `足す${i}`, visible: true })),
+      ],
+      NOW,
+      [ids[a] ?? "", ids[b] ?? ""],
+    );
+
+    expect(result.ok).toBe(true);
+    expect(await listStores("home")).toHaveLength(MAX_STORES);
+  });
+
+  it("ほかのグループの売り場の id を deletedIds に入れると断り、どの行も消さない", async () => {
+    const [othersId] = await insertStores("others", ["コストコ"]);
+
+    const result = await saveStores(
+      "home",
+      [{ id: ids[a], name: "スーパー", visible: true }],
+      NOW,
+      [othersId ?? ""],
+    );
+
+    expect(result).toEqual({ ok: false, reason: "unknown_store" });
+    expect(await names("others")).toEqual(["コストコ"]);
+  });
+
+  it("同時に消し合って表示中の売り場が無くなる保存は、batch ごと断る", async () => {
+    const results = await Promise.all([
+      saveStores("home", [{ id: ids[a], name: "スーパー", visible: true }], NOW, [
+        ids[b] ?? "",
+        ids[c] ?? "",
+      ]),
+      saveStores("home", [{ id: ids[b], name: "ドラッグストア", visible: true }], NOW, [
+        ids[a] ?? "",
+      ]),
+    ]);
+
+    expect(results.filter((result) => result.ok)).toHaveLength(1);
+    expect(results).toContainEqual({ ok: false, reason: "no_visible_store" });
+    expect((await listStores("home")).filter((store) => store.visible)).not.toHaveLength(0);
+  });
+});
+
+const kindOf = async (name: string) =>
+  (
+    await db
+      .select({ kind: storeTable.kind })
+      .from(storeTable)
+      .where(and(eq(storeTable.groupId, "home"), eq(storeTable.name, name)))
+  )[0]?.kind;
+
+describe("saveStores の kind", () => {
+  beforeEach(async () => {
+    await db
+      .update(storeTable)
+      .set({ kind: "supermarket" })
+      .where(eq(storeTable.id, ids[a] ?? ""));
+  });
+
+  it("消した初期の売り場を同じ名前で足し直すと、kind が戻る", async () => {
+    const result = await saveStores(
+      "home",
+      [
+        { id: ids[b], name: "ドラッグストア", visible: true },
+        { name: "スーパー", visible: true },
+        { name: "八百屋", visible: true },
+      ],
+      NOW,
+      [ids[a] ?? ""],
+    );
+
+    expect(result.ok).toBe(true);
+    expect(await kindOf("スーパー")).toBe("supermarket");
+    expect(await kindOf("八百屋")).toBeNull();
+  });
+
+  it("同じ kind の売り場が残っていれば、足した行の kind は null", async () => {
+    const result = await saveStores(
+      "home",
+      [
+        { id: ids[a], name: "イオン", visible: true },
+        { name: "スーパー", visible: true },
+      ],
+      NOW,
+    );
+
+    expect(result.ok).toBe(true);
+    expect(await kindOf("イオン")).toBe("supermarket");
+    expect(await kindOf("スーパー")).toBeNull();
   });
 });
