@@ -18,6 +18,14 @@ export const STORE_KIND_NAMES = {
   online: "ネット通販",
 } satisfies Record<StoreKind, string>;
 
+/**
+ * 名前が初期の売り場の名前と同じなら、その種類。消した初期の売り場を同じ名前で足し直したとき、
+ * 種類を戻して辞書の振り分け(設計 §6.3)が当たるようにする。名前は完全に同じときだけ当てる。
+ */
+export function storeKindOfName(name: string): StoreKind | null {
+  return STORE_KINDS.find((kind) => STORE_KIND_NAMES[kind] === name) ?? null;
+}
+
 /** 1つのグループの売り場の上限(F-5.2)。 */
 export const MAX_STORES = 8;
 
