@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { parseInviteCode } from "./inviteCode";
+import { ITEM_STATUSES } from "./items";
 import { MAX_STORES, OTHER_STORE_NAME, STORE_KINDS } from "./stores";
 import { QUANTITY_MAX, UNITS } from "./units";
 
@@ -105,11 +106,6 @@ export const saveStoresRequestSchema = z
   );
 
 export type SaveStoresRequest = z.infer<typeof saveStoresRequestSchema>;
-
-/** 品目の状態(設計 §5.1 の item.status)。 */
-export const ITEM_STATUSES = ["to_buy", "purchased"] as const;
-
-export type ItemStatus = (typeof ITEM_STATUSES)[number];
 
 /** 品目の名前(設計 §5.1 の item.name)。前後の空白を取ってから数える。 */
 export const itemNameSchema = z.string().trim().min(1).max(40);

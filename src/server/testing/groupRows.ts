@@ -1,5 +1,12 @@
 import { memberTable, organizationTable, userTable } from "@auth-schema";
-import { groupInviteTable, joinAttemptTable, storeTable } from "@schema";
+import {
+  groupInviteTable,
+  itemAddTable,
+  itemMemoryTable,
+  itemTable,
+  joinAttemptTable,
+  storeTable,
+} from "@schema";
 import { db } from "void/db";
 
 /**
@@ -46,6 +53,9 @@ export async function insertMember(
 export async function resetGroupRows(
   userIds: ReadonlyArray<string> = ["tatsu", "other"],
 ): Promise<void> {
+  await db.delete(itemAddTable);
+  await db.delete(itemMemoryTable);
+  await db.delete(itemTable);
   await db.delete(joinAttemptTable);
   await db.delete(groupInviteTable);
   await db.delete(storeTable);

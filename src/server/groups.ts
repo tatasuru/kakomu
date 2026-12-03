@@ -1,5 +1,5 @@
 import { memberTable, organizationTable } from "@auth-schema";
-import { groupInviteTable, storeTable } from "@schema";
+import { groupInviteTable, itemAddTable, itemMemoryTable, itemTable, storeTable } from "@schema";
 import { APIError } from "better-auth/api";
 import { and, asc, count, db, desc, eq, sql } from "void/db";
 import { MAX_GROUPS_PER_USER } from "../shared/myGroups";
@@ -120,6 +120,9 @@ function isGroupLimitError(error: unknown): boolean {
  */
 export async function deleteGroup(groupId: string): Promise<void> {
   await db.batch([
+    db.delete(itemAddTable).where(eq(itemAddTable.groupId, groupId)),
+    db.delete(itemMemoryTable).where(eq(itemMemoryTable.groupId, groupId)),
+    db.delete(itemTable).where(eq(itemTable.groupId, groupId)),
     db.delete(storeTable).where(eq(storeTable.groupId, groupId)),
     db.delete(groupInviteTable).where(eq(groupInviteTable.groupId, groupId)),
     db.delete(memberTable).where(eq(memberTable.organizationId, groupId)),

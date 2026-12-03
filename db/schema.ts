@@ -1,7 +1,9 @@
 import { organizationTable, userTable } from "@auth-schema";
 import { sql } from "void/db";
-import { index, integer, sqliteTable, text, uniqueIndex } from "void/schema-d1";
+import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "void/schema-d1";
+import { ASSIGNED_BY, ITEM_STATUSES, MEMORY_SOURCES } from "../src/shared/items";
 import { STORE_KINDS } from "../src/shared/stores";
+import { UNITS } from "../src/shared/units";
 
 /**
  * ログインのコードを送った記録(設計 §5.1)。同じアドレス・同じ IP からの送りすぎを数える。
@@ -88,4 +90,78 @@ export const joinAttemptTable = sqliteTable(
     index("join_attempt_user_id_at_idx").on(table.userId, table.at),
     index("join_attempt_at_idx").on(table.at),
   ],
+);
+
+/**
+ * リストの品目(設計 §5.1)。id は画面がつくる。消した行は deleted_at を入れて残し、取り消しで戻す。
+ * 購入済みの行は消さない(履歴に使う)。store_id が null の行と、非表示の売り場の行は「その他」に出る。
+ */
+export const itemTable = sqliteTable(
+  "item",
+  {
+    id: text("id").primaryKey(),
+    groupId: text("group_id")
+      .notNull()
+      .references(() => organizationTable.id, { onDelete: "cascade" }),
+    name: text("name").notNull(),
+    nameKey: text("name_key").notNull(),
+    quantity: real("quantity").notNull(),
+    unit: text("unit", { enum: UNITS }).notNull(),
+    // 売り場を消すときは、アプリが同じ batch で null にする(src/server/items.ts の detachStore)。
+    storeId: text("store_id").references(() => storeTable.id, { onDelete: "set null" }),
+    status: text("status", { enum: ITEM_STATUSES }).notNull(),
+    dishName: text("dish_name"),
+    assignedBy: text("assigned_by", { enum: ASSIGNED_BY }).notNull(),
+    addedBy: text("added_by").references(() => userTable.id, { onDelete: "set null" }),
+    addedAt: integer("added_at").notNull(),
+    purchasedBy: text("purchased_by").references(() => userTable.id, { onDelete: "set null" }),
+    purchasedAt: integer("purchased_at"),
+    deletedAt: integer("deleted_at"),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [
+    index("item_group_id_status_deleted_at_idx").on(table.groupId, table.status, table.deletedAt),
+    index("item_group_id_purchased_at_idx").on(table.groupId, table.purchasedAt),
+    index("item_group_id_name_key_unit_status_idx").on(
+      table.groupId,
+      table.nameKey,
+      table.unit,
+      table.status,
+    ),
+  ],
+);
+
+/**
+ * 追加の要求の id から、その要求が入った品目へ(設計 §6.6)。同じ品目にまとめた追加(F-4.4)も、
+ * 送り直されたときに同じ行を返し、数を二重に足さないために持つ。新しい行をつくった追加は id = item_id。
+ */
+export const itemAddTable = sqliteTable("item_add", {
+  id: text("id").primaryKey(),
+  groupId: text("group_id")
+    .notNull()
+    .references(() => organizationTable.id, { onDelete: "cascade" }),
+  itemId: text("item_id")
+    .notNull()
+    .references(() => itemTable.id, { onDelete: "cascade" }),
+  createdAt: integer("created_at").notNull(),
+});
+
+/** 覚えた品目(設計 §5.1)。グループと name_key で1行。人が変えた行(source = user)は AI で上書きしない。 */
+export const itemMemoryTable = sqliteTable(
+  "item_memory",
+  {
+    groupId: text("group_id")
+      .notNull()
+      .references(() => organizationTable.id, { onDelete: "cascade" }),
+    nameKey: text("name_key").notNull(),
+    displayName: text("display_name").notNull(),
+    // 売り場を消すときは、アプリが同じ batch で null にする(src/server/items.ts の detachStore)。
+    storeId: text("store_id").references(() => storeTable.id, { onDelete: "set null" }),
+    quantity: real("quantity").notNull(),
+    unit: text("unit", { enum: UNITS }).notNull(),
+    source: text("source", { enum: MEMORY_SOURCES }).notNull(),
+    useCount: integer("use_count").notNull(),
+    lastUsedAt: integer("last_used_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.groupId, table.nameKey] })],
 );
