@@ -12,7 +12,7 @@ permissions:
   contents: read
 
 jobs:
-  # 整形・lint(max-lines を含む)と型検査。
+  # 整形・lint(max-lines とサーバー専用の import を含む)、型検査、build、migrate。
   check:
     name: Check
     runs-on: ubuntu-latest
@@ -26,6 +26,17 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: pnpm typecheck
+      - name: Build
+        run: pnpm build
+      # 秘密値の名前が画面のバンドルに入っていたら、ファイル名と名前を出して落とす。
+      # dist/client が無いときも落とす(grep の exit 2 を ! で通さないため)。
+      - name: Check client bundle for secret names
+        run: |
+          test -d dist/client
+          ! grep -roE 'ANTHROPIC_API_KEY|RESEND_API_KEY' dist/client
+      # 空のローカル D1 に、すべての migration が当たるか。
+      - name: Migrate fresh local D1
+        run: pnpm void db migrate
 
   # 重複コード(jscpd)。1 件でもあれば失敗にする。
   # check ジョブとは分ける: 重複で落ちても、lint と型検査の結果は最後まで出すため。

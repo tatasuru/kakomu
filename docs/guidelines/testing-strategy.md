@@ -45,10 +45,11 @@
 - `pnpm build` の後、`dist/client` に秘密値の名前が無いこと。
 
   ```bash
-  ! grep -rE "ANTHROPIC_API_KEY|RESEND_API_KEY" dist/client
+  test -d dist/client
+  ! grep -roE "ANTHROPIC_API_KEY|RESEND_API_KEY" dist/client
   ```
 
-- 画面のコード(`pages/**`・`src/client/**`)が `src/server/**`・`void/db`・`void/auth` を import していないこと。oxlint の `no-restricted-imports` で止める。Vite はクライアントのバンドルにモジュールのパスを残さないので、`src/server/` を grep しても捕まらない(P0 の試作で確かめた)。
+- 画面のコード(`pages/**`・`src/client/**`。`pages/**/*.server.ts` は除く)が `src/server/**` とサーバー専用の `void` のモジュールを import していないこと。oxlint の `no-restricted-imports`(`vite.config.ts` の `lint.overrides`)で止める。`void` は、画面で使えるもの(`void/client`・`void/env`・`void/routes`・`void/ws`・`void/live/client`・`void/sse/client`)以外をすべて禁じる。Void に新しいサーバー用のモジュールが増えても、許可を足すまで止まる。型だけの import(`import type { AuthUser } from "void/auth"`)は通す。Vite はクライアントのバンドルにモジュールのパスを残さないので、`src/server/` を grep しても捕まらない(P0 の試作で確かめた)。
 
 ## 書かないこと
 
