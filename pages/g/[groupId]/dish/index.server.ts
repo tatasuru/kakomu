@@ -1,3 +1,3 @@
-import { authPageLoader } from "../../../../src/server/page";
+import { groupPageLoader } from "../../../../src/server/page";
 
-export const loader = authPageLoader;
+export const loader = groupPageLoader;
