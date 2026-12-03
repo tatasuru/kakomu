@@ -228,3 +228,69 @@
 html:has(dialog[open], :popover-open) :is([data-tabbar], [data-sidebar]) {
   view-transition-name: none;
 }
+
+/* 帯(AppHeader)を、スクロールの量に合わせて縮める(screen-rules §7)。0 から --collapse-range までスクロールする間に、
+   [data-collapse="shift"] は縮んだ位置(--to-x・--to-y・--to-scale)へ動き、fade-out は初めの 1/4 で消え(上がってくる英字と
+   ロゴが重ならないうちに)、fade-in は後半で出る。
+   slot は動かさず、帯の下端が届く前(帯の下の余白 pb-8 の分、32px)に消し切る。残すと、上がった帯の下で中身と重なる。
+   scroll-driven animations は描画の側でスクロールと同じ瞬間に動くので、iOS の慣性スクロールでも帯が遅れない。
+   寸法を測るまで(data-collapsible が付くまで)は動かさない。 */
+@keyframes header-shift {
+  to {
+    translate: var(--to-x, 0px) var(--to-y, 0px);
+    scale: var(--to-scale, 1);
+  }
+}
+
+@keyframes header-fade-out {
+  to {
+    opacity: 0;
+  }
+}
+
+@keyframes header-fade-in {
+  to {
+    opacity: 1;
+  }
+}
+
+@supports (animation-timeline: scroll()) {
+  [data-collapsible] [data-collapse] {
+    animation-timing-function: linear;
+    animation-fill-mode: both;
+    animation-timeline: scroll(root);
+  }
+  [data-collapsible] [data-collapse="shift"] {
+    animation-name: header-shift;
+    animation-range: 0px var(--collapse-range);
+  }
+  [data-collapsible] [data-collapse="fade-out"] {
+    animation-name: header-fade-out;
+    animation-range: 0px calc(var(--collapse-range) / 4);
+  }
+  [data-collapsible] [data-collapse="fade-in"] {
+    animation-name: header-fade-in;
+    animation-range: calc(var(--collapse-range) / 2) var(--collapse-range);
+  }
+  [data-collapsible] [data-collapse="slot"] {
+    animation-name: header-fade-out;
+    animation-range: 0px calc(var(--spacing) * 8);
+  }
+}
+
+/* scroll-driven animations を知らないブラウザ。縮み具合(0〜1)を JS が --collapse-p と --slot-p に書く(AppHeader.vue)。 */
+@supports not (animation-timeline: scroll()) {
+  [data-collapsible] [data-collapse="shift"] {
+    translate: calc(var(--to-x, 0px) * var(--collapse-p)) calc(var(--to-y, 0px) * var(--collapse-p));
+    scale: calc(1 + (var(--to-scale, 1) - 1) * var(--collapse-p));
+  }
+  [data-collapsible] [data-collapse="fade-out"] {
+    opacity: calc(1 - 4 * var(--collapse-p));
+  }
+  [data-collapsible] [data-collapse="slot"] {
+    opacity: calc(1 - var(--slot-p));
+  }
+  [data-collapsible] [data-collapse="fade-in"] {
+    opacity: calc(2 * var(--collapse-p) - 1);
+  }
+}
