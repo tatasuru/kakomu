@@ -1,0 +1,152 @@
+<script setup lang="ts">
+import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
+import type { Href } from "void/routes";
+import AppButton from "./AppButton.vue";
+import { COMPACT_SCALE, collapsedShift, nextCollapsed } from "./headerCollapse";
+import type { HeaderLayout } from "./headerCollapse";
+
+type Band = "pink" | "turquoise" | "orange" | "sky" | "navy";
+
+defineProps<{
+  band: Band;
+  /** 英字の大見出し(1語)。和文の見出しの対訳なので、読み上げには出さない。 */
+  bandTitle: string;
+  /** 和文の見出し。画面の h1 になる。 */
+  title: string;
+  back?: { href: Href; label: string };
+}>();
+
+// 帯の色と、帯の上の文字の色(screen-rules §0.4)。pink の上の白は英字の大見出しだけ。
+const BAND_CLASS = {
+  pink: { band: "bg-pink fill-pink", text: "text-ink", bandTitle: "text-ink-inverse" },
+  turquoise: { band: "bg-turquoise fill-turquoise", text: "text-ink", bandTitle: "" },
+  orange: { band: "bg-orange fill-orange", text: "text-ink", bandTitle: "" },
+  sky: { band: "bg-sky fill-sky", text: "text-ink", bandTitle: "" },
+  navy: { band: "bg-navy fill-navy", text: "text-ink-inverse", bandTitle: "" },
+} satisfies Record<Band, { band: string; text: string; bandTitle: string }>;
+
+const root = useTemplateRef<HTMLElement>("root");
+const bandTitleEl = useTemplateRef<HTMLElement>("bandTitleEl");
+const titleEl = useTemplateRef<HTMLElement>("titleEl");
+const backEl = useTemplateRef<HTMLElement>("backEl");
+
+const collapsed = ref(false);
+const layout = ref<HeaderLayout | null>(null);
+
+function onScroll() {
+  collapsed.value = nextCollapsed(collapsed.value, window.scrollY);
+}
+
+const box = (el: HTMLElement) => ({ top: el.offsetTop, height: el.offsetHeight });
+
+// 縮んだときの位置は、広がった帯の実寸から決める(和文の見出しの折り返しや戻るボタンの有無で変わるため)。
+// ResizeObserver はレイアウトの後に呼ばれるので、ここで寸法を読んでもレイアウトのやり直しは起きない。
+let observer: ResizeObserver | undefined;
+
+onMounted(() => {
+  observer = new ResizeObserver(() => {
+    if (!root.value || !bandTitleEl.value || !titleEl.value) {
+      return;
+    }
+    layout.value = {
+      height: root.value.offsetHeight,
+      bandTitle: box(bandTitleEl.value),
+      title: box(titleEl.value),
+      back: backEl.value ? box(backEl.value) : null,
+    };
+  });
+  if (root.value) {
+    observer.observe(root.value);
+  }
+  onScroll();
+  window.addEventListener("scroll", onScroll, { passive: true });
+});
+
+onBeforeUnmount(() => {
+  observer?.disconnect();
+  window.removeEventListener("scroll", onScroll);
+});
+
+// 縮むときに変えるのは transform(translate・scale)と opacity だけで、帯の高さは変えない(screen-rules §7)。
+const shift = computed(() =>
+  collapsed.value && layout.value ? collapsedShift(layout.value) : null,
+);
+const belowSafeArea = (px: number) => `calc(env(safe-area-inset-top) + ${px}px)`;
+</script>
+
+<template>
+  <header
+    ref="root"
+    class="sticky top-0 z-10"
+    :class="[BAND_CLASS[band].text, { 'pointer-events-none': collapsed }]"
+  >
+    <!-- 帯の地。縮んだ帯より下は透けるので、下の内容を押せるよう帯の地と戻るボタンだけが押下を受ける。 -->
+    <div
+      aria-hidden="true"
+      :class="BAND_CLASS[band].band"
+      :style="shift && { translate: `0 ${belowSafeArea(shift.band)}` }"
+      class="pointer-events-auto absolute inset-0 transition-transform duration-300 ease-out will-change-transform"
+    >
+      <svg
+        :class="{ 'opacity-0': collapsed }"
+        class="absolute top-full left-1/2 -translate-x-1/2 overflow-visible transition-opacity duration-200 will-change-opacity"
+        width="32"
+        height="16"
+        viewBox="0 0 32 16"
+      >
+        <!-- 帯との境目に線が出ないよう、上へ 1 だけ重ねる。 -->
+        <path d="M0 -1H32V0L16 16L0 0Z" />
+      </svg>
+    </div>
+
+    <div class="relative flex items-end justify-between gap-4 px-4 pt-safe-top pb-8">
+      <div class="flex min-w-0 flex-col gap-1">
+        <div
+          v-if="back"
+          ref="backEl"
+          :style="shift && { translate: `0 ${belowSafeArea(shift.back)}` }"
+          class="pointer-events-auto mb-3 self-start transition-transform duration-300 ease-out will-change-transform"
+        >
+          <AppButton variant="back" :href="back.href" :label="back.label" />
+        </div>
+        <span
+          ref="bandTitleEl"
+          aria-hidden="true"
+          :class="BAND_CLASS[band].bandTitle"
+          :style="
+            shift && {
+              translate: `${shift.x}px ${belowSafeArea(shift.bandTitle)}`,
+              scale: COMPACT_SCALE,
+            }
+          "
+          class="origin-top-left text-band-title transition-transform duration-300 ease-out will-change-transform"
+        >
+          {{ bandTitle }}
+        </span>
+        <h1
+          ref="titleEl"
+          :style="shift && { translate: `${shift.x}px ${belowSafeArea(shift.title)}` }"
+          class="text-title transition-transform duration-300 ease-out will-change-transform"
+        >
+          {{ title }}
+        </h1>
+        <div
+          v-if="$slots.default"
+          :inert="collapsed"
+          :class="{ 'opacity-0': collapsed }"
+          class="mt-2 transition-opacity duration-200 will-change-opacity"
+        >
+          <slot />
+        </div>
+      </div>
+      <div
+        v-if="$slots.aside"
+        :inert="collapsed"
+        :class="{ 'opacity-0': collapsed }"
+        class="shrink-0 transition-opacity duration-200 will-change-opacity"
+      >
+        <slot name="aside" />
+      </div>
+    </div>
+  </header>
+</template>

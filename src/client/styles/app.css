@@ -101,6 +101,12 @@
   font-weight: 800;
 }
 
+/* opacity が 1 から動くと、Chrome は描画の層を作り直し、そのたびにレイアウトをやり直す。
+   フェードさせる要素に付けて、層を作ったままにする(P0-3b の帯で測った)。 */
+@utility will-change-opacity {
+  will-change: opacity;
+}
+
 @layer base {
   html {
     background-color: var(--color-cream);
