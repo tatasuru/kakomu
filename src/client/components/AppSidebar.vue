@@ -68,7 +68,7 @@ const { signingOut, signOut } = useSignOut();
         @click="signOut"
       >
         <NavIcon name="logout" />
-        {{ signingOut ? "ログアウトしています…" : "ログアウト" }}
+        {{ signingOut ? "ログアウト中..." : "ログアウト" }}
       </button>
     </div>
   </aside>
