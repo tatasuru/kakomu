@@ -1,4 +1,5 @@
 import cloudflare from "@cloudflare/oxlint-config/vite-plus";
+import tailwindcss from "@tailwindcss/vite";
 import { defineConfig } from "vite-plus";
 import { voidPlugin } from "void";
 import { voidVue } from "@void/vue/plugin";
@@ -66,5 +67,5 @@ export default defineConfig({
       },
     ],
   },
-  plugins: [voidPlugin(), voidVue()],
+  plugins: [voidPlugin(), voidVue(), tailwindcss()],
 });
