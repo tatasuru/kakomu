@@ -34,6 +34,7 @@
 | 余白(`space-safe-top`) | `--spacing-safe-top`。値は `max(56px, env(safe-area-inset-top))`(下に書く) | `pt-safe-top` |
 | 寸法(`size-touch`・`size-input`・`size-button`・`size-row`・`size-tabbar`) | `--spacing-touch` など(`size-` を外す) | `min-h-touch`・`h-button`・`min-h-row` |
 | 角丸(`radius-thumb`・`radius-card`・`radius-sheet`・`radius-pill`) | `--radius-<名前>`(`radius-` を外す)。`radius-round`(50%)は `rounded-full` を使う | `rounded-pill`・`rounded-card` |
+| 枠の太さ(`border-width-control`) | `--border-width-control` | `border-control`(1.5px。色は `border-ink` などで別に書く) |
 
 - 余白は 1・2・3・4・6・8 だけを使う(`p-5`・`p-7`・`p-10` などは使わない)。
 - `@theme` の先頭で `--color-*`・`--radius-*`・`--text-*`・`--shadow-*` を `initial` にし、Tailwind の既定の色・角丸・文字の大きさ・影を消す。トークンにないものがクラスで書けないようにするため(`bg-red-500`・`rounded-lg`・`text-sm`・`shadow-md` はビルドの CSS に出ない)。
