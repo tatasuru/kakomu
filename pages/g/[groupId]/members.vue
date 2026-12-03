@@ -216,7 +216,11 @@ async function rename() {
 
   <main class="flex flex-col gap-8 px-4 pt-8 pb-8 lg:px-12 lg:pt-12">
     <div class="flex w-full max-w-xl flex-col gap-8">
-      <section aria-label="メンバー" class="flex flex-col gap-3">
+      <section aria-labelledby="members-title" class="flex flex-col gap-3">
+        <div class="flex flex-col items-center">
+          <h2 id="members-title" class="text-section-title">MEMBERS</h2>
+          <span class="text-title">メンバー</span>
+        </div>
         <ul class="rounded-card bg-surface px-4">
           <li
             v-for="member in members"
@@ -255,21 +259,28 @@ async function rename() {
         <AppButton v-if="isOwner" variant="primary" :href="inviteHref" label="メンバーを招待" />
       </section>
 
-      <!-- スマホから売り場の編集(C5)へ入るのはここだけ。PC はサイドバーにもある。 -->
-      <Link
-        :href="storesHref"
-        class="flex min-h-row items-center gap-3 rounded-card bg-surface px-4 py-3 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-      >
-        <span class="flex min-w-0 flex-1 flex-col">
-          <span class="text-item">売り場の編集</span>
-          <span class="text-caption text-ink-muted">{{ storesSummary }}</span>
-        </span>
-        <span
-          class="inline-flex size-8 shrink-0 items-center justify-center rounded-full border-control border-ink"
+      <!-- スマホから売り場の編集(C5)へ入るのはここだけ。PC はサイドバーにもある。
+           見出しが無いと、上のメンバーの一覧とひと続きに見えるので、ほかの節と同じ見出しを付ける。 -->
+      <section aria-labelledby="stores-title" class="flex flex-col gap-3">
+        <div class="flex flex-col items-center">
+          <h2 id="stores-title" class="text-section-title">STORES</h2>
+          <span class="text-title">売り場</span>
+        </div>
+        <Link
+          :href="storesHref"
+          class="flex min-h-row items-center gap-3 rounded-card bg-surface px-4 py-3 text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
         >
-          <AppIcon name="arrow-right" :size="16" />
-        </span>
-      </Link>
+          <span class="flex min-w-0 flex-1 flex-col">
+            <span class="text-item">売り場の編集</span>
+            <span class="text-caption text-ink-muted">{{ storesSummary }}</span>
+          </span>
+          <span
+            class="inline-flex size-8 shrink-0 items-center justify-center rounded-full border-control border-ink"
+          >
+            <AppIcon name="arrow-right" :size="16" />
+          </span>
+        </Link>
+      </section>
 
       <section aria-labelledby="name-title" class="flex flex-col gap-3">
         <div class="flex flex-col items-center">
