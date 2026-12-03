@@ -33,6 +33,15 @@ export default defineConfig({
     workers_dev: true,
     preview_urls: true,
     routes: [],
+    // 本番の D1 はアジア太平洋(APAC)に置く(Issue #43)。北米東部にあった kakomu-db から移した。
+    // ローカルの DB もこの database_id で決まる。移す前のローカルのデータは別のファイル(id "local")に残る。
+    d1_databases: [
+      {
+        binding: "DB",
+        database_name: "kakomu-db-apac",
+        database_id: "606e4822-cee6-444a-af3d-19932d4092e3",
+      },
+    ],
   },
   worker: {
     compatibility_date: "2026-02-24",
