@@ -103,14 +103,30 @@ function syncStep() {
   step.value = window.location.hash === PICK_HASH && asked.value ? "pick" : "input";
 }
 
+// PC(lg 以上)か。PC は B2 と B3 を並べるので、帯は DISH のままにする。
+const wide = ref(false);
+let wideQuery: MediaQueryList | undefined;
+const syncWide = () => {
+  wide.value = wideQuery?.matches ?? false;
+};
+
 onMounted(() => {
   // 読み直したときに #pick が残っていても、結果は無いので料理を入れる画面にする。
   if (window.location.hash === PICK_HASH) {
     history.replaceState(history.state, "", window.location.pathname + window.location.search);
   }
   window.addEventListener("popstate", syncStep);
+  wideQuery = window.matchMedia("(width >= 64rem)");
+  syncWide();
+  wideQuery.addEventListener("change", syncWide);
 });
-onBeforeUnmount(() => window.removeEventListener("popstate", syncStep));
+onBeforeUnmount(() => {
+  window.removeEventListener("popstate", syncStep);
+  wideQuery?.removeEventListener("change", syncWide);
+});
+
+/** スマホで材料を選んでいる間だけ、帯を PICK UP にする。帯は1つにして、端末の上の端の色(AppHeader)を帯とそろえる。 */
+const pickHeader = computed(() => step.value === "pick" && asked.value !== null && !wide.value);
 
 function backToInput() {
   if (window.location.hash === PICK_HASH) {
@@ -169,20 +185,16 @@ const listHref = computed(() => routeUrl("/g/[groupId]", { params: { groupId: pa
 
 <!-- B2・B3 / D2。スマホは料理を入れる画面と材料を選ぶ画面を切り替え、PC(lg 以上)は左右に並べる。 -->
 <template>
+  <!-- 帯が替わるときは作り直す。縮んだときの位置と端末の上の端の色を、新しい帯で測り直すため。 -->
   <AppHeader
-    v-if="step === 'pick' && asked"
-    class="lg:hidden"
+    v-if="pickHeader && asked"
+    key="pick"
     band="orange"
     band-title="PICK UP"
     :title="`${asked.dishName}の材料・${asked.servings}人分`"
     :back="{ label: '料理を入れる画面に戻る', onClick: backToInput }"
   />
-  <AppHeader
-    :class="{ 'max-lg:hidden': step === 'pick' }"
-    band="turquoise"
-    band-title="DISH"
-    title="料理から材料を出す"
-  />
+  <AppHeader v-else key="dish" band="turquoise" band-title="DISH" title="料理から材料を出す" />
 
   <main class="flex flex-1 flex-col gap-8 px-4 pt-8 pb-8 lg:flex-row lg:items-start lg:px-8">
     <div :class="{ 'max-lg:hidden': step === 'pick' }" class="lg:w-96 lg:shrink-0">
