@@ -1,5 +1,3 @@
-import { showKeyboardDebug } from "./keyboardDebug";
-
 /**
  * 入力中の入力欄(data-composer)を、キーボードが出てから、見えている範囲(visual viewport)の下端、
  * つまりキーボードの上端に合わせる。
@@ -41,22 +39,6 @@ export function trackKeyboardInset(): () => void {
     root.style.setProperty("--keyboard-inset", `${next}px`);
   };
   const sync = () => {
-    syncInner();
-    showKeyboardDebug({
-      innerH: window.innerHeight,
-      vvH: viewport.height,
-      vvTop: viewport.offsetTop,
-      fullH: fullHeight,
-      scrollY: window.scrollY,
-      inset,
-      composerBottom:
-        document.querySelector("[data-composer]")?.getBoundingClientRect().bottom ?? -1,
-      vvBottom: viewport.offsetTop + viewport.height,
-      typing,
-      fixed: root.hasAttribute("data-keyboard-fixed"),
-    });
-  };
-  const syncInner = () => {
     if (window.innerWidth !== width) {
       width = window.innerWidth;
       fullHeight = viewport.height;
