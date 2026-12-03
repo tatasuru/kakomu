@@ -97,6 +97,9 @@ const tabs = computed(() => [
   { id: "cooked" as const, label: "作った料理", count: props.dishes.length },
 ]);
 
+/** 買ったものも作った料理も無いか。PC で2つの空の枠の高さをそろえるのに使う。 */
+const bothEmpty = computed(() => days.value.length === 0 && props.dishes.length === 0);
+
 const dishHref = routeUrl("/g/[groupId]/dish", { params: { groupId: params.groupId } });
 
 /** また作る(F-7.3)。料理からの画面を、料理名と人数を入れた状態で開く。AI は人が「材料を調べる」を押すまで呼ばない。 */
@@ -111,8 +114,11 @@ const cookAgainHref = (dish: CookedDish) =>
 <template>
   <AppHeader band="sky" band-title="LOG" title="履歴" />
 
+  <!-- PC で両方とも空のときは、2つの枠の高さをそろえる。main を中身の高さにして列を高いほうに伸ばし、枠を列の下まで広げる。
+       片方に中身があるときは伸ばさない(長い履歴の横に、縦長の枠が出るため)。 -->
   <main
-    class="flex flex-1 flex-col gap-6 px-4 pt-8 pb-8 lg:flex-row lg:items-start lg:gap-8 lg:px-8"
+    :class="bothEmpty ? 'lg:flex-none lg:items-stretch' : 'lg:items-start'"
+    class="flex flex-1 flex-col gap-6 px-4 pt-8 pb-8 lg:flex-row lg:gap-8 lg:px-8"
   >
     <AppPillTabs v-model="tab" :tabs="tabs" class="lg:hidden" />
 
@@ -175,6 +181,7 @@ const cookAgainHref = (dish: CookedDish) =>
 
       <EmptyState
         v-if="days.length === 0"
+        class="lg:flex-1"
         message="まだ買ったものはありません。"
         hint="購入済みにした品目が、日付ごとに残ります。"
       >
@@ -234,6 +241,7 @@ const cookAgainHref = (dish: CookedDish) =>
 
       <EmptyState
         v-else
+        class="lg:flex-1"
         message="まだ作った料理はありません。"
         hint="料理・食材で材料をリストに追加すると、ここに残ります。"
       >
