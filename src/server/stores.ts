@@ -3,14 +3,21 @@ import { storeTable } from "@schema";
 import { and, asc, db, eq, inArray, sql } from "void/db";
 import type { SaveStoresRequest } from "../shared/schemas";
 import { MAX_STORES, storeKindOfName } from "../shared/stores";
+import type { StoreKind } from "../shared/stores";
 import { detachStores } from "./items";
 
-export type Store = { id: string; name: string; visible: boolean };
+/** kind は辞書の振り分け(設計 §6.3)に使う。自分で足した売り場は null。 */
+export type Store = { id: string; name: string; kind: StoreKind | null; visible: boolean };
 
 /** グループの売り場を、リストに並べる順で返す。position が同じ行(同時の保存で起きうる)は、つくった順にする。 */
 export async function listStores(groupId: string): Promise<Array<Store>> {
   return db
-    .select({ id: storeTable.id, name: storeTable.name, visible: storeTable.visible })
+    .select({
+      id: storeTable.id,
+      name: storeTable.name,
+      kind: storeTable.kind,
+      visible: storeTable.visible,
+    })
     .from(storeTable)
     .where(eq(storeTable.groupId, groupId))
     .orderBy(asc(storeTable.position), asc(storeTable.createdAt), asc(storeTable.id));

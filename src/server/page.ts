@@ -9,6 +9,7 @@ import { loginPath, safeRedirect } from "../shared/redirect";
 import { findMember } from "./access";
 import { countMyGroups, groupName, groupWithMembers, homeGroupId, myGroups } from "./groups";
 import { currentInvite } from "./invites";
+import { listItems } from "./items";
 import { listStores } from "./stores";
 
 /**
@@ -42,6 +43,19 @@ async function loadGroupPage(c: CloudContext) {
 export const groupPageLoader = defineHandler(pageHeaders, async (c) => {
   await loadGroupPage(c);
   return {};
+});
+
+/**
+ * リスト(B1・D1)の loader。売り場(非表示も。品目を「その他」に出すのに要る)、品目(買うもの全部と今日の購入済み)、
+ * 覚えた品目(追加した瞬間の行き先を画面で決めるため。設計 §6.5)を返す。
+ */
+export const listPageLoader = defineHandler(pageHeaders, async (c) => {
+  const { groupId } = await loadGroupPage(c);
+  const [stores, { items, memory }] = await Promise.all([
+    listStores(groupId),
+    listItems(groupId, Date.now()),
+  ]);
+  return { stores, items, memory };
 });
 
 /** 売り場の編集(C5・E5)の loader。グループの名前と、並べる順の売り場を返す。 */
