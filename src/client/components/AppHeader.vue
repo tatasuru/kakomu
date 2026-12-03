@@ -3,7 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
 import type { Href } from "void/routes";
 import AppButton from "./AppButton.vue";
 import BrandLogo from "./BrandLogo.vue";
-import { afterViewTransition } from "./afterViewTransition";
+import { afterViewTransition, nextFrame } from "./afterViewTransition";
 import { COMPACT_SCALE, collapsedShift, nextCollapsed } from "./headerCollapse";
 import type { HeaderLayout } from "./headerCollapse";
 
@@ -49,9 +49,23 @@ let observer: ResizeObserver | undefined;
 // ステータスバーの色を決める細い帯(テンプレートの先頭)は、画面の切り替えが終わってから出す。
 // 切り替えの間は描画が止まり、その間に出し入れしても iOS が色を拾い直さず、前の画面の色が残る。
 const stripShown = ref(false);
+// 出し入れしただけでは、Safari 26 は覚えた上の端の色を拾い直さないことがある(実機の iPhone でも、画面を移ると
+// 前の色が残った)。帯の高さを 2 回の描画の間だけ 1px 変えると、上の端を測り直して色を拾い直す
+// (https://exsesx.dev/blog/en/safari-26-invisible-tint-sampler、iOS 26.5 で確認された方法)。
+const stripNudged = ref(false);
+
+async function showStrip() {
+  await afterViewTransition();
+  stripShown.value = true;
+  await nextFrame();
+  stripNudged.value = true;
+  await nextFrame();
+  await nextFrame();
+  stripNudged.value = false;
+}
 
 onMounted(() => {
-  void afterViewTransition().then(() => (stripShown.value = true));
+  void showStrip();
   observer = new ResizeObserver(() => {
     if (!root.value || !bandTitleEl.value || !titleEl.value) {
       return;
@@ -89,16 +103,16 @@ const belowSafeArea = (px: number) => `calc(env(safe-area-inset-top) + ${px}px)`
     :class="[BAND_CLASS[band].text, { 'pointer-events-none': collapsed }]"
   >
     <!-- ステータスバーの色を決める細い帯。ホーム画面から開いた iOS は theme-color を読まず、画面の上の端
-         (上から 4px・横の中央)にある幅いっぱいの fixed の要素の背景色を拾う。拾い直すのはその要素が
-         出入りしたときだけなので、帯の色が変わるたびに key で作り直す。10px より高くないと背景色で読まれない。
+         (上から 4px・横の中央)にある幅いっぱいの fixed の要素の背景色を拾う。帯の色が変わるたびに key で作り直し、
+         出した後に高さを少し変えて拾い直させる(showStrip)。10px より高くないと背景色で読まれない。
          縮んだ帯の見出しは上から 12px に来るので、高さ 12px までなら重ならない。
          WebKit は押下の判定と同じ方法で上の端の要素を探すので、pointer-events-none にはしない(上の 12px は押せる物が無い)。 -->
     <div
       v-if="stripShown"
       :key="band"
       aria-hidden="true"
-      :class="BAND_CLASS[band].band"
-      class="fixed inset-x-0 top-0 z-10 h-3 lg:hidden"
+      :class="[BAND_CLASS[band].band, stripNudged ? 'h-3.25' : 'h-3']"
+      class="fixed inset-x-0 top-0 z-10 lg:hidden"
     />
     <!-- 帯の地。縮んだ帯より下は透けるので、下の内容を押せるよう帯の地と戻るボタンだけが押下を受ける。 -->
     <div
