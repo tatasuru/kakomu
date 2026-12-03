@@ -1,5 +1,10 @@
-import { describe, expect, test } from "vite-plus/test";
-import { createGroupRequestSchema, displayNameSchema, joinRequestSchema } from "./schemas";
+import { describe, expect, it, test } from "vite-plus/test";
+import {
+  createGroupRequestSchema,
+  displayNameSchema,
+  joinRequestSchema,
+  saveStoresRequestSchema,
+} from "./schemas";
 
 const twelve = "あいうえおかきくけこさし";
 const thirteen = `${twelve}す`;
@@ -42,5 +47,38 @@ describe("表示名を受け取る API の body", () => {
     expect(joinRequestSchema.safeParse({ code: "abcd-efg0", displayName: "はな" }).success).toBe(
       false,
     );
+  });
+});
+
+const store = (name: string, visible = true) => ({ name, visible });
+const parse = (stores: Array<unknown>) => saveStoresRequestSchema.safeParse({ stores });
+
+describe("saveStoresRequestSchema", () => {
+  it("前後の空白を取って受け付ける", () => {
+    expect(parse([store("  八百屋　")]).data?.stores).toEqual([store("八百屋")]);
+  });
+
+  it.each([
+    ["「その他」の名前", [store("スーパー"), store(" その他 ")]],
+    ["空の名前", [store("　")]],
+    ["13文字の名前", [store("あ".repeat(13))]],
+    ["9つの売り場", Array.from({ length: 9 }, (_, i) => store(`売り場${i}`))],
+    ["売り場が0", []],
+    ["全部が非表示", [store("スーパー", false), store("八百屋", false)]],
+    ["同じ名前", [store("スーパー"), store("スーパー ")]],
+    [
+      "同じ id",
+      [
+        { id: "x", ...store("A") },
+        { id: "x", ...store("B") },
+      ],
+    ],
+    ["知らない項目", [{ ...store("A"), position: 3 }]],
+  ])("%s は断る", (_, stores) => {
+    expect(parse(stores).success).toBe(false);
+  });
+
+  it("8つまでは受け付ける", () => {
+    expect(parse(Array.from({ length: 8 }, (_, i) => store(`売り場${i}`))).success).toBe(true);
   });
 });

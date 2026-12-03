@@ -17,3 +17,9 @@ export const STORE_KIND_NAMES = {
   home_center: "ホームセンター",
   online: "ネット通販",
 } satisfies Record<StoreKind, string>;
+
+/** 1つのグループの売り場の上限(F-5.2)。 */
+export const MAX_STORES = 8;
+
+/** どの売り場にも入らない品目の行き先(設計 §6.1)。売り場の名前には使えない(設計 §5.1)。 */
+export const OTHER_STORE_NAME = "その他";
