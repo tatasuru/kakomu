@@ -5,6 +5,12 @@ import { ASSIGNED_BY, ITEM_STATUSES, MEMORY_SOURCES } from "../src/shared/items"
 import { STORE_KINDS } from "../src/shared/stores";
 import { UNITS } from "../src/shared/units";
 
+/** グループにぶら下がる表の group_id。グループを消すときは、cascade に頼らずアプリから消す(設計 §5.4)。 */
+const groupIdColumn = () =>
+  text("group_id")
+    .notNull()
+    .references(() => organizationTable.id, { onDelete: "cascade" });
+
 /**
  * ログインのコードを送った記録(設計 §5.1)。同じアドレス・同じ IP からの送りすぎを数える。
  * アドレスそのものは持たず、正規化したアドレスの sha256 を持つ。
@@ -37,9 +43,7 @@ export const storeTable = sqliteTable(
   "store",
   {
     id: text("id").primaryKey(),
-    groupId: text("group_id")
-      .notNull()
-      .references(() => organizationTable.id, { onDelete: "cascade" }),
+    groupId: groupIdColumn(),
     name: text("name").notNull(),
     // 初期の売り場の種類。自分で足した売り場は null。名前を変えても残す。
     kind: text("kind", { enum: STORE_KINDS }),
@@ -58,9 +62,7 @@ export const groupInviteTable = sqliteTable(
   "group_invite",
   {
     code: text("code").primaryKey(),
-    groupId: text("group_id")
-      .notNull()
-      .references(() => organizationTable.id, { onDelete: "cascade" }),
+    groupId: groupIdColumn(),
     createdBy: text("created_by")
       .notNull()
       .references(() => userTable.id, { onDelete: "cascade" }),
@@ -100,9 +102,7 @@ export const itemTable = sqliteTable(
   "item",
   {
     id: text("id").primaryKey(),
-    groupId: text("group_id")
-      .notNull()
-      .references(() => organizationTable.id, { onDelete: "cascade" }),
+    groupId: groupIdColumn(),
     name: text("name").notNull(),
     nameKey: text("name_key").notNull(),
     quantity: real("quantity").notNull(),
@@ -137,9 +137,7 @@ export const itemTable = sqliteTable(
  */
 export const itemAddTable = sqliteTable("item_add", {
   id: text("id").primaryKey(),
-  groupId: text("group_id")
-    .notNull()
-    .references(() => organizationTable.id, { onDelete: "cascade" }),
+  groupId: groupIdColumn(),
   itemId: text("item_id")
     .notNull()
     .references(() => itemTable.id, { onDelete: "cascade" }),
@@ -150,9 +148,7 @@ export const itemAddTable = sqliteTable("item_add", {
 export const itemMemoryTable = sqliteTable(
   "item_memory",
   {
-    groupId: text("group_id")
-      .notNull()
-      .references(() => organizationTable.id, { onDelete: "cascade" }),
+    groupId: groupIdColumn(),
     nameKey: text("name_key").notNull(),
     displayName: text("display_name").notNull(),
     // 売り場を消すときは、アプリが同じ batch で null にする(src/server/items.ts の detachStore)。
