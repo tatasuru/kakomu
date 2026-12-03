@@ -172,7 +172,7 @@
     display: none;
   }
   /* ホーム画面から開いた iOS では、キーボードを出したままスクロールすると、下の端がキーボードの裏になる。
-     見えている範囲の下端との差(--keyboard-inset、keyboardInset.ts)だけ上げる。ブラウザでは 0 になる。 */
+     入力欄の位置を測って、見えている範囲の下端に届くだけ上げる(--keyboard-inset、keyboardInset.ts)。 */
   body:has([data-composer]:focus-within) [data-composer] {
     bottom: var(--keyboard-inset, 0px);
     /* タブを隠して下げていた入力欄は、bottom が一度に変わるのに translate だけが動くと、画面の外から上がってくる。
