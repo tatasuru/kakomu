@@ -83,15 +83,19 @@ export function useRequests(options: {
     }
   }
 
-  /** 売り場の「ぜんぶ選ぶ」。すでに全部選んでいたら、全部外す。 */
-  function toggleAll(itemIds: ReadonlyArray<string>) {
-    const all = itemIds.every((id) => selected.has(id));
-    for (const id of itemIds) {
-      if (all) {
-        selected.delete(id);
-      } else {
-        selected.add(id);
-      }
+  /** 画面に並んでいる買うものを、すべて選んでいるか。 */
+  const allSelected = computed(
+    () => selectedIds.value.length > 0 && selectedIds.value.length === options.shownIds().length,
+  );
+
+  /** 帯の「ぜんぶ選ぶ」。画面に並んでいる買うものを全部選ぶ。すでに全部選んでいたら、全部外す。 */
+  function toggleAll() {
+    if (allSelected.value) {
+      selected.clear();
+      return;
+    }
+    for (const id of options.shownIds()) {
+      selected.add(id);
     }
   }
 
@@ -179,6 +183,7 @@ export function useRequests(options: {
     startSelecting,
     stopSelecting,
     toggle,
+    allSelected,
     toggleAll,
     sheetOpen,
     sending,

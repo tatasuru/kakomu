@@ -15,7 +15,7 @@ import {
 } from "./headerCollapse";
 import type { HeaderLayout } from "./headerCollapse";
 
-type Band = "pink" | "turquoise" | "orange" | "sky" | "navy";
+type Band = "pink" | "turquoise" | "orange" | "sky" | "navy" | "ink";
 
 const props = defineProps<{
   band: Band;
@@ -34,6 +34,8 @@ const BAND_CLASS = {
   orange: { band: "bg-orange fill-orange", text: "text-ink", bandTitle: "" },
   sky: { band: "bg-sky fill-sky", text: "text-ink", bandTitle: "" },
   navy: { band: "bg-navy fill-navy", text: "text-ink-inverse", bandTitle: "" },
+  // 画面の中のモード(リストで頼む品目を選ぶ間)。帯の色を替えて、いつもの画面でないことを伝える。
+  ink: { band: "bg-ink fill-ink", text: "text-ink-inverse", bandTitle: "" },
 } satisfies Record<Band, { band: string; text: string; bandTitle: string }>;
 
 // グループの中の画面では、右上に自分のアバターを出し、グループの設定(メンバーの画面)へのリンクにする。
@@ -139,7 +141,7 @@ const rootStyle = computed(() =>
     :data-collapsible="shift && collapsible ? '' : undefined"
     :style="rootStyle"
     :class="BAND_CLASS[band].text"
-    class="pointer-events-none sticky top-0 z-10"
+    class="pointer-events-none sticky top-0 z-10 transition-colors duration-300 motion-reduce:transition-none"
   >
     <!-- ステータスバーの色を決める黒い帯(下のタブと同じ黒)。iOS 26 は theme-color を読まず、画面の上の端
          (上から 4px・横の中央)にある幅いっぱいの fixed の要素の背景色を拾う。拾うのはページを読み込んだときだけで、
@@ -158,7 +160,7 @@ const rootStyle = computed(() =>
       data-collapse="shift"
       :class="BAND_CLASS[band].band"
       :style="shift && to(shift.band)"
-      class="pointer-events-auto absolute inset-0 will-change-transform"
+      class="pointer-events-auto absolute inset-0 transition-[background-color,fill] duration-300 will-change-transform motion-reduce:transition-none"
     >
       <svg
         data-collapse="fade-out"
@@ -225,7 +227,16 @@ const rootStyle = computed(() =>
           :style="shift && to(shift.bandTitle, shift.x, COMPACT_SCALE)"
           class="origin-top-left text-band-title whitespace-pre-line will-change-transform"
         >
-          {{ bandTitle }}
+          <!-- 見出しが替わる(リストの頼むモード)ときは、前の見出しが上へ抜け、次が下から入る。 -->
+          <Transition
+            mode="out-in"
+            enter-from-class="translate-y-3 opacity-0"
+            enter-active-class="transition duration-250 ease-out motion-reduce:transition-none"
+            leave-active-class="transition duration-150 ease-in motion-reduce:transition-none"
+            leave-to-class="-translate-y-3 opacity-0"
+          >
+            <span :key="bandTitle" class="inline-block">{{ bandTitle }}</span>
+          </Transition>
         </span>
         <h1
           ref="titleEl"
@@ -233,7 +244,15 @@ const rootStyle = computed(() =>
           :style="shift && to(shift.title, shift.x)"
           class="text-title will-change-transform"
         >
-          {{ title }}
+          <Transition
+            mode="out-in"
+            enter-from-class="translate-y-2 opacity-0"
+            enter-active-class="transition duration-250 ease-out motion-reduce:transition-none"
+            leave-active-class="transition duration-150 ease-in motion-reduce:transition-none"
+            leave-to-class="-translate-y-2 opacity-0"
+          >
+            <span :key="title" class="inline-block">{{ title }}</span>
+          </Transition>
         </h1>
         <div
           v-if="$slots.default"

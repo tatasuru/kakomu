@@ -33,6 +33,8 @@ export function useLongPress(enabled: () => boolean, onLongPress: () => void) {
       timer = setTimeout(() => {
         fired = true;
         start = null;
+        // 長押しが効いたことを指に返す。iOS の Safari には無いので、あれば使う。
+        navigator.vibrate?.(10);
         onLongPress();
       }, LONG_PRESS_MS);
     },
