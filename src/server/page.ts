@@ -4,6 +4,7 @@ import type { CloudContext } from "void";
 import { getSession, getUser, requireAuth } from "void/auth";
 import type { AuthUser } from "void/auth";
 import { routeUrl } from "void/routes";
+import { z } from "zod";
 import { dishRequestSchema } from "../shared/dish";
 import { MAX_GROUPS_PER_USER } from "../shared/myGroups";
 import { loginPath, safeRedirect } from "../shared/redirect";
@@ -15,6 +16,7 @@ import { currentInvite } from "./invites";
 import { listItems, purchaseCounts } from "./items";
 import { groupLiveEpoch } from "./live";
 import { purchaseLog } from "./log";
+import { listRequests } from "./requestList";
 import { listStores } from "./stores";
 import { timed, withServerTiming } from "./timing";
 
@@ -67,32 +69,40 @@ export const groupPageLoader = defineHandler(pageHeaders, async (c) => {
 
 /**
  * リスト(B1・D1)の loader。売り場(非表示も。品目を「その他」に出すのに要る)、品目(買うもの全部と今日の購入済み)、
- * 覚えた品目(追加した瞬間の行き先を画面で決めるため。設計 §6.5)、ほかのメンバーの変更を受けるトピックの liveEpoch(設計 §7.1)を返す。
+ * 覚えた品目(追加した瞬間の行き先を画面で決めるため。設計 §6.5)、ほかのメンバーの変更を受けるトピックの liveEpoch(設計 §7.1)、
+ * 依頼と頼める相手(docs/specs/web-push.md)を返す。
  */
 export const listPageLoader = defineHandler(pageHeaders, async (c) => {
   // メンバーかを確かめるのと同時に、リストの中身も読み始める。メンバーでなければ読んだものは返さない。
   // ログインしていない人の要求では読まないよう、ログインだけは先に確かめる。
-  requirePageUser(c);
+  const user = requirePageUser(c);
   const groupId = c.req.param("groupId") ?? "";
   const now = Date.now();
-  const [, [stores, { items, memory }, purchases, liveEpoch]] = await Promise.all([
-    loadGroupPage(c),
-    timed(
-      c,
-      "data",
-      Promise.all([
-        listStores(groupId),
-        listItems(groupId, now),
-        purchaseCounts(groupId, now),
-        groupLiveEpoch(groupId),
-      ]),
-    ),
-  ]);
+  // 通知から開いたときの依頼(`?request=`)。形が違えば無視する。
+  const focusRequestId = z.uuid().safeParse(c.req.query("request")).data ?? null;
+  const [, [stores, { items, memory }, purchases, liveEpoch, { requests, members }]] =
+    await Promise.all([
+      loadGroupPage(c),
+      timed(
+        c,
+        "data",
+        Promise.all([
+          listStores(groupId),
+          listItems(groupId, now),
+          purchaseCounts(groupId, now),
+          groupLiveEpoch(groupId),
+          listRequests(groupId, user.id, focusRequestId),
+        ]),
+      ),
+    ]);
   return {
     stores,
     items,
     memory,
     purchases,
+    requests,
+    members,
+    focusRequestId,
     liveEpoch: liveEpoch ?? 0,
     // 読んだ時刻。先読みしたデータで画面を出したとき、その間の変更を取りこぼさないよう読み直すのに使う。
     loadedAt: now,

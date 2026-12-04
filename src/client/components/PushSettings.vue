@@ -1,10 +1,15 @@
 <script setup lang="ts">
-import { onMounted, ref } from "vue";
+import { onBeforeUnmount, onMounted, ref } from "vue";
 import { sendTestPush, usePush } from "../push";
 import AppButton from "./AppButton.vue";
 
-// 通知の試作(docs/specs/web-push.md)。依頼の機能を作るときに、置き場所と文言を決め直す。
+// この端末の通知(docs/specs/web-push.md の「通知の設定の画面」)。依頼の通知はここでオンにした端末に届く。
+// 「試しに通知を送る」は、許可していても OS の設定で届かないことがある(macOS など)ので残す。送りすぎないよう、1分に1回まで。
 const { state, refresh, enable, disable } = usePush();
+const TEST_INTERVAL_MS = 60 * 1000;
+const testWaiting = ref(false);
+let testTimer: ReturnType<typeof setTimeout> | undefined;
+onBeforeUnmount(() => clearTimeout(testTimer));
 const working = ref(false);
 const message = ref("");
 
@@ -25,10 +30,16 @@ async function run(task: () => Promise<string>) {
 
 const turnOn = () => run(async () => (await enable(), "通知をオンにしました。"));
 const turnOff = () => run(async () => (await disable(), "通知をオフにしました。"));
+// 止めるのはこの画面だけ(サーバーでは数えない)。送り先は自分の端末だけなので、ほかの人には届かない。
 const test = () =>
   run(async () => {
-    const { sent, failed, removed } = await sendTestPush();
-    return `送った ${sent} 件・失敗 ${failed} 件・消した宛先 ${removed} 件`;
+    const { sent } = await sendTestPush();
+    testWaiting.value = true;
+    clearTimeout(testTimer);
+    testTimer = setTimeout(() => (testWaiting.value = false), TEST_INTERVAL_MS);
+    return sent > 0
+      ? "送りました。届かないときは、端末の設定でブラウザの通知を許可してください。"
+      : "送れませんでした。通知をオフにしてから、もう一度オンにしてください。";
   });
 </script>
 
@@ -40,7 +51,7 @@ const test = () =>
   >
     <div class="flex flex-col items-center">
       <h2 id="push-title" class="text-section-title">NOTIFICATIONS</h2>
-      <span class="text-title">この端末の通知(試作)</span>
+      <span class="text-title">この端末の通知</span>
     </div>
     <p v-if="state === 'unsupported'" class="text-body text-ink-muted">
       この環境では通知を受け取れません。iPhone では、ホーム画面に追加した KAKOMU
@@ -51,6 +62,9 @@ const test = () =>
       の通知を許可してください。
     </p>
     <template v-else>
+      <p class="text-body text-ink-muted">
+        オンにすると、家族からの「これ買ってきて」と、その返事が届きます。
+      </p>
       <AppButton
         v-if="state === 'off'"
         variant="secondary"
@@ -65,11 +79,13 @@ const test = () =>
           label="試しに通知を送る"
           :busy="working"
           busy-label="送っています…"
+          :disabled="testWaiting"
           @click="test"
         />
         <AppButton variant="danger" label="通知をオフにする" :disabled="working" @click="turnOff" />
       </div>
     </template>
     <p v-if="message" role="status" class="text-body text-ink-muted">{{ message }}</p>
+    <p v-if="testWaiting" class="text-caption text-ink-muted">試しの通知は1分に1回まで送れます。</p>
   </section>
 </template>

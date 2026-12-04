@@ -1,9 +1,11 @@
 import { memberTable } from "@auth-schema";
 import { itemRequestTable, itemTable } from "@schema";
-import { and, asc, db, desc, eq, inArray, isNotNull, isNull, ne } from "void/db";
+import { and, asc, db, eq, inArray, isNotNull, isNull } from "void/db";
 import { logger } from "void/log";
 import { groupLiveEpoch, publishToGroup } from "./live";
 import { sendToUser } from "./push";
+import { lastBuyer } from "./requestList";
+import { UNNAMED_MEMBER } from "../shared/requests";
 import type { PushPayload } from "./push";
 
 /**
@@ -24,16 +26,13 @@ export async function bestEffort(label: string, task: () => Promise<void>): Prom
   }
 }
 
-/** 名前が無いメンバーの呼び方。 */
-const UNNAMED = "メンバー";
-
 /** そのグループでの表示名。メンバーでない・名前が無ければ「メンバー」。 */
 export async function memberName(groupId: string, userId: string): Promise<string> {
   const [row] = await db
     .select({ displayName: memberTable.displayName })
     .from(memberTable)
     .where(and(eq(memberTable.organizationId, groupId), eq(memberTable.userId, userId)));
-  return row?.displayName ?? UNNAMED;
+  return row?.displayName || UNNAMED_MEMBER;
 }
 
 /** 品目の名前を2つまで並べ、残りは「ほか◯品」にする。 */
@@ -134,24 +133,19 @@ async function settle(groupId: string, requestId: string, now: number) {
   if (!fromUserId) {
     return;
   }
+  const buyer = await lastBuyer(groupId, requestId, fromUserId);
+  if (!buyer) {
+    return;
+  }
   const bought = and(
     ofRequest,
     eq(itemTable.status, "purchased"),
     isNull(itemTable.deletedAt),
     isNotNull(itemTable.purchasedBy),
   );
-  const [last] = await db
-    .select({ buyer: itemTable.purchasedBy })
-    .from(itemTable)
-    .where(and(bought, ne(itemTable.purchasedBy, fromUserId)))
-    .orderBy(desc(itemTable.purchasedAt))
-    .limit(1);
-  if (!last?.buyer) {
-    return;
-  }
   const total = await db.$count(itemTable, bought);
   await notifyMembers(groupId, [fromUserId], {
-    title: `${await memberName(groupId, last.buyer)}さん`,
+    title: `${await memberName(groupId, buyer)}さん`,
     body: `頼んだ${total}品を全部買いました`,
     url: requestUrl(groupId, requestId),
   });
