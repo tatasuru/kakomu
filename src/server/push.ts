@@ -3,6 +3,7 @@ import { env } from "void/env";
 import { logger } from "void/log";
 import webpush from "web-push";
 import { pushSubscriptionTable } from "../../db/schema";
+import { isPushEndpoint } from "../shared/schemas";
 
 /**
  * Web Push(試作。docs/specs/web-push.md)。送り方は Cloudflare の公式の例
@@ -84,6 +85,11 @@ export async function sendToUser(userId: string, payload: PushPayload): Promise<
   let failed = 0;
   await Promise.all(
     subs.map(async (sub) => {
+      // 保存のときに確かめているが、許可リストを狭めたときに古い行へ送らないよう、送る前にも見る。
+      if (!isPushEndpoint(sub.endpoint)) {
+        gone.push(sub.id);
+        return;
+      }
       try {
         await webpush.sendNotification(
           { endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
