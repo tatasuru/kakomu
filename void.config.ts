@@ -41,11 +41,12 @@ export default defineConfig({
     name: "kakomu",
     // 公開の設定は書いておく。書かないと void deploy は今の Worker の値を引き継ごうとし、
     // 今の版から値を読めないと「dashboard-managed routes or visibility」で止まる。値はダッシュボードと同じ。
-    workers_dev: true,
+    // 本番は kakomu.app だけにする(2026-12-04)。workers.dev を開けたままだと、ログインと通知が別のオリジンに分かれる。
+    // デプロイ後の起動確認は、プレビュー URL か下のドメインで行う(node_modules/void/docs/integrations/cloudflare.md)。
+    workers_dev: false,
     preview_urls: true,
     // 本番のドメイン。ゾーンは同じアカウントにあり、DNS と証明書は Cloudflare が作る。
     // デプロイのトークンには、このゾーンの Workers Routes Write が要る(node_modules/void/docs/integrations/cloudflare.md)。
-    // workers.dev は、ホーム画面に置いた人が移るまで残す。
     routes: [{ pattern: "kakomu.app", custom_domain: true }],
     // 本番の D1 はアジア太平洋(APAC)に置く(Issue #43)。北米東部にあった kakomu-db から移した。
     // ローカルの DB もこの database_id で決まる。移す前のローカルのデータは別のファイル(id "local")に残る。
