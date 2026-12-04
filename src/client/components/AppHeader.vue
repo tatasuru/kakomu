@@ -25,6 +25,8 @@ const props = defineProps<{
   title: string;
   /** 戻るボタン。href があればリンク、無ければ onClick を呼ぶボタン(同じページの中で戻るとき)。 */
   back?: { href: Href; label: string } | { label: string; onClick: () => void };
+  /** PC で、aside を右端ではなく見出しのすぐ右に置く(リストの「頼む！」)。窓の幅によらず、見出しとの位置を保つ。 */
+  asideBesideTitle?: boolean;
 }>();
 
 // 帯の色と、帯の上の文字の色(screen-rules §0.4)。pink の上の白は英字の大見出しだけ。
@@ -267,6 +269,7 @@ const rootStyle = computed(() =>
         v-if="$slots.aside"
         data-collapse="slot"
         :inert="faded"
+        :class="asideBesideTitle && 'lg:mr-auto lg:ml-6'"
         class="pointer-events-auto shrink-0 will-change-opacity"
       >
         <slot name="aside" />

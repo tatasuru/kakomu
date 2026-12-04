@@ -306,6 +306,7 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
     :band="selecting ? 'ink' : 'pink'"
     :band-title="selecting ? 'REQUEST' : 'LIST'"
     :title="selecting ? '頼む品目をえらぶ' : '買い物リスト'"
+    :aside-beside-title="!selecting"
   >
     <div class="lg:hidden">
       <Transition
@@ -325,7 +326,7 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
         <GroupSwitcher v-else :group-id="params.groupId" variant="band" />
       </Transition>
     </div>
-    <!-- 「頼む！」は帯の右下に、帯の端からはみ出して置く。スマホは行の長押しでも頼むモードに入れる。
+    <!-- 「頼む！」は帯の右下(PC は見出しのすぐ右)に、帯の端からはみ出して置く。スマホは行の長押しでも頼むモードに入れる。
          モードの間の操作は、スマホは上(グループの切り替えの場所)に、PC はここに出す。 -->
     <template #aside>
       <RequestBandActions
