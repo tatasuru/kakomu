@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from "vue";
 import { sendTestPush, usePush } from "../push";
+import { showErrorToast, showToast } from "../toast";
 import AppButton from "./AppButton.vue";
 
 // この端末の通知(docs/specs/web-push.md の「通知の設定の画面」)。依頼の通知はここでオンにした端末に届く。
@@ -15,21 +16,35 @@ const message = ref("");
 
 onMounted(refresh);
 
-/** task は終わったときに出す文言を返す。 */
-async function run(task: () => Promise<string>) {
+/**
+ * オン・オフは、終わったらトーストで知らせる(screen-rules §4)。
+ * 試しの送信の結果は、届かないときの手順まで書いた長い文なので、3秒で消えるトーストにせず画面に残す。
+ */
+async function run(task: () => Promise<string | void>) {
   working.value = true;
   message.value = "";
   try {
-    message.value = await task();
+    const result = await task();
+    if (result) {
+      message.value = result;
+    }
   } catch {
-    message.value = "うまくいきませんでした。もう一度お試しください。";
+    showErrorToast("うまくいきませんでした。もう一度お試しください。");
   } finally {
     working.value = false;
   }
 }
 
-const turnOn = () => run(async () => (await enable(), "通知をオンにしました。"));
-const turnOff = () => run(async () => (await disable(), "通知をオフにしました。"));
+const turnOn = () =>
+  run(async () => {
+    await enable();
+    showToast("通知をオンにしました");
+  });
+const turnOff = () =>
+  run(async () => {
+    await disable();
+    showToast("通知をオフにしました");
+  });
 // 止めるのはこの画面だけ(サーバーでは数えない)。送り先は自分の端末だけなので、ほかの人には届かない。
 const test = () =>
   run(async () => {
