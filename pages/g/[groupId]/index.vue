@@ -22,6 +22,7 @@ import ItemComposer from "../../../src/client/list/ItemComposer.vue";
 import ItemActions from "../../../src/client/list/ItemActions.vue";
 import ItemEditor from "../../../src/client/list/ItemEditor.vue";
 import ItemMenu from "../../../src/client/list/ItemMenu.vue";
+import RequestBandActions from "../../../src/client/list/RequestBandActions.vue";
 import RequestBanner from "../../../src/client/list/RequestBanner.vue";
 import RequestSheet from "../../../src/client/list/RequestSheet.vue";
 import { useRequests } from "../../../src/client/list/useRequests";
@@ -300,31 +301,41 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
 
 <!-- B1 / D1。スマホは入力欄をタブのすぐ上に固定し、PC はタブの横に置く。 -->
 <template>
-  <AppHeader band="pink" band-title="LIST" title="買い物リスト">
-    <div class="flex flex-wrap items-center gap-2 lg:hidden">
-      <GroupSwitcher :group-id="params.groupId" variant="band" />
-      <!-- 頼む品目を選ぶ状態に入る。グループの切り替えと同じ白いピルにする。スマホは行の長押しでも入れる。 -->
-      <button
-        v-if="canStartRequest"
-        type="button"
-        aria-label="品目を選んで頼む"
-        class="inline-flex min-h-touch items-center gap-2 rounded-pill bg-surface px-4 text-title text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-        @click="requests.startSelecting()"
+  <!-- 頼むモードの間は帯を黒にし、見出しも替えて、いつものリストでないことを伝える。 -->
+  <AppHeader
+    :band="selecting ? 'ink' : 'pink'"
+    :band-title="selecting ? 'REQUEST' : 'LIST'"
+    :title="selecting ? '頼む品目をえらぶ' : '買い物リスト'"
+  >
+    <div class="lg:hidden">
+      <Transition
+        mode="out-in"
+        enter-active-class="transition duration-200 ease-out motion-reduce:transition-none"
+        enter-from-class="translate-y-2 opacity-0"
+        leave-active-class="transition duration-150 ease-in motion-reduce:transition-none"
+        leave-to-class="opacity-0"
       >
-        <AppIcon name="check" :size="16" />
-        頼む
-      </button>
+        <RequestBandActions
+          v-if="selecting"
+          show="mode"
+          :all-selected="requests.allSelected.value"
+          @cancel="requests.stopSelecting"
+          @toggle-all="requests.toggleAll"
+        />
+        <GroupSwitcher v-else :group-id="params.groupId" variant="band" />
+      </Transition>
     </div>
-    <!-- PC は帯にグループの切り替えが無いので、帯の右に同じ白いピルで置く。 -->
-    <template v-if="canStartRequest" #aside>
-      <button
-        type="button"
-        class="inline-flex min-h-touch items-center gap-2 rounded-pill bg-surface px-6 text-title text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink max-lg:hidden"
-        @click="requests.startSelecting()"
-      >
-        <AppIcon name="check" :size="16" />
-        選んで頼む
-      </button>
+    <!-- 「頼む！」は帯の右下に、帯の端からはみ出して置く。スマホは行の長押しでも頼むモードに入れる。
+         モードの間の操作は、スマホは上(グループの切り替えの場所)に、PC はここに出す。 -->
+    <template #aside>
+      <RequestBandActions
+        :show="canStartRequest ? 'start' : selecting ? 'mode' : 'none'"
+        :all-selected="requests.allSelected.value"
+        :class="selecting && 'max-lg:hidden'"
+        @start="requests.startSelecting()"
+        @cancel="requests.stopSelecting"
+        @toggle-all="requests.toggleAll"
+      />
     </template>
   </AppHeader>
 
@@ -361,27 +372,36 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
         class="lg:max-w-2xl"
         @add="add"
       />
-      <!-- 選ぶ状態の間は、入力欄の代わりに操作の帯を出す。 -->
-      <div v-if="selecting" class="flex min-h-input items-center gap-2 lg:max-w-2xl">
-        <p role="status" class="min-w-0 flex-1 text-title">
-          {{ requests.selectedIds.value.length }}品を選択中
-        </p>
-        <button
-          type="button"
-          class="min-h-touch rounded-pill border-control border-ink px-4 text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-          @click="requests.stopSelecting"
-        >
-          やめる
-        </button>
-        <button
-          type="button"
-          :disabled="requests.selectedIds.value.length === 0"
-          class="min-h-touch rounded-pill border-control border-ink bg-ink px-6 text-title text-ink-inverse focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:border-disabled disabled:bg-disabled disabled:text-ink-muted"
-          @click="requests.sheetOpen.value = true"
-        >
-          頼む
-        </button>
-      </div>
+      <!-- 頼むモードの間は、入力欄の代わりに選んだ数と「頼む」を出す。下からせり上がり、数は増えるたびにポンと弾む。 -->
+      <Transition
+        enter-active-class="transition-[opacity,translate] duration-300 ease-spring motion-reduce:transition-none"
+        enter-from-class="translate-y-4 opacity-0"
+      >
+        <div v-if="selecting" class="flex min-h-input items-center gap-3 lg:max-w-2xl">
+          <p role="status" class="flex min-w-0 flex-1 items-baseline gap-1 text-title">
+            <span
+              :key="requests.selectedIds.value.length"
+              class="inline-block text-numeral animate-pop motion-reduce:animate-none"
+            >
+              {{ requests.selectedIds.value.length }}
+            </span>
+            品を選択中
+          </p>
+          <button
+            type="button"
+            :disabled="requests.selectedIds.value.length === 0"
+            class="group inline-flex min-h-touch items-center gap-3 rounded-pill bg-ink py-2 pr-2 pl-6 text-title text-ink-inverse transition-[scale,background-color] duration-150 ease-spring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:scale-95 disabled:bg-disabled disabled:text-ink-muted motion-reduce:transition-none"
+            @click="requests.sheetOpen.value = true"
+          >
+            頼む
+            <span
+              class="inline-flex size-8 items-center justify-center rounded-full bg-surface text-ink transition-transform duration-200 ease-spring group-enabled:group-hover:translate-x-0.5 motion-reduce:transition-none"
+            >
+              <AppIcon name="arrow-right" :size="16" />
+            </span>
+          </button>
+        </div>
+      </Transition>
     </div>
 
     <!-- PC は売り場のカードを横に並べる。スマホでは囲みを無いものとして扱う。
@@ -432,16 +452,6 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
               <span class="font-display text-title text-ink-muted max-lg:hidden lg:ml-auto">
                 {{ group.items.length }}
               </span>
-              <button
-                v-if="selecting"
-                type="button"
-                :aria-pressed="group.items.every((item) => requests.selected.has(item.id))"
-                :aria-label="`${group.name}の品目をぜんぶ選ぶ`"
-                class="flex min-h-touch items-center text-title underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-                @click="requests.toggleAll(group.items.map((item) => item.id))"
-              >
-                ぜんぶ選ぶ
-              </button>
             </div>
             <!-- 入ってくる行はふわっと出す。別の売り場から動いてきた行も、ここに現れるので同じ動きになる。
                duration は ! を付ける。行そのものが地の色の 500ms の transition を持っていて(ToBuyRow)、

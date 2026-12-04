@@ -72,19 +72,24 @@ function onClick() {
       @pointercancel="press.onPointercancel"
       @contextmenu="press.onContextmenu"
     >
+      <!-- 印は1つの要素にして、頼むモードに入ると丸から四角へ形を変える。チェックはポンと出す。 -->
       <span
-        v-if="selecting"
-        :class="selected ? 'bg-ink text-ink-inverse' : 'bg-surface'"
-        class="inline-flex size-6 shrink-0 items-center justify-center rounded-thumb border-control border-ink"
+        :class="[
+          selecting ? 'rounded-thumb' : 'rounded-full',
+          selecting && selected
+            ? 'border-ink bg-ink text-ink-inverse'
+            : checked && !selecting
+              ? 'border-turquoise bg-turquoise text-ink'
+              : 'border-ink bg-surface text-ink',
+        ]"
+        class="inline-flex size-6 shrink-0 items-center justify-center border-control transition-[border-radius,background-color,border-color] duration-200 motion-reduce:transition-none"
       >
-        <AppIcon v-if="selected" name="check" :size="16" />
-      </span>
-      <span
-        v-else
-        :class="checked ? 'border-turquoise bg-turquoise' : 'border-ink bg-surface'"
-        class="inline-flex size-6 shrink-0 items-center justify-center rounded-full border-control text-ink"
-      >
-        <AppIcon v-if="checked" name="check" :size="16" />
+        <AppIcon
+          v-if="selecting ? selected : checked"
+          name="check"
+          :size="16"
+          class="animate-pop motion-reduce:animate-none"
+        />
       </span>
       <span class="flex min-w-0 flex-1 flex-col">
         <span

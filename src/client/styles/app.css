@@ -68,6 +68,38 @@
   --radius-card: 15px;
   --radius-sheet: 20px;
   --radius-pill: 980px;
+
+  /* 弾む動き。行きすぎて戻る曲線で、押せるもの・数が「ポン」と出る(依頼の「頼む！」のスターバースト、選んだ数)。 */
+  --ease-spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+  --animate-pop: pop 320ms var(--ease-spring);
+  /* 「頼む！」のスターバーストを、ときどき小さく揺らして目を引く。5秒のうち初めの1秒だけ動く。 */
+  --animate-nudge: nudge 5s ease-in-out 1.2s infinite;
+}
+
+@keyframes pop {
+  0% {
+    scale: 0.6;
+  }
+  100% {
+    scale: 1;
+  }
+}
+
+@keyframes nudge {
+  0%,
+  20%,
+  100% {
+    rotate: 0deg;
+  }
+  5% {
+    rotate: 8deg;
+  }
+  10% {
+    rotate: -5deg;
+  }
+  15% {
+    rotate: 3deg;
+  }
 }
 
 /* 英字の文字スタイル。--text-* は書体を持てないので @utility にする。 */
