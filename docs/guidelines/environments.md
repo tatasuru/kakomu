@@ -1,6 +1,6 @@
 # 環境とデプロイ
 
-作成日: 2026-12-03 / 更新日: 2026-12-03(P3-1 で AI の環境変数と上限の値を足した)
+作成日: 2026-12-03 / 更新日: 2026-12-04(本番のドメインを kakomu.app にした)
 
 ## 環境
 
@@ -10,7 +10,10 @@
 | prd | `main` への push で GitHub Actions が `void deploy --platform cloudflare` | Cloudflare の D1 | Resend | Claude API |
 
 - stg は作らない。個人開発で、無料枠の中で動かすため。本番に出す前の確認は local で行う。
-- 本番のドメインは、Resend で任意の宛先に送るために独自ドメインが要る見込み(技術スタックのドキュメント)。取るまでは `workers.dev` で動かし、メールは Resend のテスト用の送信元(自分の宛先にだけ届く)で確かめる。
+- 本番のドメインは `kakomu.app`(2026-12-04 に Cloudflare Registrar で取得。更新は年 $14.20)。Worker への割り当ては `void.config.ts` の `routes` に書き、デプロイのたびに Cloudflare に反映される。DNS と証明書は Cloudflare が作る。
+- デプロイに使う API トークン(GitHub の `CLOUDFLARE_API_TOKEN`)には、`kakomu.app` のゾーンの Workers Routes Write が要る(`node_modules/void/docs/integrations/cloudflare.md`)。
+- `workers.dev` の URL も残している。ホーム画面に置いた人が `kakomu.app` に移ったら止める。ログインのセッションと Web Push の購読はオリジンごとなので、移った人はログインと通知のオンをやり直す。
+- ログインの baseURL と trustedOrigins は、Void がリクエストのオリジンから決める(`node_modules/void/dist/better-auth-shared-*.mjs`)。ドメインを変えても `auth.ts` は直さなくてよい。
 
 ## 環境変数
 
@@ -21,7 +24,7 @@
 | `AUTH_GOOGLE_CLIENT_ID` / `AUTH_GOOGLE_CLIENT_SECRET` | Google でログイン | ○ |
 | `BETTER_AUTH_SECRET` | セッションの署名。本番は Void がデプロイ時に作る | ○ |
 | `RESEND_API_KEY` | ログインのコードの送信。`log` のときは使わない | ○ |
-| `EMAIL_FROM` | 送信元(例: `KAKOMU <noreply@<ドメイン>>`)。`log` のときは使わない | |
+| `EMAIL_FROM` | 送信元(例: `KAKOMU <noreply@mail.kakomu.app>`)。`log` のときは使わない | |
 | `EMAIL_MODE` | `log`(ローカル)/ `resend`。本番では `resend` 以外を受け付けない([mvp-design §4.1](../specs/mvp-design.md#41-ログインf-1)) | |
 | `ANTHROPIC_API_KEY` | Claude API。任意で、無ければ AI を呼ばない | ○ |
 | `AI_APP_MONTHLY_LIMIT_DISH` | アプリ全体の月の「料理から」の上限([mvp-design §8.4](../specs/mvp-design.md#84-上限))。既定は0(呼ばない)。P3-2 で使う | |
@@ -67,8 +70,8 @@
 
 | サービス | すること |
 |---|---|
-| Google Cloud | OAuth クライアントをつくる。承認済みのリダイレクト URI に `http://localhost:5173/api/auth/callback/google` と本番の `https://<ドメイン>/api/auth/callback/google` |
-| Resend | API キーをつくる。独自ドメインを取ったら、ドメインを登録して DNS を設定する |
+| Google Cloud | OAuth クライアントをつくる。承認済みのリダイレクト URI に `http://localhost:5173/api/auth/callback/google` と本番の `https://kakomu.app/api/auth/callback/google` |
+| Resend | API キーをつくる。送信用のサブドメイン(例: `mail.kakomu.app`)を登録し、指示された DNS レコードを Cloudflare に足す。通ったら `EMAIL_FROM` をそのドメインの宛先にする |
 | Anthropic | API キーをつくる。月の上限(コンソールの Spend limit)を設定する |
 | Cloudflare | `CLOUDFLARE_API_TOKEN` を GitHub の Secrets に入れる(済み) |
 
