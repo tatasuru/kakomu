@@ -118,10 +118,14 @@ export const itemTable = sqliteTable(
     purchasedAt: integer("purchased_at"),
     deletedAt: integer("deleted_at"),
     updatedAt: integer("updated_at").notNull(),
+    // 最後に頼まれた依頼(docs/specs/web-push.md)。列を足す migration(ALTER TABLE ADD)には on delete set null が
+    // 入らないので、依頼を消すときは必ず先に null にする(purgeOld・deleteGroup)。
+    requestId: text("request_id").references(() => itemRequestTable.id, { onDelete: "set null" }),
   },
   (table) => [
     index("item_group_id_status_deleted_at_idx").on(table.groupId, table.status, table.deletedAt),
     index("item_group_id_purchased_at_idx").on(table.groupId, table.purchasedAt),
+    index("item_request_id_idx").on(table.requestId),
     index("item_group_id_name_key_unit_status_idx").on(
       table.groupId,
       table.nameKey,
@@ -239,4 +243,28 @@ export const pushSubscriptionTable = sqliteTable(
     uniqueIndex("push_subscription_endpoint_idx").on(table.endpoint),
     index("push_subscription_user_id_idx").on(table.userId),
   ],
+);
+
+/**
+ * 「これ買ってきて」の依頼(docs/specs/web-push.md)。依頼1回で1行。品目は item.request_id で指す。
+ * 30日を過ぎた行は purgeOld が消す。グループを消すときは deleteGroup が消す。
+ */
+export const itemRequestTable = sqliteTable(
+  "item_request",
+  {
+    id: text("id").primaryKey(),
+    groupId: groupIdColumn(),
+    fromUserId: text("from_user_id").references(() => userTable.id, { onDelete: "set null" }),
+    // null は「みんな」。
+    toUserId: text("to_user_id").references(() => userTable.id, { onDelete: "set null" }),
+    message: text("message"),
+    itemCount: integer("item_count").notNull(),
+    acceptedBy: text("accepted_by").references(() => userTable.id, { onDelete: "set null" }),
+    acceptedAt: integer("accepted_at"),
+    // 全部買われた(または頼んだ品目が全部消された)時刻。「全部買いました」を送った印も兼ねる。
+    doneAt: integer("done_at"),
+    thankedAt: integer("thanked_at"),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [index("item_request_group_id_created_at_idx").on(table.groupId, table.createdAt)],
 );

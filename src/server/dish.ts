@@ -245,7 +245,7 @@ function bulkStatements({
     // 列の並びは item 表の定義の順。
     db.insert(itemTable).select(sql`
       select r.id, o.id, r.name, r.name_key, r.quantity, r.unit, r.store_id, 'to_buy', ${dishName},
-        r.assigned_by, ${userId}, ${now}, null, null, null, ${now}
+        r.assigned_by, ${userId}, ${now}, null, null, null, ${now}, null
       from ${r} join organization o on o.id = ${groupId}
       where ${firstSame} is null`),
     db.insert(itemAddTable).select(sql`

@@ -17,11 +17,13 @@ export function parseGroupTopic(topic: string): { groupId: string; liveEpoch: nu
  * トピックに流す内容(設計 §7.2)。
  * - items: 変わった品目の行そのもの。消したなら deleted_at 入りの行。clientId は操作した画面の id で、その画面は自分の通知を無視する。
  * - stores: 売り場が変わった。受けた画面は読み直す。
+ * - requests: 依頼が増えた・引き受けられた・全部買われた。受けた画面は読み直す(docs/specs/web-push.md)。
  * - members: メンバーが外れた・抜けた。古いトピックに新しい liveEpoch を流し、残るメンバーの画面は購読し直す。
  */
 export type LiveEvent =
   | { type: "items"; items: Array<Item>; clientId: string | null }
   | { type: "stores" }
+  | { type: "requests" }
   | { type: "members"; liveEpoch: number };
 
 /** 画面が品目の API に付ける、画面(タブ)ごとの id の見出し。 */

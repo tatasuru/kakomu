@@ -1,10 +1,9 @@
 import { organizationTable } from "@auth-schema";
-import { storeTable } from "@schema";
+import { itemMemoryTable, itemTable, storeTable } from "@schema";
 import { and, asc, db, eq, inArray, sql } from "void/db";
 import type { SaveStoresRequest } from "../shared/schemas";
 import { MAX_STORES, storeKindOfName } from "../shared/stores";
 import type { StoreKind } from "../shared/stores";
-import { detachStores } from "./items";
 import { groupLiveEpoch, publishToGroup } from "./live";
 
 /** kind は辞書の振り分け(設計 §6.3)とリストの英字の見出しに使う。種類の無い売り場は null。 */
@@ -193,3 +192,20 @@ export const SAVE_STORES_ERRORS = {
       "表示するお店がなくなります。ほかの人がお店を変えました。画面を読み込み直してください。",
   },
 } as const satisfies Record<SaveStoresError, { status: 404 | 409; message: string }>;
+
+/**
+ * 売り場を消す batch に入れる2つの文。消す売り場の品目と覚えた品目を「その他」(store_id = null)にする。
+ * 売り場の行を消す文より前に置く。外部キーの set null に頼らない(database-rules)。
+ */
+export function detachStores(groupId: string, storeIds: Array<string>, now: number) {
+  return [
+    db
+      .update(itemTable)
+      .set({ storeId: null, updatedAt: now })
+      .where(and(eq(itemTable.groupId, groupId), inArray(itemTable.storeId, storeIds))),
+    db
+      .update(itemMemoryTable)
+      .set({ storeId: null })
+      .where(and(eq(itemMemoryTable.groupId, groupId), inArray(itemMemoryTable.storeId, storeIds))),
+  ] as const;
+}

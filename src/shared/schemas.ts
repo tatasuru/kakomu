@@ -196,3 +196,31 @@ export const pushSubscriptionSchema = z
 
 /** DELETE /api/push/subscription の body。 */
 export const pushUnsubscribeSchema = z.object({ endpoint: z.url().max(2048) }).strict();
+
+/** 依頼に添える一言の上限(docs/specs/web-push.md)。 */
+export const REQUEST_MESSAGE_MAX = 20;
+/** 1回で頼める品目の数の上限。 */
+export const REQUEST_ITEMS_MAX = 50;
+
+/**
+ * POST /api/g/:groupId/requests の body。to は頼む相手の user id で、null は「みんな」。
+ * 一言は前後の空白を取り、空なら付けない。
+ */
+export const createRequestSchema = z
+  .object({
+    itemIds: z
+      .array(z.uuid())
+      .min(1)
+      .max(REQUEST_ITEMS_MAX)
+      .refine((ids) => new Set(ids).size === ids.length),
+    to: z.string().min(1).max(64).nullable(),
+    message: z
+      .string()
+      .trim()
+      .max(REQUEST_MESSAGE_MAX)
+      .optional()
+      .transform((text) => text || undefined),
+  })
+  .strict();
+
+export type CreateRequest = z.infer<typeof createRequestSchema>;

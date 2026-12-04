@@ -2,6 +2,7 @@ import {
   dishCacheTable,
   emailQuotaTable,
   itemAddTable,
+  itemRequestTable,
   itemTable,
   joinAttemptTable,
   loginCodeSendTable,
@@ -28,12 +29,19 @@ export async function purgeOld(now: number) {
     .select({ id: itemTable.id })
     .from(itemTable)
     .where(and(isNotNull(itemTable.deletedAt), lt(itemTable.deletedAt, itemCutoff)));
+  const oldRequests = db
+    .select({ id: itemRequestTable.id })
+    .from(itemRequestTable)
+    .where(lt(itemRequestTable.createdAt, itemCutoff));
   await db.batch([
     db.delete(itemAddTable).where(inArray(itemAddTable.itemId, deletedItems)),
     db
       .delete(itemTable)
       .where(and(isNotNull(itemTable.deletedAt), lt(itemTable.deletedAt, itemCutoff))),
     db.delete(itemAddTable).where(lt(itemAddTable.createdAt, itemCutoff)),
+    // 依頼は30日で消す。品目が依頼を指すので、先に外してから消す(外部キーの順)。購入済みの品目は残る。
+    db.update(itemTable).set({ requestId: null }).where(inArray(itemTable.requestId, oldRequests)),
+    db.delete(itemRequestTable).where(lt(itemRequestTable.createdAt, itemCutoff)),
     db.delete(joinAttemptTable).where(lt(joinAttemptTable.at, attemptCutoff)),
     db.delete(loginCodeSendTable).where(lt(loginCodeSendTable.createdAt, attemptCutoff)),
     db.delete(emailQuotaTable).where(lt(emailQuotaTable.day, jstDay(now))),
