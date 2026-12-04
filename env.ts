@@ -17,4 +17,10 @@ export default defineEnv({
   // DISH(料理から)は P3-2 で使う。先に宣言して、void secret put で2つとも入れられるようにしておく。
   AI_APP_MONTHLY_LIMIT_CLASSIFY: number().default(0),
   AI_APP_MONTHLY_LIMIT_DISH: number().default(0),
+  // Web Push(試作。docs/specs/web-push.md)。3つとも無ければ通知の機能を出さない。鍵は npx web-push generate-vapid-keys で作る。
+  // 公開鍵は秘密ではないが、秘密鍵と組で入れ替えるので、同じく void secret で置く(画面には API から渡す)。
+  VAPID_PUBLIC_KEY: string().optional(),
+  VAPID_PRIVATE_KEY: string().optional(),
+  // 配達サーバーが困ったときの連絡先。mailto: か https: の URL。
+  VAPID_SUBJECT: string().optional(),
 });

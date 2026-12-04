@@ -218,3 +218,25 @@ export const dishCacheTable = sqliteTable("dish_cache", {
   result: text("result").notNull(),
   createdAt: integer("created_at").notNull(),
 });
+
+/**
+ * Web Push の宛先(試作。docs/specs/web-push.md)。端末(ブラウザ)ごとに1行。グループにはぶら下げない。
+ * endpoint は配達サーバー(Google・Apple など)の URL で、端末ごとに一意。送って 404・410 が返ったら消す。
+ */
+export const pushSubscriptionTable = sqliteTable(
+  "push_subscription",
+  {
+    id: text("id").primaryKey(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    endpoint: text("endpoint").notNull(),
+    p256dh: text("p256dh").notNull(),
+    auth: text("auth").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [
+    uniqueIndex("push_subscription_endpoint_idx").on(table.endpoint),
+    index("push_subscription_user_id_idx").on(table.userId),
+  ],
+);

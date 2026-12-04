@@ -4,6 +4,7 @@ import {
   createGroupRequestSchema,
   displayNameSchema,
   joinRequestSchema,
+  pushSubscriptionSchema,
   saveStoresRequestSchema,
   updateItemRequestSchema,
 } from "./schemas";
@@ -155,5 +156,28 @@ describe("updateItemRequestSchema", () => {
     ["名前の変更", { name: "牛乳" }],
   ])("%s は断る", (_, body) => {
     expect(updateItemRequestSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe("pushSubscriptionSchema", () => {
+  const valid = {
+    endpoint: "https://fcm.googleapis.com/fcm/send/abc",
+    expirationTime: null,
+    keys: { p256dh: "BNn5-_x", auth: "tBHI" },
+  };
+
+  test("ブラウザの toJSON() の形を受け取り、使わない項目は落とす", () => {
+    expect(pushSubscriptionSchema.parse(valid)).toEqual({
+      endpoint: valid.endpoint,
+      keys: valid.keys,
+    });
+  });
+
+  test.each([
+    ["http の endpoint", { ...valid, endpoint: "http://push.example/abc" }],
+    ["base64url でない鍵", { ...valid, keys: { ...valid.keys, auth: "a+b/" } }],
+    ["鍵が無い", { endpoint: valid.endpoint }],
+  ])("%s は断る", (_label, body) => {
+    expect(pushSubscriptionSchema.safeParse(body).success).toBe(false);
   });
 });

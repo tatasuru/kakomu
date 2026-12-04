@@ -150,3 +150,28 @@ export const updateItemRequestSchema = z.union([
 ]);
 
 export type UpdateItemRequest = z.infer<typeof updateItemRequestSchema>;
+
+/**
+ * PUT /api/push/subscription の body。ブラウザの PushSubscription.toJSON() の形から、使う項目だけ受け取る。
+ * endpoint は配達サーバーの https の URL。鍵は base64url。
+ */
+export const pushSubscriptionSchema = z
+  .object({
+    endpoint: z.url({ protocol: /^https$/ }).max(2048),
+    keys: z
+      .object({
+        p256dh: z
+          .string()
+          .regex(/^[A-Za-z0-9_-]+$/)
+          .max(256),
+        auth: z
+          .string()
+          .regex(/^[A-Za-z0-9_-]+$/)
+          .max(64),
+      })
+      .strip(),
+  })
+  .strip();
+
+/** DELETE /api/push/subscription の body。 */
+export const pushUnsubscribeSchema = z.object({ endpoint: z.url().max(2048) }).strict();
