@@ -7,6 +7,7 @@ import AppBottomSheet from "../../../src/client/components/AppBottomSheet.vue";
 import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
 import NavIcon from "../../../src/client/components/NavIcon.vue";
+import PushSettings from "../../../src/client/components/PushSettings.vue";
 import AppIcon from "../../../src/client/components/AppIcon.vue";
 import { TEXT_FIELD_CLASS } from "../../../src/client/formStyles";
 import { reportGroupError } from "../../../src/client/groupErrors";
@@ -318,6 +319,8 @@ async function rename() {
           </p>
         </form>
       </section>
+
+      <PushSettings />
 
       <section aria-labelledby="roles-title" class="flex flex-col gap-3">
         <div class="flex flex-col items-center">

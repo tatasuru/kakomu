@@ -150,3 +150,49 @@ export const updateItemRequestSchema = z.union([
 ]);
 
 export type UpdateItemRequest = z.infer<typeof updateItemRequestSchema>;
+
+/**
+ * Web Push の配達サーバーのホスト(Chrome・Android は FCM、Firefox は Mozilla、Safari は Apple、Edge は Windows)。
+ * サーバーは宛先の URL に POST するので、ほかのホストを受け取ると、Worker を任意の URL への中継に使われる。
+ * ここに無いブラウザは通知をオンにできない。
+ */
+const PUSH_HOSTS = new Set(["fcm.googleapis.com", "updates.push.services.mozilla.com"]);
+const PUSH_HOST_SUFFIXES = [".push.apple.com", ".notify.windows.com"];
+
+/** 宛先の URL が、知っている配達サーバーの https か。保存の前と、送る前の両方で確かめる。 */
+export function isPushEndpoint(endpoint: string): boolean {
+  const url = URL.parse(endpoint);
+  if (!url || url.protocol !== "https:" || url.port !== "" || url.username || url.password) {
+    return false;
+  }
+  const host = url.hostname.toLowerCase();
+  return PUSH_HOSTS.has(host) || PUSH_HOST_SUFFIXES.some((suffix) => host.endsWith(suffix));
+}
+
+/**
+ * PUT /api/push/subscription の body。ブラウザの PushSubscription.toJSON() の形から、使う項目だけ受け取る。
+ * endpoint は配達サーバーの https の URL。鍵は base64url。
+ */
+export const pushSubscriptionSchema = z
+  .object({
+    endpoint: z
+      .url({ protocol: /^https$/ })
+      .max(2048)
+      .refine(isPushEndpoint),
+    keys: z
+      .object({
+        p256dh: z
+          .string()
+          .regex(/^[A-Za-z0-9_-]+$/)
+          .max(256),
+        auth: z
+          .string()
+          .regex(/^[A-Za-z0-9_-]+$/)
+          .max(64),
+      })
+      .strip(),
+  })
+  .strip();
+
+/** DELETE /api/push/subscription の body。 */
+export const pushUnsubscribeSchema = z.object({ endpoint: z.url().max(2048) }).strict();

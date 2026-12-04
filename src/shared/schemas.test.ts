@@ -3,7 +3,9 @@ import {
   addItemRequestSchema,
   createGroupRequestSchema,
   displayNameSchema,
+  isPushEndpoint,
   joinRequestSchema,
+  pushSubscriptionSchema,
   saveStoresRequestSchema,
   updateItemRequestSchema,
 } from "./schemas";
@@ -155,5 +157,52 @@ describe("updateItemRequestSchema", () => {
     ["名前の変更", { name: "牛乳" }],
   ])("%s は断る", (_, body) => {
     expect(updateItemRequestSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe("pushSubscriptionSchema", () => {
+  const valid = {
+    endpoint: "https://fcm.googleapis.com/fcm/send/abc",
+    expirationTime: null,
+    keys: { p256dh: "BNn5-_x", auth: "tBHI" },
+  };
+
+  test("ブラウザの toJSON() の形を受け取り、使わない項目は落とす", () => {
+    expect(pushSubscriptionSchema.parse(valid)).toEqual({
+      endpoint: valid.endpoint,
+      keys: valid.keys,
+    });
+  });
+
+  test.each([
+    ["http の endpoint", { ...valid, endpoint: "http://push.example/abc" }],
+    ["base64url でない鍵", { ...valid, keys: { ...valid.keys, auth: "a+b/" } }],
+    ["鍵が無い", { endpoint: valid.endpoint }],
+    ["配達サーバーでないホスト", { ...valid, endpoint: "https://evil.example/push" }],
+  ])("%s は断る", (_label, body) => {
+    expect(pushSubscriptionSchema.safeParse(body).success).toBe(false);
+  });
+});
+
+describe("isPushEndpoint", () => {
+  test.each([
+    "https://fcm.googleapis.com/fcm/send/abc",
+    "https://updates.push.services.mozilla.com/wpush/v2/abc",
+    "https://web.push.apple.com/abc",
+    "https://wns2-par02p.notify.windows.com/w/?token=abc",
+  ])("%s は通す", (endpoint) => {
+    expect(isPushEndpoint(endpoint)).toBe(true);
+  });
+
+  test.each([
+    "http://fcm.googleapis.com/fcm/send/abc",
+    "https://fcm.googleapis.com.evil.example/abc",
+    "https://evilpush.apple.com.example/abc",
+    "https://fcm.googleapis.com:8443/abc",
+    "https://user@fcm.googleapis.com/abc",
+    "https://localhost/abc",
+    "not a url",
+  ])("%s は断る", (endpoint) => {
+    expect(isPushEndpoint(endpoint)).toBe(false);
   });
 });
