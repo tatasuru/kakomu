@@ -6,6 +6,7 @@ import { routeUrl } from "void/routes";
 import { computed, ref } from "vue";
 import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
+import DangoAvatar from "../../../src/client/components/DangoAvatar.vue";
 import { reportGroupError } from "../../../src/client/groupErrors";
 import { showErrorToast, showToast } from "../../../src/client/toast";
 import { formatInviteCode } from "../../../src/shared/inviteCode";
@@ -159,6 +160,7 @@ async function reissue() {
             :key="index"
             class="flex min-h-row items-center gap-3 border-line not-last:border-b"
           >
+            <DangoAvatar :avatar="member.avatar" />
             <span class="flex-1 text-item">
               {{ member.displayName ?? "(名前なし)" }}{{ member.isMe ? "(あなた)" : "" }}
             </span>

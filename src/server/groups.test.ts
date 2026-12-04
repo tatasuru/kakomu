@@ -8,7 +8,7 @@ import {
   storeTable,
 } from "@schema";
 import { APIError } from "better-auth/api";
-import { asc, db, eq } from "void/db";
+import { and, asc, db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { createGroup, deleteGroup, homeGroupId, myGroups } from "./groups";
 import { currentInvite } from "./invites";
@@ -56,7 +56,12 @@ describe("createGroup", () => {
 
     expect(result).toEqual({ ok: true, groupId: "new-1" });
     const [member] = await db.select().from(memberTable);
-    expect(member).toMatchObject({ organizationId: "new-1", role: "owner", displayName: "たつ" });
+    expect(member).toMatchObject({
+      organizationId: "new-1",
+      role: "owner",
+      displayName: "たつ",
+      avatar: "pink",
+    });
     const stores = await db
       .select()
       .from(storeTable)
@@ -152,18 +157,33 @@ describe("deleteGroup", () => {
   });
 });
 
+const setAvatar = (groupId: string, userId: string, avatar: string) =>
+  db
+    .update(memberTable)
+    .set({ avatar })
+    .where(and(eq(memberTable.organizationId, groupId), eq(memberTable.userId, userId)));
+
 describe("myGroups", () => {
-  it("入った順に、役割と人数を返す。ほかの人だけのグループは出さない", async () => {
+  it("入った順に、役割とメンバーのアバターを返す。ほかの人だけのグループは出さない", async () => {
     await insertUser("third");
     await insertGroup("mine", "tatsu", new Date(NOW));
     await insertGroup("theirs", "other", new Date(NOW));
     await insertMember("theirs", "tatsu", "member", new Date(NOW + 1000));
     await insertMember("theirs", "third", "member", new Date(NOW + 2000));
     await insertGroup("others-only", "other");
+    await setAvatar("theirs", "other", "sky");
+    await setAvatar("theirs", "tatsu", "matcha");
 
+    // avatar が空の行(列を足す前に入った人)は、最初のアバターとして返す。
     expect(await myGroups("tatsu")).toEqual([
-      { id: "mine", name: "mine", role: "owner", memberCount: 1 },
-      { id: "theirs", name: "theirs", role: "member", memberCount: 3 },
+      { id: "mine", name: "mine", role: "owner", myAvatar: "pink", avatars: ["pink"] },
+      {
+        id: "theirs",
+        name: "theirs",
+        role: "member",
+        myAvatar: "matcha",
+        avatars: ["sky", "matcha", "pink"],
+      },
     ]);
   });
 });

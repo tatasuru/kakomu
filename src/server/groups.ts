@@ -11,6 +11,8 @@ import {
 } from "@schema";
 import { APIError } from "better-auth/api";
 import { and, asc, count, db, desc, eq, sql } from "void/db";
+import { FIRST_AVATAR, toAvatar } from "../shared/avatars";
+import type { Avatar } from "../shared/avatars";
 import { MAX_GROUPS_PER_USER } from "../shared/myGroups";
 import type { MyGroup } from "../shared/myGroups";
 import { STORE_KIND_NAMES, STORE_KINDS } from "../shared/stores";
@@ -41,7 +43,7 @@ export const GROUP_LIMIT_MESSAGE = `グループは1人${MAX_GROUPS_PER_USER}つ
 
 /**
  * グループをつくる(設計 §4.2)。Better Auth の createOrganization でグループとオーナーの行を入れ、
- * そのあと表示名と売り場の行を入れる。`input: false` の displayName は createOrganization では入らないので2段になる。
+ * そのあと表示名・アバターと売り場の行を入れる。`input: false` の displayName は createOrganization では入らないので2段になる。
  * 2段目が失敗したらグループを消す。D1 は対話的なトランザクションを使えないため。
  *
  * createOrganization は本番では `getAuth(c).api.createOrganization`。organizationLimit で3つまでを確かめ、
@@ -74,7 +76,7 @@ export async function createGroup(
     await db.batch([
       db
         .update(memberTable)
-        .set({ displayName: input.displayName })
+        .set({ displayName: input.displayName, avatar: FIRST_AVATAR })
         .where(and(eq(memberTable.organizationId, groupId), eq(memberTable.userId, input.userId))),
       db.insert(storeTable).values(
         kinds.map((kind, position) => ({
@@ -144,21 +146,41 @@ export async function deleteGroup(groupId: string): Promise<void> {
   ]);
 }
 
-/** その人が入っているグループを、入った順に返す。グループの切り替え(F-2.7)に出す。 */
-export function myGroups(userId: string): Promise<Array<MyGroup>> {
+/**
+ * その人が入っているグループを、入った順に返す。グループの切り替え(F-2.7)に出す。
+ * メンバーのアバターは、グループごとに入った順の JSON の配列にして1文で読む。
+ */
+export async function myGroups(userId: string): Promise<Array<MyGroup>> {
   const m = memberTable;
   const o = organizationTable;
-  return db
+  const rows = await db
     .select({
       id: o.id,
       name: o.name,
       role: sql<MyGroup["role"]>`${m.role}`,
-      memberCount: db.$count(m, eq(m.organizationId, o.id)),
+      myAvatar: m.avatar,
+      // 外側の member と分けるため、中の member を a と呼ぶ(void/db は alias を出していない)。
+      // 集約の並びを決まった順にするため、ORDER BY を持つ窓関数で集める(サブクエリの順は集約に引き継がれる保証が無い)。
+      avatars: sql<string>`(select json_group_array(a.avatar) over (
+          order by a.createdAt, a.id rows between unbounded preceding and unbounded following)
+        from ${m} as a where a.organizationId = ${o.id} limit 1)`,
     })
     .from(m)
     .innerJoin(o, eq(o.id, m.organizationId))
     .where(eq(m.userId, userId))
     .orderBy(asc(m.createdAt), asc(m.id));
+  return rows.map((row) => ({
+    ...row,
+    myAvatar: toAvatar(row.myAvatar),
+    avatars: parseAvatars(row.avatars),
+  }));
+}
+
+function parseAvatars(json: string): Array<Avatar> {
+  const values: unknown = JSON.parse(json);
+  return Array.isArray(values)
+    ? values.map((value) => toAvatar(typeof value === "string" ? value : null))
+    : [];
 }
 
 /** グループの名前と、メンバー(入った順)。メンバーかは呼ぶ側が requireMember で確かめておく。 */
@@ -170,6 +192,7 @@ export async function groupWithMembers(groupId: string): Promise<{
     displayName: string | null;
     role: string;
     createdAt: Date;
+    avatar: Avatar;
   }>;
 }> {
   const [group] = await db
@@ -186,11 +209,15 @@ export async function groupWithMembers(groupId: string): Promise<{
       displayName: memberTable.displayName,
       role: memberTable.role,
       createdAt: memberTable.createdAt,
+      avatar: memberTable.avatar,
     })
     .from(memberTable)
     .where(eq(memberTable.organizationId, groupId))
     .orderBy(asc(memberTable.createdAt), asc(memberTable.id));
-  return { name: group.name, members };
+  return {
+    name: group.name,
+    members: members.map((member) => ({ ...member, avatar: toAvatar(member.avatar) })),
+  };
 }
 
 /**

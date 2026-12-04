@@ -6,6 +6,7 @@ import { computed, ref, watch } from "vue";
 import AppBottomSheet from "../../../src/client/components/AppBottomSheet.vue";
 import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
+import DangoAvatar from "../../../src/client/components/DangoAvatar.vue";
 import NavIcon from "../../../src/client/components/NavIcon.vue";
 import PushSettings from "../../../src/client/components/PushSettings.vue";
 import AppIcon from "../../../src/client/components/AppIcon.vue";
@@ -202,7 +203,7 @@ async function rename() {
 </script>
 
 <!-- C4 / E4(F-2.8)。キャンバスの「箱」は、アプリの言葉にそろえて「グループ」と書く。
-     アバターの丸は置かない(色の決め方がまだ無い)。 -->
+     アバターはキャンバス「AVATARS」のメンバー一覧(32px)のとおり、行の頭に置く。 -->
 <template>
   <AppHeader
     band="navy"
@@ -224,6 +225,7 @@ async function rename() {
             :key="member.memberId"
             class="flex min-h-row items-center gap-3 border-line py-3 not-last:border-b"
           >
+            <DangoAvatar :avatar="member.avatar" />
             <span class="flex min-w-0 flex-1 flex-col">
               <span class="text-item break-words">
                 {{ nameOf(member) }}{{ member.isMe ? "(あなた)" : "" }}
