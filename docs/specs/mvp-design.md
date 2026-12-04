@@ -609,7 +609,10 @@ z.object({
 
 - 起動画像と `start_url` は、ホーム画面に置いたときに取り込まれる。今ホーム画面にある KAKOMU は、置き直すまでこれまでどおり開く。
 - `launch.html` には §10.1 の `frame-ancestors` が付かない(静的なファイルは loader を通らない)。押せるものが無いので、埋め込まれても困らない。
-- 白い画面がいっさい出なくなるわけではない。起動画像から最初の描画の間に白い画面が一瞬出る iOS の不具合が報告されている([WebKit Bug 311569](https://bugs.webkit.org/show_bug.cgi?id=311569))。
+- 起動画像から最初の描画までの間に、白い画面が一瞬出る iOS の不具合が報告されている([WebKit Bug 215479](https://bugs.webkit.org/show_bug.cgi?id=215479)、[WebKit Bug 311569](https://bugs.webkit.org/show_bug.cgi?id=311569))。2020 年から直っておらず、ページの背景色を先に指定しても消えなかったと報告されている。KAKOMU でも、地がクリーム色のときは画面全体が一瞬光って見えた(2026-12-04、本番の iPhone)。このため、起動の画面(起動画像と `launch.html`)だけ地を白にして目立たなくする。白い画面を消すのではない
+  - アイコンの画像はクリーム色の地を含むので、`scripts/generate-launch-screen.ts` が地と同じ色の画素を白に塗り替えてから使う
+  - 地の色は `src/shared/startupImages.ts` の `STARTUP_BACKGROUND`。manifest の `background_color` はクリーム色のまま。Android はそこから起動の画面を作り、この不具合も無いため
+  - `launch.html` からリストの画面に移るとき、地が白からクリーム色に変わる。中身も入れ替わるので目立たないと見ている
 - 次の段階は、`launch.html` を Service Worker でキャッシュして、ネットワークを待たずに出すこと(§10 の Service Worker を入れるとき)。
 
 ## 11. 次に回すもの
