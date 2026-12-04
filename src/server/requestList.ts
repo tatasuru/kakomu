@@ -79,21 +79,23 @@ async function usersWithPush(userIds: Array<string>): Promise<Set<string>> {
   return new Set(rows.map((row) => row.userId));
 }
 
+/** その依頼の品目のうち、userId 以外の人が買ったもの(消したものを除く)。 */
+export const boughtByOthers = (groupId: string, requestId: string, userId: string) =>
+  and(
+    eq(itemTable.groupId, groupId),
+    eq(itemTable.requestId, requestId),
+    eq(itemTable.status, "purchased"),
+    isNull(itemTable.deletedAt),
+    isNotNull(itemTable.purchasedBy),
+    ne(itemTable.purchasedBy, userId),
+  );
+
 /** その依頼の品目を最後に買った人(頼んだ人を除く)。いなければ null。 */
 export async function lastBuyer(groupId: string, requestId: string, fromUserId: string) {
   const [row] = await db
     .select({ buyer: itemTable.purchasedBy })
     .from(itemTable)
-    .where(
-      and(
-        eq(itemTable.groupId, groupId),
-        eq(itemTable.requestId, requestId),
-        eq(itemTable.status, "purchased"),
-        isNull(itemTable.deletedAt),
-        isNotNull(itemTable.purchasedBy),
-        ne(itemTable.purchasedBy, fromUserId),
-      ),
-    )
+    .where(boughtByOthers(groupId, requestId, fromUserId))
     .orderBy(desc(itemTable.purchasedAt))
     .limit(1);
   return row?.buyer ?? null;

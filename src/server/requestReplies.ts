@@ -11,6 +11,7 @@ import {
   requestItemNames,
   requestUrl,
 } from "./requestNotify";
+import { boughtByOthers } from "./requestList";
 import { requestOfGroup, requestResponse } from "./requests";
 import type { RequestResult } from "./requests";
 
@@ -123,16 +124,7 @@ async function thankBuyers(groupId: string, userId: string, requestId: string) {
   const buyers = await db
     .selectDistinct({ userId: itemTable.purchasedBy })
     .from(itemTable)
-    .where(
-      and(
-        eq(itemTable.groupId, groupId),
-        eq(itemTable.requestId, requestId),
-        eq(itemTable.status, "purchased"),
-        isNull(itemTable.deletedAt),
-        isNotNull(itemTable.purchasedBy),
-        ne(itemTable.purchasedBy, userId),
-      ),
-    )
+    .where(boughtByOthers(groupId, requestId, userId))
     .orderBy(asc(itemTable.purchasedBy));
   await notifyMembers(
     groupId,
