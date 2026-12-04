@@ -2,7 +2,7 @@
   "version": 1,
   "source": {
     "name": "kakomu",
-    "workers_dev": true,
+    "workers_dev": false,
     "preview_urls": true,
     "routes": [
       {
@@ -20,7 +20,7 @@
   },
   "resolved": {
     "name": "kakomu",
-    "workers_dev": true,
+    "workers_dev": false,
     "preview_urls": true,
     "routes": [
       {
@@ -39,5 +39,5 @@
     "account_id": "f929e35602bad2273bc2b9e30380eef2",
     "compatibility_date": "2026-02-24"
   },
-  "text": "{\n  \"name\": \"kakomu\",\n  \"workers_dev\": true,\n  \"preview_urls\": true,\n  \"routes\": [\n    {\n      \"pattern\": \"kakomu.app\",\n      \"custom_domain\": true\n    }\n  ],\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"kakomu-db-apac\",\n      \"database_id\": \"606e4822-cee6-444a-af3d-19932d4092e3\",\n      \"migrations_dir\": \"./db/migrations\"\n    }\n  ],\n  \"account_id\": \"f929e35602bad2273bc2b9e30380eef2\",\n  \"compatibility_date\": \"2026-02-24\"\n}\n"
+  "text": "{\n  \"name\": \"kakomu\",\n  \"workers_dev\": false,\n  \"preview_urls\": true,\n  \"routes\": [\n    {\n      \"pattern\": \"kakomu.app\",\n      \"custom_domain\": true\n    }\n  ],\n  \"d1_databases\": [\n    {\n      \"binding\": \"DB\",\n      \"database_name\": \"kakomu-db-apac\",\n      \"database_id\": \"606e4822-cee6-444a-af3d-19932d4092e3\",\n      \"migrations_dir\": \"./db/migrations\"\n    }\n  ],\n  \"account_id\": \"f929e35602bad2273bc2b9e30380eef2\",\n  \"compatibility_date\": \"2026-02-24\"\n}\n"
 }

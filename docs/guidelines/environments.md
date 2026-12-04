@@ -12,7 +12,7 @@
 - stg は作らない。個人開発で、無料枠の中で動かすため。本番に出す前の確認は local で行う。
 - 本番のドメインは `kakomu.app`(2026-12-04 に Cloudflare Registrar で取得。更新は年 $14.20)。Worker への割り当ては `void.config.ts` の `routes` に書き、デプロイのたびに Cloudflare に反映される。DNS と証明書は Cloudflare が作る。
 - デプロイに使う API トークン(GitHub の `CLOUDFLARE_API_TOKEN`)には、`kakomu.app` のゾーンの Workers Routes Write が要る(`node_modules/void/docs/integrations/cloudflare.md`)。
-- `workers.dev` の URL も残している。ホーム画面に置いた人が `kakomu.app` に移ったら止める。ログインのセッションと Web Push の購読はオリジンごとなので、移った人はログインと通知のオンをやり直す。
+- `workers.dev` の URL は 2026-12-04 に止めた(`void.config.ts` の `workers_dev: false`)。ログインのセッションと Web Push の購読はオリジンごとなので、`workers.dev` で使っていた人は `kakomu.app` でログインと通知のオンをやり直し、ホーム画面のアイコンも置き直す。プレビュー URL(`preview_urls`)は、デプロイ後の起動確認に使うので残す。
 - ログインの baseURL と trustedOrigins は、Void がリクエストのオリジンから決める(`node_modules/void/dist/better-auth-shared-*.mjs`)。ドメインを変えても `auth.ts` は直さなくてよい。
 
 ## 環境変数

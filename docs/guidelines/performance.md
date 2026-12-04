@@ -41,7 +41,7 @@ TTFB = 通信の往復 + (Worker の起動 + ログインの確認) + total
 
 ## 手順
 
-1. Mac の Chrome で本番(<https://kakomu.develop-environment.workers.dev>)にログインし、グループの画面を開く。スマホの回線に近づけるなら、DevTools で端末を iPhone にし、回線を「Fast 4G」にする。
+1. Mac の Chrome で本番(<https://kakomu.app>)にログインし、グループの画面を開く。スマホの回線に近づけるなら、DevTools で端末を iPhone にし、回線を「Fast 4G」にする。
 2. タブを何度か行き来する。30秒より前に開いたタブを押すと、先読みが切れていてサーバーに取りに行く。
 3. DevTools の Console に、下のスニペットを貼って実行する。
 
