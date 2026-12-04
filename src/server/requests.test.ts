@@ -1,16 +1,14 @@
-import { memberTable } from "@auth-schema";
 import { itemRequestTable, itemTable } from "@schema";
-import { and, db, eq } from "void/db";
+import { db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { deleteGroup } from "./groups";
-import { deleteItem, updateItem } from "./items";
+import { deleteItem } from "./items";
 import { purgeOld } from "./purge";
 import { acceptRequest, thankRequest } from "./requestReplies";
-import { createRequest, REQUEST_INTERVAL_MS } from "./requests";
-import type { RequestResult } from "./requests";
-import { insertMember, insertUser } from "./testing/groupRows";
-import { NOW, add, itemOf, resetItemRows } from "./testing/itemRows";
+import { REQUEST_INTERVAL_MS } from "./requests";
+import { add, itemOf, NOW } from "./testing/itemRows";
 import { published } from "./testing/live";
+import { buy, idOf, item, requestRow, resetRequestRows, send } from "./testing/requestRows";
 
 const { sendToUser } = vi.hoisted(() => ({
   sendToUser: vi.fn(
@@ -29,20 +27,6 @@ vi.mock("./push", () => ({ sendToUser }));
 
 const DAY = 24 * 60 * 60 * 1000;
 
-/** home の品目を足して id を返す。足した順に並ぶよう、時刻を1ずつずらす。 */
-let added = 0;
-const item = async (name: string) => itemOf(await add(name, {}, "home", NOW - 1000 + added++)).id;
-
-const send = (itemIds: Array<string>, to: string | null = null, message?: string, now = NOW) =>
-  createRequest({ groupId: "home", userId: "tatsu", request: { itemIds, to, message }, now });
-
-const buy = (
-  userId: string,
-  itemId: string,
-  now = NOW,
-  status: "purchased" | "to_buy" = "purchased",
-) => updateItem({ groupId: "home", userId, itemId, change: { status }, now });
-
 /** 送った通知を、宛先・タイトル・本文の組で返す。 */
 const sentTo = () =>
   sendToUser.mock.calls.map(([userId, payload]) => ({
@@ -51,31 +35,8 @@ const sentTo = () =>
     body: payload.body,
   }));
 
-function idOf(result: RequestResult): string {
-  if (!result.ok) {
-    throw new Error(`依頼が断られた: ${result.reason}`);
-  }
-  return result.requestId;
-}
-
-const requestRow = async (id: string) =>
-  (await db.select().from(itemRequestTable).where(eq(itemRequestTable.id, id)))[0];
-
 beforeEach(async () => {
-  await resetItemRows();
-  for (const id of ["yu", "mi"]) {
-    await insertUser(id);
-    await insertMember("home", id, "member");
-  }
-  for (const [userId, displayName] of [
-    ["tatsu", "たつ"],
-    ["yu", "ゆう"],
-  ]) {
-    await db
-      .update(memberTable)
-      .set({ displayName })
-      .where(and(eq(memberTable.organizationId, "home"), eq(memberTable.userId, userId)));
-  }
+  await resetRequestRows();
   sendToUser.mockClear();
 });
 

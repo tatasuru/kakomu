@@ -22,6 +22,10 @@ import ItemComposer from "../../../src/client/list/ItemComposer.vue";
 import ItemActions from "../../../src/client/list/ItemActions.vue";
 import ItemEditor from "../../../src/client/list/ItemEditor.vue";
 import ItemMenu from "../../../src/client/list/ItemMenu.vue";
+import RequestBanner from "../../../src/client/list/RequestBanner.vue";
+import RequestSheet from "../../../src/client/list/RequestSheet.vue";
+import { useRequests } from "../../../src/client/list/useRequests";
+import { useHighlight } from "../../../src/client/list/highlight";
 import { keepBox, retire, useLingeringItem } from "../../../src/client/list/leaving";
 import { menuReturnTarget, nextRowId, undoAction } from "../../../src/client/list/rowFocus";
 import ToBuyRow from "../../../src/client/list/ToBuyRow.vue";
@@ -122,12 +126,31 @@ const checkedIds = computed(
 const isChecked = (item: Item) => checkedIds.value.has(item.id);
 const groups = computed(() =>
   groupToBuy(
-    list.items.value.map((item) =>
-      isChecked(item) ? { ...item, status: "to_buy" as const } : item,
-    ),
+    list.items.value.flatMap((item) => {
+      if (!requests.shows(item)) {
+        return [];
+      }
+      return [isChecked(item) ? { ...item, status: "to_buy" as const } : item];
+    }),
     props.stores,
   ),
 );
+
+// 「これ買ってきて」の依頼(docs/specs/web-push.md)。選ぶ状態・送るシート・通知から開いたときの帯。
+const requests = useRequests({
+  groupId: params.groupId,
+  clientId,
+  source: () => props,
+  items: list.items,
+  // 購入済みにして畳むのを待っている行は、もう頼めないので外す。
+  shownIds: () =>
+    groups.value.flatMap((group) =>
+      group.items.flatMap((item) => (isChecked(item) ? [] : [item.id])),
+    ),
+  router,
+});
+const { selecting, banner } = requests;
+watch(tab, () => requests.stopSelecting());
 const purchased = computed(() => purchasedItems(list.items.value));
 const toBuyCount = computed(() => list.items.value.filter((i) => i.status === "to_buy").length);
 const tabs = computed(() => [
@@ -139,27 +162,8 @@ const tabs = computed(() => [
 const toast = (message: string, undo: Undo | undefined, rowId: string | null) =>
   showToast(message, undoAction(undo, rowId));
 
-// 足した行と、AI が売り場を決めた行を、少しの間だけ地の色で示す。トーストが消えた後も、どこに入ったかを追えるように。
-const HIGHLIGHT_MS = 2000;
-const highlightedId = ref<string | null>(null);
-let highlightTimer: ReturnType<typeof setTimeout> | undefined;
-
-function highlight(itemId: string) {
-  highlightedId.value = itemId;
-  clearTimeout(highlightTimer);
-  highlightTimer = setTimeout(() => (highlightedId.value = null), HIGHLIGHT_MS);
-  // 行が画面の外(入力バーの裏を含む)なら、見える所まで送る。AI が売り場を決めた行は別の見出しの下へ動く。
-  void nextTick(() =>
-    document.querySelector(`[data-item-id="${CSS.escape(itemId)}"]`)?.scrollIntoView({
-      block: "nearest",
-      // SP は一度に送る。なめらかに送ると、端で画面が跳ねることがある。
-      behavior: matchMedia("(width >= 64rem) and (prefers-reduced-motion: no-preference)").matches
-        ? "smooth"
-        : "auto",
-    }),
-  );
-}
-onBeforeUnmount(() => clearTimeout(highlightTimer));
+// 足した行と、AI が売り場を決めた行を、少しの間だけ地の色で示す(highlight.ts)。
+const { highlightedId, highlight } = useHighlight();
 
 /** 品目を足す。保存された品目(失敗したら undefined)を待てるよう返す。 */
 function add(request: AddItemRequest) {
@@ -300,6 +304,17 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
   <main
     class="flex flex-1 flex-col gap-6 pt-8 lg:flex-row lg:flex-wrap lg:content-start lg:items-start lg:px-8 lg:pb-8"
   >
+    <div v-if="banner" class="basis-full px-4 lg:max-w-2xl lg:px-0">
+      <RequestBanner
+        v-model:only-this="requests.onlyThis.value"
+        :request="banner"
+        :busy="requests.replying.value"
+        @accept="requests.accept"
+        @thank="requests.thank"
+        @close="requests.closeBanner"
+      />
+    </div>
+
     <!-- PC では入力欄(h-input)と同じ高さにし、タブを上下の中央にそろえる。 -->
     <AppPillTabs v-model="tab" :tabs="tabs" class="px-4 lg:h-input lg:items-center lg:px-0" />
 
@@ -312,7 +327,34 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
       data-above-tabbar
       class="sticky bottom-[calc(var(--spacing)*3+var(--spacing-touch)+var(--spacing-safe-bottom))] z-10 order-last mt-auto rounded-t-sheet bg-surface px-4 py-3 lg:static lg:order-none lg:mt-0 lg:min-w-0 lg:basis-full lg:rounded-none lg:bg-transparent lg:p-0 xl:max-w-2xl xl:flex-1"
     >
-      <ItemComposer ref="composer" :suggest="suggest" class="lg:max-w-2xl" @add="add" />
+      <ItemComposer
+        v-show="!selecting"
+        ref="composer"
+        :suggest="suggest"
+        class="lg:max-w-2xl"
+        @add="add"
+      />
+      <!-- 選ぶ状態の間は、入力欄の代わりに操作の帯を出す。 -->
+      <div v-if="selecting" class="flex min-h-input items-center gap-2 lg:max-w-2xl">
+        <p role="status" class="min-w-0 flex-1 text-title">
+          {{ requests.selectedIds.value.length }}品を選択中
+        </p>
+        <button
+          type="button"
+          class="min-h-touch rounded-pill border-control border-ink px-4 text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          @click="requests.stopSelecting"
+        >
+          やめる
+        </button>
+        <button
+          type="button"
+          :disabled="requests.selectedIds.value.length === 0"
+          class="min-h-touch rounded-pill border-control border-ink bg-ink px-6 text-title text-ink-inverse focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:border-disabled disabled:bg-disabled disabled:text-ink-muted"
+          @click="requests.sheetOpen.value = true"
+        >
+          頼む
+        </button>
+      </div>
     </div>
 
     <!-- PC は売り場のカードを横に並べる。スマホでは囲みを無いものとして扱う。
@@ -326,6 +368,19 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
         aria-labelledby="to-buy-tab"
         class="relative isolate flex basis-full flex-col gap-6 px-4 lg:grid lg:items-start lg:px-0 @3xl:grid-cols-2 @6xl:grid-cols-3"
       >
+        <!-- 頼む品目を選ぶ状態に入る。スマホは行の長押しでも入れるが、読み上げでも使えるようボタンを置く。 -->
+        <div
+          v-if="requests.canRequest.value && !selecting && groups.length > 0"
+          class="col-span-full flex justify-end"
+        >
+          <button
+            type="button"
+            class="flex min-h-touch items-center text-title underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+            @click="requests.startSelecting()"
+          >
+            選んで頼む
+          </button>
+        </div>
         <!-- relative は、消えていくまとまりを流れから外して置くための基準。
            isolate は、下のまとまりに付ける重なりの層をこの中に閉じるため。売り場が増えても、
            貼り付いた入力欄(z-10)より上に出ないようにする。 -->
@@ -363,6 +418,16 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
               <span class="font-display text-title text-ink-muted max-lg:hidden lg:ml-auto">
                 {{ group.items.length }}
               </span>
+              <button
+                v-if="selecting"
+                type="button"
+                :aria-pressed="group.items.every((item) => requests.selected.has(item.id))"
+                :aria-label="`${group.name}の品目をぜんぶ選ぶ`"
+                class="flex min-h-touch items-center text-title underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                @click="requests.toggleAll(group.items.map((item) => item.id))"
+              >
+                ぜんぶ選ぶ
+              </button>
             </div>
             <!-- 入ってくる行はふわっと出す。別の売り場から動いてきた行も、ここに現れるので同じ動きになる。
                duration は ! を付ける。行そのものが地の色の 500ms の transition を持っていて(ToBuyRow)、
@@ -383,7 +448,13 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
                 :item="item"
                 :checked="isChecked(item)"
                 :highlighted="highlightedId === item.id"
+                :selecting="selecting"
+                :selected="requests.selected.has(item.id)"
+                :request-label="requests.labels.value.get(item.id)"
+                :selectable="requests.canRequest.value && !selecting"
                 @buy="buy(item)"
+                @select="requests.toggle(item.id)"
+                @longpress="requests.startSelecting(item.id)"
                 @quantity="(quantity) => setQuantity(item, quantity)"
                 @menu="(opener) => openEditor(item, opener)"
               />
@@ -498,6 +569,14 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
       @click="sheetOpen = false"
     />
   </AppBottomSheet>
+
+  <RequestSheet
+    v-model:open="requests.sheetOpen.value"
+    :members="members"
+    :count="requests.selectedIds.value.length"
+    :busy="requests.sending.value"
+    @send="requests.send"
+  />
 
   <ItemMenu
     ref="menu"

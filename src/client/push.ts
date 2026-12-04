@@ -2,7 +2,7 @@ import { fetch } from "void/client";
 import { ref } from "vue";
 
 /**
- * この端末の通知(Web Push)の状態と、オン・オフ(試作。docs/specs/web-push.md)。
+ * この端末の通知(Web Push)の状態と、オン・オフ(docs/specs/web-push.md)。
  * - unsupported: この環境では使えない。iPhone はホーム画面に追加したアプリでだけ使える
  * - unavailable: サーバーに鍵が置かれていない
  * - denied: 通知を断られている。ブラウザ(iPhone は設定のアプリ)からしか戻せない
@@ -91,7 +91,7 @@ export function usePush() {
   return { state, refresh, enable, disable };
 }
 
-/** 自分の端末すべてに試しの通知を送る(試作の確かめ用)。 */
+/** 自分の端末すべてに試しの通知を送る。OS の設定で止まっていないかを確かめる。 */
 export function sendTestPush() {
   return fetch("/api/push/test", { method: "POST" });
 }
