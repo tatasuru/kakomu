@@ -44,6 +44,11 @@ export function usePush() {
     const registration = await navigator.serviceWorker.getRegistration(SW_URL);
     const subscription = await registration?.pushManager.getSubscription();
     state.value = subscription ? "on" : "off";
+    // 同じ端末で前に別の人がオンにしていると、宛先はその人のまま残り、その人あての通知がこの端末に届く。
+    // オンと出す端末は、今の人の宛先として保存し直す(サーバーは endpoint が同じ行を今の人に付け替える)。
+    if (subscription) {
+      await saveSubscription(subscription).catch(() => undefined);
+    }
   }
 
   /** 許可を頼むので、ボタンを押したときにだけ呼ぶ(iOS は人の操作の後でないと頼めない)。 */
@@ -64,31 +69,47 @@ export function usePush() {
         userVisibleOnly: true,
         applicationServerKey: keyBytes(publicKey),
       }));
-    const json = subscription.toJSON();
-    await fetch("/api/push/subscription", {
-      method: "PUT",
-      body: {
-        endpoint: json.endpoint ?? "",
-        keys: { p256dh: json.keys?.p256dh ?? "", auth: json.keys?.auth ?? "" },
-      },
-    });
+    await saveSubscription(subscription);
     state.value = "on";
   }
 
   async function disable() {
-    const registration = await navigator.serviceWorker.getRegistration(SW_URL);
-    const subscription = await registration?.pushManager.getSubscription();
-    if (subscription) {
-      await fetch("/api/push/subscription", {
-        method: "DELETE",
-        body: { endpoint: subscription.endpoint },
-      });
-      await subscription.unsubscribe();
-    }
+    await forgetThisDevice();
     state.value = "off";
   }
 
   return { state, refresh, enable, disable };
+}
+
+/** この端末の宛先を、今ログインしている人の宛先として保存する。 */
+function saveSubscription(subscription: PushSubscription) {
+  const json = subscription.toJSON();
+  return fetch("/api/push/subscription", {
+    method: "PUT",
+    body: {
+      endpoint: json.endpoint ?? "",
+      keys: { p256dh: json.keys?.p256dh ?? "", auth: json.keys?.auth ?? "" },
+    },
+  });
+}
+
+/**
+ * この端末の通知をやめる。サーバーの宛先を消してから、ブラウザの購読も解く。
+ * ログアウトでも呼ぶ。残すと、ログアウトした人あての通知がこの端末に届き続ける。
+ */
+export async function forgetThisDevice() {
+  if (!supported()) {
+    return;
+  }
+  const registration = await navigator.serviceWorker.getRegistration(SW_URL);
+  const subscription = await registration?.pushManager.getSubscription();
+  if (subscription) {
+    await fetch("/api/push/subscription", {
+      method: "DELETE",
+      body: { endpoint: subscription.endpoint },
+    });
+    await subscription.unsubscribe();
+  }
 }
 
 /** 自分の端末すべてに試しの通知を送る。OS の設定で止まっていないかを確かめる。 */

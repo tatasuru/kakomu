@@ -2,6 +2,7 @@ import { useRouter } from "@void/vue";
 import { ref } from "vue";
 import { authClient } from "./auth";
 import { forgetPages } from "./navCache";
+import { forgetThisDevice } from "./push";
 import { showErrorToast } from "./toast";
 
 /**
@@ -14,6 +15,9 @@ export function useSignOut() {
 
   async function signOut() {
     signingOut.value = true;
+    // この端末の通知の宛先を消す。セッションがあるうちに消す(消すのは本人の行だけ、push.ts)。
+    // 消せなくてもログアウトは止めない。次にログインした人の端末では、通知の設定の画面が宛先を付け替える。
+    await forgetThisDevice().catch(() => undefined);
     const { error } = await authClient.signOut();
     if (error) {
       signingOut.value = false;
