@@ -276,6 +276,12 @@ html:has(dialog[open], :popover-open) :is([data-tabbar], [data-sidebar]) {
    slot は動かさず、帯の下端が届く前(帯の下の余白 pb-8 の分、32px)に消し切る。残すと、上がった帯の下で中身と重なる。
    scroll-driven animations は描画の側でスクロールと同じ瞬間に動くので、iOS の慣性スクロールでも帯が遅れない。
    寸法を測るまで(data-collapsible が付くまで)は動かさない。 */
+/* 少しはスクロールできるが縮む量に届かないページでは、足りない分だけ下に余白を足して縮み切れるようにする。
+   量は AppHeader.vue が測って --collapse-tail に書く(headerCollapse.ts の collapseTail)。 */
+body {
+  padding-bottom: var(--collapse-tail, 0px);
+}
+
 @keyframes header-shift {
   to {
     translate: var(--to-x, 0px) var(--to-y, 0px);

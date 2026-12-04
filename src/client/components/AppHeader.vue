@@ -11,6 +11,7 @@ import {
   SLOT_FADE,
   canCollapse,
   collapseProgress,
+  collapseTail,
   collapsedShift,
 } from "./headerCollapse";
 import type { HeaderLayout } from "./headerCollapse";
@@ -64,9 +65,24 @@ const progress = ref(0);
 const slotProgress = ref(0);
 const scrollDriven = typeof CSS !== "undefined" && CSS.supports("animation-timeline: scroll()");
 
+// ページの下に足す余白(px)。body の padding-bottom に --collapse-tail で入れる(app.css)。
+// 画面を移ると前の帯が入れた値が残っていることがあるので、自分の変数に持たず、いま入っている値を読む。
+const TAIL = "--collapse-tail";
+const currentTail = () =>
+  Number.parseFloat(document.documentElement.style.getPropertyValue(TAIL)) || 0;
+
+function setTail(px: number) {
+  if (px !== currentTail()) {
+    document.documentElement.style.setProperty(TAIL, `${px}px`);
+  }
+}
+
 function measurePage() {
-  const scrollable = document.documentElement.scrollHeight - window.innerHeight;
-  collapsible.value = canCollapse(scrollable, range.value);
+  // 足した余白を除いた、ページの本来のスクロールの量から決める。
+  const scrollable = document.documentElement.scrollHeight - window.innerHeight - currentTail();
+  const nextTail = collapseTail(scrollable, range.value);
+  setTail(nextTail);
+  collapsible.value = canCollapse(scrollable + nextTail, range.value);
   onScroll();
 }
 
@@ -110,6 +126,7 @@ onMounted(() => {
 
 onBeforeUnmount(() => {
   observer?.disconnect();
+  setTail(0);
   window.removeEventListener("scroll", onScroll);
   window.removeEventListener("resize", measurePage);
 });
