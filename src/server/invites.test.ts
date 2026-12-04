@@ -95,6 +95,27 @@ describe("joinGroup", () => {
     expect(invite?.usedCount).toBe(1);
   });
 
+  it("アバターは、そのグループでいちばん使われていないものを AVATARS の順で選ぶ", async () => {
+    await db.update(memberTable).set({ avatar: "pink" }).where(eq(memberTable.userId, "owner"));
+    const { code } = await currentInvite("home", "owner", NOW);
+    await join(code, "joiner");
+    await join(code, "other");
+
+    const avatars = Object.fromEntries(
+      (await membersOf("home")).map((member) => [member.userId, member.avatar]),
+    );
+    expect(avatars).toEqual({ owner: "pink", joiner: "sky", other: "orange" });
+  });
+
+  it("前の人が抜けて空いたアバターは、次に入る人が使う", async () => {
+    await db.update(memberTable).set({ avatar: "sky" }).where(eq(memberTable.userId, "owner"));
+    const { code } = await currentInvite("home", "owner", NOW);
+    await join(code, "joiner");
+
+    const joined = (await membersOf("home")).find((member) => member.userId === "joiner");
+    expect(joined?.avatar).toBe("pink");
+  });
+
   it("無いコードは not_found。試行は数える", async () => {
     // oxlint-disable-next-line typescript/no-unsafe-type-assertion -- 形だけ正しい、表に無いコード
     expect(await join("ABCDEFGH" as InviteCode)).toEqual({ ok: false, reason: "not_found" });

@@ -8,6 +8,7 @@ import { DROPDOWN_GAP_PX, DROPDOWN_MOTION_CLASS } from "../dropdownStyles";
 import { focusInitial, focusLost } from "../focus";
 import AppBottomSheet from "./AppBottomSheet.vue";
 import AppIcon from "./AppIcon.vue";
+import AvatarStack from "./AvatarStack.vue";
 
 // グループの切り替え(F-2.7)。PC はサイドバーの上のチップから下に開く一覧(キャンバス D1)、
 // スマホはリストの帯のチップからボトムシート(キャンバス B1)。一覧は loader が shared に入れる(src/server/page.ts)。
@@ -66,6 +67,11 @@ function pick(groupId: string) {
 }
 
 const roleLabel = (role: "owner" | "member") => (role === "owner" ? "オーナー" : "メンバー");
+// チップはメンバーの顔ぶれを絵で見せる。読み上げには名前と人数を文字で渡す。
+const chipLabel = computed(
+  () =>
+    `グループを切り替える(いまは${current.value?.name ?? ""}・${current.value?.avatars.length ?? 0}人)`,
+);
 
 // 一覧を入れる箱。PC は popover の div、スマホは AppBottomSheet。中身は同じ。
 const container = computed(() =>
@@ -103,9 +109,10 @@ const container = computed(() =>
     ref="chip"
     type="button"
     :popovertarget="popoverId"
-    :aria-label="`グループを切り替える(いまは${current?.name ?? ''})`"
-    class="flex min-h-input w-full items-center gap-2 rounded-pill bg-surface px-6 text-left text-title text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse"
+    :aria-label="chipLabel"
+    class="flex min-h-input w-full items-center gap-2 rounded-pill bg-surface pr-6 pl-4 text-left text-title text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse"
   >
+    <AvatarStack v-if="current" :avatars="current.avatars" />
     <span class="min-w-0 flex-1 truncate">{{ current?.name }}</span>
     <AppIcon
       name="chevron-down"
@@ -118,10 +125,11 @@ const container = computed(() =>
     v-else
     type="button"
     aria-haspopup="dialog"
-    :aria-label="`グループを切り替える(いまは${current?.name ?? ''})`"
-    class="inline-flex min-h-touch max-w-full items-center gap-2 rounded-pill bg-surface px-4 text-title text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+    :aria-label="chipLabel"
+    class="inline-flex min-h-touch max-w-full items-center gap-2 rounded-pill bg-surface pr-4 pl-2.5 text-title text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
     @click="sheetOpen = true"
   >
+    <AvatarStack v-if="current" :avatars="current.avatars" />
     <span class="truncate">{{ current?.name }}</span>
     <AppIcon name="chevron-down" :size="16" />
   </button>
@@ -143,10 +151,11 @@ const container = computed(() =>
           :class="{ '-mx-4 px-4': variant === 'band' }"
           @click="pick(group.id)"
         >
+          <AvatarStack :avatars="group.avatars" />
           <span class="flex min-w-0 flex-1 flex-col">
             <span class="truncate text-item">{{ group.name }}</span>
             <span class="text-caption text-ink-muted">
-              {{ roleLabel(group.role) }}・{{ group.memberCount }}人
+              {{ roleLabel(group.role) }}・{{ group.avatars.length }}人
             </span>
           </span>
           <span

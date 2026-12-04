@@ -204,8 +204,9 @@ export const invitePageLoader = defineHandler(pageHeaders, async (c) => {
   ]);
   return {
     groupName: group.name,
-    members: group.members.map(({ userId, displayName, role }) => ({
+    members: group.members.map(({ userId, displayName, role, avatar }) => ({
       displayName,
+      avatar,
       isOwner: role === "owner",
       isMe: userId === user.id,
     })),
@@ -229,9 +230,10 @@ export const membersPageLoader = defineHandler(pageHeaders, async (c) => {
     storeNames: stores.filter((store) => store.visible).map((store) => store.name),
     isOwner: member.role === "owner",
     myDisplayName: member.displayName,
-    members: group.members.map(({ id, userId, displayName, role, createdAt }) => ({
+    members: group.members.map(({ id, userId, displayName, role, createdAt, avatar }) => ({
       memberId: id,
       displayName,
+      avatar,
       isOwner: role === "owner",
       isMe: userId === user.id,
       joinedAt: createdAt.getTime(),

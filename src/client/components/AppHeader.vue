@@ -1,8 +1,11 @@
 <script setup lang="ts">
+import { Link, useParams, useShared } from "@void/vue";
 import { computed, onBeforeUnmount, onMounted, ref, useTemplateRef } from "vue";
+import { routeUrl } from "void/routes";
 import type { Href } from "void/routes";
 import AppButton from "./AppButton.vue";
 import BrandLogo from "./BrandLogo.vue";
+import DangoAvatar from "./DangoAvatar.vue";
 import {
   COMPACT_SCALE,
   SLOT_FADE,
@@ -32,6 +35,12 @@ const BAND_CLASS = {
   sky: { band: "bg-sky fill-sky", text: "text-ink", bandTitle: "" },
   navy: { band: "bg-navy fill-navy", text: "text-ink-inverse", bandTitle: "" },
 } satisfies Record<Band, { band: string; text: string; bandTitle: string }>;
+
+// グループの中の画面では、右上に自分のアバターを出し、グループの設定(メンバーの画面)へのリンクにする。
+// グループの一覧は loader が shared に入れる(src/server/page.ts)。グループの外の画面では空なので出さない。
+const params = useParams();
+const shared = useShared();
+const me = computed(() => shared.myGroups?.find((group) => group.id === params.groupId));
 
 const root = useTemplateRef<HTMLElement>("root");
 const bandTitleEl = useTemplateRef<HTMLElement>("bandTitleEl");
@@ -172,6 +181,19 @@ const rootStyle = computed(() =>
     >
       <BrandLogo size="sm" mark-only />
     </div>
+
+    <!-- 自分のアバター。SP はロゴの行の右端(縦の中央をロゴにそろえる)、PC は帯の右上。縮んだ帯では右端にロゴのマークが
+         出るので、slot と同じく消して押せなくする。 -->
+    <Link
+      v-if="me"
+      :href="routeUrl('/g/[groupId]/members', { params: { groupId: me.id } })"
+      aria-label="グループの設定"
+      data-collapse="slot"
+      :inert="faded"
+      class="pointer-events-auto absolute top-[env(safe-area-inset-top)] right-2.5 z-1 mt-1.5 inline-flex size-touch items-center justify-center rounded-full will-change-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink standalone:mt-4.5 lg:top-0 lg:right-6 lg:mt-4"
+    >
+      <DangoAvatar :avatar="me.myAvatar" />
+    </Link>
 
     <!-- SP はロゴの行が上の余白を兼ねるので、上はセーフエリアだけ空ける。ホーム画面のアプリでは、ロゴの行の上を
          黒い帯(12px)の下に 12px 空くよう pt-6 にする。PC は今までどおり。 -->

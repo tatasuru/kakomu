@@ -4,6 +4,7 @@ import { and, db, eq, isNull, lte, sql } from "void/db";
 import type { SQL } from "void/db";
 import { generateInviteCode } from "../shared/inviteCode";
 import type { InviteCode } from "../shared/inviteCode";
+import { AVATARS } from "../shared/avatars";
 import { MAX_GROUPS_PER_USER } from "../shared/myGroups";
 import { membershipRank } from "./groups";
 
@@ -196,7 +197,22 @@ async function attemptLimitReason(
   return (row?.byUser ?? 0) >= USER_ATTEMPT_LIMIT ? "user_attempt_limit" : "app_attempt_limit";
 }
 
-/** 列の順は member の定義の順(id・organizationId・userId・role・createdAt・displayName)。 */
+/**
+ * そのグループでいちばん使われていないアバター。同じ数なら AVATARS の順で前のもの。
+ * 外側の文の group_invite の行からグループを読むので、insertMemberWithCode の中でだけ使う。
+ */
+const leastUsedAvatar = () => {
+  const m = memberTable;
+  const choices = sql.join(
+    AVATARS.map((avatar, order) => sql`(${avatar}, ${order})`),
+    sql`, `,
+  );
+  return sql`(select column1 from (values ${choices})
+      order by (select count(*) from ${m} where ${m.organizationId} = ${gi.groupId} and ${m.avatar} = column1), column2
+      limit 1)`;
+};
+
+/** 列の順は member の定義の順(id・organizationId・userId・role・createdAt・displayName・avatar)。 */
 function insertMemberWithCode(input: {
   memberId: string;
   userId: string;
@@ -209,7 +225,7 @@ function insertMemberWithCode(input: {
   return db
     .insert(m)
     .select(
-      sql`select ${memberId}, ${gi.groupId}, ${userId}, 'member', ${now}, ${displayName}
+      sql`select ${memberId}, ${gi.groupId}, ${userId}, 'member', ${now}, ${displayName}, ${leastUsedAvatar()}
           from ${gi}
           where ${gi.code} = ${code} and ${gi.revokedAt} is null and ${gi.expiresAt} > ${now}
             and not exists (select 1 from ${m} where ${m.organizationId} = ${gi.groupId} and ${m.userId} = ${userId})

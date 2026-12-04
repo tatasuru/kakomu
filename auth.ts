@@ -58,6 +58,8 @@ export default defineAuth(({ defaults }) => ({
           additionalFields: {
             // グループをつくった・入った直後に drizzle で入れるので、行を作る時点では空。
             displayName: { type: "string", required: false, input: false },
+            // src/shared/avatars.ts のどれか。displayName と同じく、行を入れた直後か同じ文で入れる。
+            avatar: { type: "string", required: false, input: false },
           },
         },
       },
