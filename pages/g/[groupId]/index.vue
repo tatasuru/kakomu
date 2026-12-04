@@ -150,6 +150,11 @@ const requests = useRequests({
   router,
 });
 const { selecting, banner } = requests;
+/** 「頼む」を出すか。頼める相手がいて、買うものがあり、まだ選んでいないとき。 */
+const canStartRequest = computed(
+  () =>
+    requests.canRequest.value && tab.value === "to-buy" && toBuyCount.value > 0 && !selecting.value,
+);
 watch(tab, () => requests.stopSelecting());
 const purchased = computed(() => purchasedItems(list.items.value));
 const toBuyCount = computed(() => list.items.value.filter((i) => i.status === "to_buy").length);
@@ -296,9 +301,31 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
 <!-- B1 / D1。スマホは入力欄をタブのすぐ上に固定し、PC はタブの横に置く。 -->
 <template>
   <AppHeader band="pink" band-title="LIST" title="買い物リスト">
-    <div class="lg:hidden">
+    <div class="flex flex-wrap items-center gap-2 lg:hidden">
       <GroupSwitcher :group-id="params.groupId" variant="band" />
+      <!-- 頼む品目を選ぶ状態に入る。グループの切り替えと同じ白いピルにする。スマホは行の長押しでも入れる。 -->
+      <button
+        v-if="canStartRequest"
+        type="button"
+        aria-label="品目を選んで頼む"
+        class="inline-flex min-h-touch items-center gap-2 rounded-pill bg-surface px-4 text-title text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+        @click="requests.startSelecting()"
+      >
+        <AppIcon name="check" :size="16" />
+        頼む
+      </button>
     </div>
+    <!-- PC は帯にグループの切り替えが無いので、帯の右に同じ白いピルで置く。 -->
+    <template v-if="canStartRequest" #aside>
+      <button
+        type="button"
+        class="inline-flex min-h-touch items-center gap-2 rounded-pill bg-surface px-6 text-title text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink max-lg:hidden"
+        @click="requests.startSelecting()"
+      >
+        <AppIcon name="check" :size="16" />
+        選んで頼む
+      </button>
+    </template>
   </AppHeader>
 
   <main
@@ -368,19 +395,6 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
         aria-labelledby="to-buy-tab"
         class="relative isolate flex basis-full flex-col gap-6 px-4 lg:grid lg:items-start lg:px-0 @3xl:grid-cols-2 @6xl:grid-cols-3"
       >
-        <!-- 頼む品目を選ぶ状態に入る。スマホは行の長押しでも入れるが、読み上げでも使えるようボタンを置く。 -->
-        <div
-          v-if="requests.canRequest.value && !selecting && groups.length > 0"
-          class="col-span-full flex justify-end"
-        >
-          <button
-            type="button"
-            class="flex min-h-touch items-center text-title underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-            @click="requests.startSelecting()"
-          >
-            選んで頼む
-          </button>
-        </div>
         <!-- relative は、消えていくまとまりを流れから外して置くための基準。
            isolate は、下のまとまりに付ける重なりの層をこの中に閉じるため。売り場が増えても、
            貼り付いた入力欄(z-10)より上に出ないようにする。 -->
