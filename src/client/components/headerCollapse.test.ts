@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { COMPACT_SCALE, canCollapse, collapseProgress, collapsedShift } from "./headerCollapse";
+import {
+  COMPACT_SCALE,
+  canCollapse,
+  collapseProgress,
+  collapseTail,
+  collapsedShift,
+} from "./headerCollapse";
 
 describe("collapseProgress", () => {
   it("上端では 0、縮む量の半分で 0.5、縮む量で 1", () => {
@@ -29,6 +35,22 @@ describe("canCollapse", () => {
 
   it("寸法をまだ測っていない(縮む量が 0)ときは縮めない", () => {
     expect(canCollapse(500, 0)).toBe(false);
+  });
+});
+
+describe("collapseTail", () => {
+  it("少しスクロールできるが縮む量に届かないページには、足りない分を足す", () => {
+    // SP(390px)のグループをつくる の実測に近い値。
+    expect(collapseTail(166, 249.3)).toBe(84);
+    expect(canCollapse(166 + collapseTail(166, 249.3), 249.3)).toBe(true);
+  });
+
+  it("縮む量だけスクロールできるページには足さない", () => {
+    expect(collapseTail(300, 249.3)).toBe(0);
+  });
+
+  it("画面に収まってスクロールしないページには足さない(帯は広がったまま)", () => {
+    expect(collapseTail(0, 249.3)).toBe(0);
   });
 });
 

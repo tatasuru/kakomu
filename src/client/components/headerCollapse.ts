@@ -14,6 +14,15 @@ export function canCollapse(scrollable: number, range: number): boolean {
   return range > 0 && scrollable >= range;
 }
 
+/**
+ * ページの下に足す余白(px)。少しはスクロールできるが縮む量に届かないページ(SP のグループをつくる など)では、
+ * 足りない分を足して縮み切れるようにする。スクロールしない(画面に収まる)ページには足さず、帯は広がったまま。
+ * scrollable は余白を足す前の量を渡す。
+ */
+export function collapseTail(scrollable: number, range: number): number {
+  return scrollable > 0 && scrollable < range ? Math.ceil(range - scrollable) : 0;
+}
+
 /** 縮み具合。0 は広がった帯、1 は縮んだ帯。 */
 export function collapseProgress(scrollY: number, range: number): number {
   if (range <= 0) {
