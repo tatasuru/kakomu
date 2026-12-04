@@ -70,19 +70,27 @@ const launchHtml = `<!doctype html>
         display: grid;
         place-items: center;
       }
-      img {
-        transform: translateY(calc(-1 * var(--shift, 0px)));
+      .from-home img {
+        position: fixed;
+        left: 50%;
+        bottom: var(--logo-bottom);
+        transform: translateX(-50%);
       }
     </style>
     <script>
       // 起動画像は、ステータスバーも含めた画面全体の真ん中にアイコンを置く。ホーム画面から開いたこのページは
-      // ステータスバーの下から始まるので、そのまま真ん中に置くと、ステータスバーの高さの半分だけ下にずれる。
-      // 画面の高さとの差をステータスバーの高さとみなし、その半分だけ上へずらす。Safari のタブでは差がツールバーなので、ずらさない。
-      if (navigator.standalone) {
-        const statusBar = screen.height - innerHeight;
-        if (statusBar > 0 && statusBar < 120) {
-          document.documentElement.style.setProperty("--shift", \`\${statusBar / 2}px\`);
-        }
+      // ステータスバーの下から始まるので、ページの真ん中に置くと、ステータスバーの高さの半分だけ下にずれる。
+      // ページの下の端は画面の下の端と同じなので(viewport-fit=cover)、下の端から「画面の高さの半分 − アイコンの半分」の位置に置く。
+      // ページの高さ(innerHeight)との差で直した版は、本番の iPhone でずれが残った(innerHeight が開いた直後に定まらないと見ている)。
+      // このため innerHeight は使わず、変わらない画面の高さだけで決める。
+      // iOS の screen は向きで入れ替わらないので、横向きのときは短い辺を高さとする。Safari のタブでは下にツールバーがあるので、真ん中に置く。
+      if (navigator.standalone || matchMedia("(display-mode: standalone)").matches) {
+        const long = Math.max(screen.width, screen.height);
+        const short = Math.min(screen.width, screen.height);
+        const height = matchMedia("(orientation: landscape)").matches ? short : long;
+        const root = document.documentElement;
+        root.style.setProperty("--logo-bottom", \`\${height / 2 - ${STARTUP_LOGO_SIZE / 2}}px\`);
+        root.classList.add("from-home");
       }
     </script>
   </head>
