@@ -28,6 +28,7 @@ export function item(overrides: Partial<Item> & Pick<Item, "id">): Item {
     purchasedAt: null,
     deletedAt: null,
     updatedAt: NOW,
+    requestId: null,
     ...overrides,
   };
 }

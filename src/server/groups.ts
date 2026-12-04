@@ -5,6 +5,7 @@ import {
   groupInviteTable,
   itemAddTable,
   itemMemoryTable,
+  itemRequestTable,
   itemTable,
   storeTable,
 } from "@schema";
@@ -133,6 +134,8 @@ export async function deleteGroup(groupId: string): Promise<void> {
     db.delete(itemAddTable).where(eq(itemAddTable.groupId, groupId)),
     db.delete(itemMemoryTable).where(eq(itemMemoryTable.groupId, groupId)),
     db.delete(itemTable).where(eq(itemTable.groupId, groupId)),
+    // 品目が依頼を指すので、品目の後に消す。
+    db.delete(itemRequestTable).where(eq(itemRequestTable.groupId, groupId)),
     db.delete(storeTable).where(eq(storeTable.groupId, groupId)),
     db.delete(groupInviteTable).where(eq(groupInviteTable.groupId, groupId)),
     db.delete(aiUsageTable).where(eq(aiUsageTable.groupId, groupId)),

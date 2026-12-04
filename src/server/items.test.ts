@@ -1,7 +1,8 @@
 import { itemTable } from "@schema";
 import { db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
-import { deleteItem, detachStores, listItems, purchaseCounts, restoreItem } from "./items";
+import { deleteItem, listItems, purchaseCounts, restoreItem } from "./items";
+import { detachStores } from "./stores";
 import {
   HOUR,
   NOW,

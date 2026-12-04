@@ -178,6 +178,7 @@ export function predictAdd(
     purchasedAt: null,
     deletedAt: null,
     updatedAt: context.now,
+    requestId: null,
   };
   return { row, merged: false, added: quantity };
 }

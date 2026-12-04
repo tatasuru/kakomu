@@ -107,6 +107,7 @@ export async function addItem({
             purchasedAt: value<number>(null, "purchased_at"),
             deletedAt: value<number>(null, "deleted_at"),
             updatedAt: value(now, "updated_at"),
+            requestId: value<string>(null, "request_id"),
           })
           .from(organizationTable)
           .where(

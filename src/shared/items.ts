@@ -32,6 +32,8 @@ export type Item = {
   purchasedAt: number | null;
   deletedAt: number | null;
   updatedAt: number;
+  /** 最後に頼まれた依頼(docs/specs/web-push.md)。頼まれていなければ null。 */
+  requestId: string | null;
 };
 
 /** API が返す覚えた品目(設計 §5.1 の item_memory)。グループは URL で決まるので持たない。 */

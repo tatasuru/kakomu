@@ -1,11 +1,12 @@
 import { organizationTable } from "@auth-schema";
 import { itemMemoryTable, itemTable, storeTable } from "@schema";
 import type { CloudContext } from "void";
-import { and, asc, db, desc, eq, exists, gte, inArray, isNull, sql } from "void/db";
+import { and, asc, db, desc, eq, exists, gte, isNull, sql } from "void/db";
 import type { Item, ItemMemory, PurchaseCount } from "../shared/items";
 import type { UpdateItemRequest } from "../shared/schemas";
 import { jstDayStart } from "../shared/time";
 import { publishToGroup } from "./live";
+import { settleRequest } from "./requestNotify";
 
 /** API が返す品目の列。group_id は URL で決まるので返さない。 */
 export const ITEM_COLUMNS = {
@@ -24,6 +25,7 @@ export const ITEM_COLUMNS = {
   purchasedAt: itemTable.purchasedAt,
   deletedAt: itemTable.deletedAt,
   updatedAt: itemTable.updatedAt,
+  requestId: itemTable.requestId,
 };
 
 /** 品目の列と、グループの今の liveEpoch。書いた文で読むので、メンバーを外した後の変更は新しいトピックにだけ流れる(設計 §7.1)。 */
@@ -196,7 +198,9 @@ export async function updateItem({
       })
       .where(target)
       .returning(WRITTEN_COLUMNS);
-    return published(groupId, rows, clientId);
+    const result = await published(groupId, rows, clientId);
+    await settleRequest(groupId, purchased ? rows[0]?.requestId : null, now);
+    return result;
   }
 
   let where = target;
@@ -260,7 +264,9 @@ export async function deleteItem(
     .set({ deletedAt: sql`coalesce(${itemTable.deletedAt}, ${now})`, updatedAt: now })
     .where(ofGroup(groupId, itemId))
     .returning(WRITTEN_COLUMNS);
-  return published(groupId, rows, clientId);
+  const result = await published(groupId, rows, clientId);
+  await settleRequest(groupId, rows[0]?.requestId, now);
+  return result;
 }
 
 /** 消した品目を戻す(F-3.7 の取り消し)。 */
@@ -276,21 +282,4 @@ export async function restoreItem(
     .where(ofGroup(groupId, itemId))
     .returning(WRITTEN_COLUMNS);
   return published(groupId, rows, clientId);
-}
-
-/**
- * 売り場を消す batch に入れる2つの文。消す売り場の品目と覚えた品目を「その他」(store_id = null)にする。
- * 売り場の行を消す文より前に置く。外部キーの set null に頼らない(database-rules)。
- */
-export function detachStores(groupId: string, storeIds: Array<string>, now: number) {
-  return [
-    db
-      .update(itemTable)
-      .set({ storeId: null, updatedAt: now })
-      .where(and(eq(itemTable.groupId, groupId), inArray(itemTable.storeId, storeIds))),
-    db
-      .update(itemMemoryTable)
-      .set({ storeId: null })
-      .where(and(eq(itemMemoryTable.groupId, groupId), inArray(itemMemoryTable.storeId, storeIds))),
-  ] as const;
 }

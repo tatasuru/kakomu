@@ -7,6 +7,7 @@ import {
   groupInviteTable,
   itemAddTable,
   itemMemoryTable,
+  itemRequestTable,
   itemTable,
   joinAttemptTable,
   storeTable,
@@ -64,6 +65,7 @@ export async function resetGroupRows(
   await db.delete(itemAddTable);
   await db.delete(itemMemoryTable);
   await db.delete(itemTable);
+  await db.delete(itemRequestTable);
   await db.delete(joinAttemptTable);
   await db.delete(groupInviteTable);
   await db.delete(storeTable);
