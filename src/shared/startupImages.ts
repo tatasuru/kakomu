@@ -5,8 +5,16 @@
  * 新しい端末が出たらここに足し、スクリプトで画像を作り直す。
  */
 
-/** 地の色。manifest の background_color、`html` の背景(--color-cream)、アイコンの地と同じ。 */
-export const STARTUP_BACKGROUND = "#f4f3ef";
+/**
+ * 起動の画面(起動画像と `public/launch.html`)の地の色。アプリの地(--color-cream)ではなく白にする。
+ * iOS は起動画像からページの最初の描画までの間に、白い画面を一瞬出すことがある(設計 §10.2)。地を白にして、それを目立たなくする。
+ * アイコンの画像はクリーム色の地を含むので、起動の画面ではその地をこの色に塗り替えて使う。
+ * Android は manifest の background_color(クリーム色)から自分で起動の画面を作るので、こことは関係しない。
+ */
+export const STARTUP_BACKGROUND = "#ffffff";
+
+/** アイコンの画像の地の色(--color-cream)。起動の画面では STARTUP_BACKGROUND に塗り替える。 */
+export const ICON_BACKGROUND = "#f4f3ef";
 
 /** 真ん中に置くアイコンの幅(CSS px)。`public/launch.html` のアイコンと同じ大きさにして、切り替わりで動かないようにする。 */
 export const STARTUP_LOGO_SIZE = 160;

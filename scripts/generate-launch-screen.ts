@@ -4,14 +4,36 @@
 import { mkdir, readdir, rm, writeFile } from "node:fs/promises";
 import sharp from "sharp";
 import {
+  ICON_BACKGROUND,
   STARTUP_BACKGROUND,
   STARTUP_LOGO_SIZE,
   startupImages,
 } from "../src/shared/startupImages.ts";
 
 const root = new URL("../", import.meta.url);
-const icon = new URL("public/icons/icon-512.png", root).pathname;
+const iconPath = new URL("public/icons/icon-512.png", root).pathname;
 const outDir = new URL("public/splash/", root);
+
+const rgb = (hex: string) => [1, 3, 5].map((i) => Number.parseInt(hex.slice(i, i + 2), 16));
+
+// アイコンの画像の地(クリーム色)を、起動の画面の地の色に塗り替える。そのまま置くと、地の上にクリーム色の四角が浮く。
+// 地とぴったり同じ色の画素だけを替える。輪郭のなめらかにした画素は黒との混ざりなので、替えなくても見分けがつかない。
+const icon = await (async () => {
+  const { data, info } = await sharp(iconPath)
+    .removeAlpha()
+    .raw()
+    .toBuffer({ resolveWithObject: true });
+  const [fr, fg, fb] = rgb(ICON_BACKGROUND);
+  const [tr, tg, tb] = rgb(STARTUP_BACKGROUND);
+  for (let i = 0; i < data.length; i += 3) {
+    if (data[i] === fr && data[i + 1] === fg && data[i + 2] === fb) {
+      data[i] = tr;
+      data[i + 1] = tg;
+      data[i + 2] = tb;
+    }
+  }
+  return sharp(data, { raw: info }).png().toBuffer();
+})();
 
 const logoPng = (size: number) => sharp(icon).resize(size, size).png().toBuffer();
 
