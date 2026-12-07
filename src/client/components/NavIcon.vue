@@ -1,7 +1,15 @@
 <script setup lang="ts">
 // 行き先のアイコン(ユーザーから受け取った kakomu-icons)。線は currentColor。
 // 選ばれているとき(親の Link の data-void-active。親に group を付ける)は、だんごの色で塗る。
-export type NavIconName = "list" | "dish" | "log" | "members" | "stores" | "box" | "logout";
+export type NavIconName =
+  | "list"
+  | "news"
+  | "dish"
+  | "log"
+  | "members"
+  | "stores"
+  | "box"
+  | "logout";
 
 defineProps<{ name: NavIconName }>();
 
@@ -31,6 +39,10 @@ const PINK_ON_HOVER = "fill-none group-hover:fill-pink";
       <circle cx="5.5" cy="12" r="2.4" :class="WHITE" />
       <circle cx="5.5" cy="18" r="2.4" :class="GREEN" />
       <path d="M11 6 H20 M11 12 H20 M11 18 H17" />
+    </template>
+    <template v-else-if="name === 'news'">
+      <path d="M6 16.5 V11 A6 6 0 0 1 18 11 V16.5 L19.5 18 H4.5 Z" :class="PINK" />
+      <path d="M12 3 V5 M10 21 H14" />
     </template>
     <template v-else-if="name === 'dish'">
       <path d="M4.5 11 H19.5 V14.5 A5 5 0 0 1 14.5 19.5 H9.5 A5 5 0 0 1 4.5 14.5 Z" :class="PINK" />

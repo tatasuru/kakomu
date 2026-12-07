@@ -8,6 +8,7 @@ import { reportGroupError } from "../groupErrors";
 import { usePush } from "../push";
 import { showToast } from "../toast";
 import { requestApi } from "./requestApi";
+import { useRequestReply } from "./requestReply";
 import { requestLabels, sentMessage } from "./requests";
 
 type Source = {
@@ -32,7 +33,9 @@ export function useRequests(options: {
   const { groupId, router } = options;
   const api = requestApi(groupId, options.clientId);
   // 書いた後の読み直し。失敗しても、書いたことは成功のまま(live の読み直しと同じく握る)。
-  const refresh = () => router.refresh({ viewTransition: false }).catch(() => undefined);
+  const refresh = async () => {
+    await router.refresh({ viewTransition: false }).catch(() => undefined);
+  };
 
   // 自分の端末の通知がオフなら、送った後に「返事を通知で受け取る」を添える。確かめるのは送った後だけ。
   const push = usePush();
@@ -142,7 +145,8 @@ export function useRequests(options: {
     () => options.source().requests.find((request) => request.id === focusId.value) ?? null,
   );
   const onlyThis = ref(false);
-  const replying = ref(false);
+  const { replyingId, reply } = useRequestReply(api, router, refresh);
+  const replying = computed(() => replyingId.value !== null);
 
   function closeBanner() {
     focusId.value = null;
@@ -152,23 +156,11 @@ export function useRequests(options: {
     history.replaceState(history.state, "", url);
   }
 
-  async function reply(kind: "accept" | "thank") {
-    const request = banner.value;
-    if (!request || replying.value) {
-      return;
+  const replyToBanner = async (kind: "accept" | "thank") => {
+    if (banner.value) {
+      await reply(kind, banner.value.id);
     }
-    replying.value = true;
-    try {
-      await (kind === "accept" ? api.accept(request.id) : api.thank(request.id));
-    } catch (error) {
-      await reportGroupError(error, router, "送れませんでした");
-      return;
-    } finally {
-      replying.value = false;
-    }
-    showToast(kind === "accept" ? "引き受けました" : "ありがとうを送りました");
-    await refresh();
-  }
+  };
 
   /** 帯で「この依頼の品目だけ見る」にしているとき、出す品目か。全部買われた依頼では絞らない(切り替えも出さない)。 */
   const shows = (item: Item) =>
@@ -192,8 +184,8 @@ export function useRequests(options: {
     onlyThis,
     replying,
     closeBanner,
-    accept: () => reply("accept"),
-    thank: () => reply("thank"),
+    accept: () => replyToBanner("accept"),
+    thank: () => replyToBanner("thank"),
     shows,
   };
 }

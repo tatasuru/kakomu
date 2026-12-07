@@ -16,6 +16,7 @@ import { currentInvite } from "./invites";
 import { listItems, purchaseCounts } from "./items";
 import { groupLiveEpoch } from "./live";
 import { purchaseLog } from "./log";
+import { newsCount, newsRequests } from "./news";
 import { listRequests } from "./requestList";
 import { listStores } from "./stores";
 import { timed, withServerTiming } from "./timing";
@@ -43,21 +44,25 @@ export const pageHeaders = defineMiddleware(async (c, next) => {
  * `/g/:groupId` の下のページの loader の共通の入口。Void のレイアウトは loader を持てないので、ページごとに呼ぶ。
  * メンバーでなければ `/` へ送る(設計 §3)。外された・グループが消えた人の画面は、次の操作で `/` に戻る。
  * グループが無いときも同じく `/` へ送るので、グループがあることはメンバーでない人に知られない。
- * レイアウトのグループの切り替え(F-2.7)が読む、自分のグループの一覧も shared に入れる。
+ * レイアウトのグループの切り替え(F-2.7)が読む自分のグループの一覧と、おしらせのタブの数字も shared に入れる。
  */
 async function loadGroupPage(c: CloudContext) {
   const user = requirePageUser(c);
   const groupId = c.req.param("groupId") ?? "";
   // D1 はクエリ1つごとに往復の時間が掛かる(Issue #43)。待つ回数を減らすため、並べて読む。
-  const [member, groups] = await timed(
+  const [member, groups, news] = await timed(
     c,
     "member",
-    Promise.all([findMember(groupId, user.id), myGroups(user.id)]),
+    Promise.all([
+      findMember(groupId, user.id),
+      myGroups(user.id),
+      newsCount(groupId, user.id, Date.now()),
+    ]),
   );
   if (!member) {
     throw new HTTPException(302, { res: c.redirect(routeUrl("/")) });
   }
-  c.set("shared", { ...c.get("shared"), myGroups: groups });
+  c.set("shared", { ...c.get("shared"), myGroups: groups, newsCount: news });
   return { user, member, groupId };
 }
 
@@ -153,6 +158,26 @@ export const logPageLoader = defineHandler(pageHeaders, async (c) => {
     timed(c, "data", Promise.all([purchaseLog(groupId, null), cookedDishes(groupId)])),
   ]);
   return { ...log, dishes };
+});
+
+/**
+ * おしらせの一覧と、依頼1件の画面(docs/specs/news.md)の loader。1件の画面では、その依頼だけを読む。
+ * 30日を過ぎて消えた依頼・形の違う id なら requests は空で、画面が「見つかりません」を出す。
+ */
+export const newsPageLoader = defineHandler(pageHeaders, async (c) => {
+  const user = requirePageUser(c);
+  const groupId = c.req.param("groupId") ?? "";
+  const requestId = c.req.param("requestId");
+  const now = Date.now();
+  const [, [requests, liveEpoch]] = await Promise.all([
+    loadGroupPage(c),
+    timed(
+      c,
+      "data",
+      Promise.all([newsRequests(groupId, user.id, now, requestId), groupLiveEpoch(groupId)]),
+    ),
+  ]);
+  return { requests, liveEpoch: liveEpoch ?? 0, loadedAt: now };
 });
 
 /** 売り場の編集(C5・E5)の loader。グループの名前と、並べる順の売り場を返す。 */

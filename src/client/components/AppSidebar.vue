@@ -6,6 +6,7 @@ import { useSignOut } from "../signOut";
 import BrandLogo from "./BrandLogo.vue";
 import GroupSwitcher from "./GroupSwitcher.vue";
 import NavIcon from "./NavIcon.vue";
+import NewsBadge from "./NewsBadge.vue";
 
 defineProps<{ groupId: string }>();
 
@@ -39,6 +40,7 @@ const { signingOut, signOut } = useSignOut();
           >
             <NavIcon :name="dest.key" />
             <span class="text-title">{{ dest.ja }}</span>
+            <NewsBadge v-if="dest.key === 'news'" class="ml-auto" />
           </Link>
         </li>
       </ul>

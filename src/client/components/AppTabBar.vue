@@ -3,6 +3,7 @@ import { Link } from "@void/vue";
 import { NAV_DESTINATIONS } from "../nav";
 import { onBeforeUnmount, onMounted } from "vue";
 import NavIcon from "./NavIcon.vue";
+import NewsBadge from "./NewsBadge.vue";
 import { nextTabBarScroll } from "./tabBarScroll";
 
 defineProps<{ groupId: string }>();
@@ -38,17 +39,18 @@ onBeforeUnmount(() => {
   <nav
     aria-label="メインタブ"
     data-tabbar
-    class="grid min-h-tabbar grid-cols-3 bg-ink px-6 pt-3 pb-safe-bottom"
+    class="grid min-h-tabbar grid-cols-4 bg-ink px-4 pt-3 pb-safe-bottom"
   >
     <Link
       v-for="dest in NAV_DESTINATIONS"
       :key="dest.key"
       :href="dest.href(groupId)"
       :active-match="dest.match"
-      class="group flex min-h-touch flex-col items-center gap-1 text-ink-on-dark-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse data-void-active:text-ink-inverse"
+      class="group relative flex min-h-touch flex-col items-center gap-1 text-ink-on-dark-muted focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse data-void-active:text-ink-inverse"
     >
       <NavIcon :name="dest.key" />
       <span class="text-caption font-medium group-data-void-active:font-bold">{{ dest.ja }}</span>
+      <NewsBadge v-if="dest.key === 'news'" class="absolute -top-2 left-1/2 ml-1" />
     </Link>
   </nav>
 </template>
