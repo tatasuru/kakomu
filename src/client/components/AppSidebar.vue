@@ -2,6 +2,7 @@
 import { Link, useShared } from "@void/vue";
 import { routeUrl } from "void/routes";
 import { computed } from "vue";
+import { groupHome } from "../../shared/home";
 import { NAV_DESTINATIONS } from "../nav";
 import { useSignOut } from "../signOut";
 import BrandLogo from "./BrandLogo.vue";
@@ -27,7 +28,7 @@ const { signingOut, signOut } = useSignOut();
     class="sticky top-0 flex h-dvh w-62 shrink-0 flex-col gap-6 overflow-y-auto overscroll-none bg-ink px-4 py-6"
   >
     <Link
-      :href="routeUrl('/g/[groupId]', { params: { groupId } })"
+      :href="groupHome(groupId)"
       class="self-start rounded-card px-2 py-1 text-ink-inverse focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse"
     >
       <BrandLogo />

@@ -2,10 +2,10 @@
 import { Link } from "@void/vue";
 import { FetchError } from "void/client";
 import { fetch } from "../navCache";
-import { routeUrl } from "void/routes";
 import { ref } from "vue";
 import { z } from "zod";
 import { TEXT_FIELD_CLASS } from "../formStyles";
+import { groupHome } from "../../shared/home";
 import { DISPLAY_NAME_MAX, displayNameSchema, inviteCodeSchema } from "../../shared/schemas";
 import AppButton from "./AppButton.vue";
 import GroupResultCard from "./GroupResultCard.vue";
@@ -161,10 +161,10 @@ function welcomeBody(group: { ownerName: string | null; memberCount: number }): 
       <p class="text-body text-error">{{ submitError }}</p>
       <Link
         v-if="memberOf"
-        :href="routeUrl('/g/[groupId]', { params: { groupId: memberOf } })"
+        :href="groupHome(memberOf)"
         class="flex min-h-touch items-center text-title underline underline-offset-4 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
       >
-        このグループのリストを開く
+        このグループを開く
       </Link>
     </div>
 
@@ -174,8 +174,8 @@ function welcomeBody(group: { ownerName: string | null; memberCount: number }): 
       :heading="`「${joined.groupName}」に参加しました`"
       :body="welcomeBody(joined)"
       :primary="{
-        href: routeUrl('/g/[groupId]', { params: { groupId: joined.groupId } }),
-        label: 'リストを見る',
+        href: groupHome(joined.groupId),
+        label: 'グループを開く',
       }"
     />
   </form>

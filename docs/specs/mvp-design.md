@@ -63,7 +63,7 @@ flowchart LR
 |---|---|---|---|---|
 | `/login` | C1 / E1 | `pink` | F-1.1 | 不要 |
 | `/login/email` | C1-2 / E1-2 | `pink` | F-1.2〜F-1.4 | 不要 |
-| `/` | — | — | 最後に開いたグループの `/g/:groupId` へ送る。グループが0なら `/groups/new` | 要 |
+| `/` | — | — | 最後に開いたグループの `/g/:groupId/dish` へ送る。グループが0なら `/groups/new` | 要 |
 | `/groups/new` | C2 / E2 | `turquoise` | F-2.1〜F-2.4、F-2.9 | 要 |
 | `/join/:code` | C2(参加のタブ) | `turquoise` | F-2.5。`/groups/new?code=` へ送り、コードを入れた状態で参加のタブを開く(§4.4) | 不要(未ログインならログイン後に戻す) |
 | `/g/:groupId` | B1 / D1 | `pink` | F-3、F-4、F-5 | 要・メンバー |
@@ -621,7 +621,7 @@ z.object({
 - 起動画像から最初の描画までの間に、白い画面が一瞬出る iOS の不具合が報告されている([WebKit Bug 215479](https://bugs.webkit.org/show_bug.cgi?id=215479)、[WebKit Bug 311569](https://bugs.webkit.org/show_bug.cgi?id=311569))。2020 年から直っておらず、ページの背景色を先に指定しても消えなかったと報告されている。KAKOMU でも、地がクリーム色のときは画面全体が一瞬光って見えた(2026-12-04、本番の iPhone)。このため、起動の画面(起動画像と `launch.html`)だけ地を白にして目立たなくする。白い画面を消すのではない
   - アイコンの画像はクリーム色の地を含むので、`scripts/generate-launch-screen.ts` が地と同じ色の画素を白に塗り替えてから使う
   - 地の色は `src/shared/startupImages.ts` の `STARTUP_BACKGROUND`。manifest の `background_color` はクリーム色のまま。Android はそこから起動の画面を作り、この不具合も無いため
-  - `launch.html` からリストの画面に移るとき、地が白からクリーム色に変わる。中身も入れ替わるので目立たないと見ている
+  - `launch.html` から料理・食材の画面に移るとき、地が白からクリーム色に変わる。中身も入れ替わるので目立たないと見ている
 - 次の段階は、`launch.html` を Service Worker でキャッシュして、ネットワークを待たずに出すこと(§10 の Service Worker を入れるとき)。
 
 ## 11. 次に回すもの

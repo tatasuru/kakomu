@@ -10,6 +10,7 @@ import DangoAvatar from "../../../src/client/components/DangoAvatar.vue";
 import AppIcon from "../../../src/client/components/AppIcon.vue";
 import { reportGroupError } from "../../../src/client/groupErrors";
 import { showToast } from "../../../src/client/toast";
+import { groupHome } from "../../../src/shared/home";
 import { jstDotDate } from "../../../src/shared/time";
 import type { Props } from "./members.server";
 
@@ -17,7 +18,7 @@ const props = defineProps<Props>();
 const params = useParams<"/g/[groupId]">();
 const router = useRouter();
 const groupId = computed(() => params.groupId);
-const listHref = computed(() => routeUrl("/g/[groupId]", { params: { groupId: groupId.value } }));
+const homeHref = computed(() => groupHome(groupId.value));
 const inviteHref = computed(() =>
   routeUrl("/g/[groupId]/invite", { params: { groupId: groupId.value } }),
 );
@@ -168,7 +169,7 @@ async function runConfirm() {
     band="navy"
     band-title="GROUP"
     :title="`${groupName}の設定`"
-    :back="{ href: listHref, label: 'リストに戻る' }"
+    :back="{ href: homeHref, label: '料理・食材に戻る' }"
   />
 
   <main class="flex flex-col gap-8 px-4 pt-8 pb-8 lg:max-w-3xl lg:px-8">

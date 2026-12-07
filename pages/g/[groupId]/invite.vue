@@ -9,6 +9,7 @@ import AppHeader from "../../../src/client/components/AppHeader.vue";
 import DangoAvatar from "../../../src/client/components/DangoAvatar.vue";
 import { reportGroupError } from "../../../src/client/groupErrors";
 import { showErrorToast, showToast } from "../../../src/client/toast";
+import { groupHome } from "../../../src/shared/home";
 import { formatInviteCode } from "../../../src/shared/inviteCode";
 import type { InviteCode } from "../../../src/shared/inviteCode";
 import { jstDotDate } from "../../../src/shared/time";
@@ -17,7 +18,6 @@ import type { Props } from "./invite.server";
 const props = defineProps<Props>();
 const params = useParams<"/g/[groupId]">();
 const router = useRouter();
-const listHref = routeUrl("/g/[groupId]", { params: { groupId: params.groupId } });
 const membersHref = routeUrl("/g/[groupId]/members", { params: { groupId: params.groupId } });
 
 // 再発行したら、画面の中だけで新しいコードに替える。
@@ -172,7 +172,11 @@ async function reissue() {
             </span>
           </li>
         </ul>
-        <AppButton variant="secondary" :href="listHref" label="あとで招待してリストへ進む" />
+        <AppButton
+          variant="secondary"
+          :href="groupHome(params.groupId)"
+          label="あとで招待して先へ進む"
+        />
       </section>
     </div>
   </main>
