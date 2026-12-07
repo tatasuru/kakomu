@@ -423,6 +423,7 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
       <section
         v-if="tab === 'to-buy'"
         id="to-buy-panel"
+        data-collapse-tail="page"
         role="tabpanel"
         aria-labelledby="to-buy-tab"
         class="relative isolate flex basis-full flex-col gap-6 px-4 lg:grid lg:items-start lg:px-0 @3xl:grid-cols-2 @6xl:grid-cols-3"
@@ -523,6 +524,7 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
       <section
         v-else
         id="purchased-panel"
+        data-collapse-tail="page"
         role="tabpanel"
         aria-labelledby="purchased-tab"
         class="flex basis-full flex-col gap-3 px-4 lg:max-w-2xl lg:px-0"

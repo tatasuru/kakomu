@@ -240,6 +240,7 @@ const listHref = computed(() => routeUrl("/g/[groupId]", { params: { groupId: pa
 
         <DishPicker
           v-if="rows.length > 0 || (isLoading && !failure)"
+          :data-collapse-tail="pickHeader ? 'page' : undefined"
           :asked="asked"
           :rows="rows"
           :picked="picked"

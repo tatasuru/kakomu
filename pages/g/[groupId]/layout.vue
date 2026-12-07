@@ -17,6 +17,7 @@ usePrefetchTabs(() => params.groupId);
     <AppSidebar :group-id="params.groupId" class="max-lg:hidden" />
     <div class="flex min-h-dvh min-w-0 flex-1 flex-col overflow-y-clip">
       <slot />
+      <div data-collapse-tail="layout" />
       <AppTabBar :group-id="params.groupId" class="sticky bottom-0 z-10 mt-auto lg:hidden" />
     </div>
   </div>

@@ -427,7 +427,12 @@ async function save() {
       <p role="status" class="sr-only">{{ announcement }}</p>
     </section>
 
-    <form novalidate class="flex flex-col gap-2" @submit.prevent="addStore">
+    <form
+      novalidate
+      data-collapse-tail="page"
+      class="flex flex-col gap-2"
+      @submit.prevent="addStore"
+    >
       <label for="new-store" class="flex items-baseline gap-2">
         <span class="text-label-en">ADD STORE</span>
         <span class="text-caption text-ink-muted">お店を追加</span>

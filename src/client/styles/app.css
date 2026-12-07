@@ -277,8 +277,13 @@ html:has(dialog[open], :popover-open) :is([data-tabbar], [data-sidebar]) {
    scroll-driven animations は描画の側でスクロールと同じ瞬間に動くので、iOS の慣性スクロールでも帯が遅れない。
    寸法を測るまで(data-collapsible が付くまで)は動かさない。 */
 /* 少しはスクロールできるが縮む量に届かないページでは、足りない分だけ下に余白を足して縮み切れるようにする。
-   量は AppHeader.vue が測って --collapse-tail に書く(headerCollapse.ts の collapseTail)。 */
-body {
+   量は AppHeader.vue が測って --collapse-tail に書く(headerCollapse.ts の collapseTail)。
+   入れる場所は1つだけ。グループの中の画面では、貼り付いたタブとサイドバーが余白の手前で止まって浮かないよう、
+   レイアウトの中のタブの上(layout)に入れる。タブの上に貼り付いた入力欄やボタンがある画面では、それも浮かないよう、
+   その手前の中身(page)に入れる。どちらも無い画面(グループをつくる など)では body の下に入れる。 */
+body:not(:has([data-collapse-tail])),
+[data-collapse-tail="page"],
+body:not(:has([data-collapse-tail="page"])) [data-collapse-tail="layout"] {
   padding-bottom: var(--collapse-tail, 0px);
 }
 
