@@ -46,7 +46,8 @@ const { signingOut, signOut } = useSignOut();
       </ul>
     </nav>
 
-    <!-- キャンバス D1・E4・E5 のサイドバーの下端の区切り。設定のリンクとログアウト。 -->
+    <!-- キャンバス D1・E4・E5 のサイドバーの下端の区切り。設定のリンクとログアウト。
+         お店の編集はグループの設定の中から開くので、ここには置かない。 -->
     <div class="mt-auto flex flex-col gap-1 border-t border-ink-raised pt-4">
       <Link
         :href="routeUrl('/g/[groupId]/members', { params: { groupId } })"
@@ -54,13 +55,6 @@ const { signingOut, signOut } = useSignOut();
       >
         <NavIcon name="members" />
         <span class="text-title">グループの設定</span>
-      </Link>
-      <Link
-        :href="routeUrl('/g/[groupId]/stores', { params: { groupId } })"
-        class="group flex min-h-touch items-center gap-3 rounded-card px-4 text-ink-on-dark-muted hover:bg-ink-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse data-void-active:bg-ink-raised data-void-active:text-ink-inverse"
-      >
-        <NavIcon name="stores" />
-        <span class="text-title">お店の編集</span>
       </Link>
       <button
         type="button"

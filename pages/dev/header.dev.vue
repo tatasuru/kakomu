@@ -8,7 +8,7 @@ const samples = {
   turquoise: { bandTitle: "DISH", title: "料理から材料を出す" },
   orange: { bandTitle: "PICK", title: "材料を選ぶ" },
   sky: { bandTitle: "LOG", title: "履歴" },
-  navy: { bandTitle: "MEMBERS", title: "わが家・3人" },
+  navy: { bandTitle: "GROUP", title: "わが家の設定" },
 } as const;
 type Band = keyof typeof samples;
 const bands = Object.keys(samples) as Array<Band>;

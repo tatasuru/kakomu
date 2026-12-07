@@ -166,8 +166,8 @@ async function runConfirm() {
 <template>
   <AppHeader
     band="navy"
-    band-title="MEMBERS"
-    :title="`${groupName}・${members.length}人`"
+    band-title="GROUP"
+    :title="`${groupName}の設定`"
     :back="{ href: listHref, label: 'リストに戻る' }"
   />
 
@@ -217,7 +217,7 @@ async function runConfirm() {
         <AppButton v-if="isOwner" variant="primary" :href="inviteHref" label="メンバーを招待" />
       </section>
 
-      <!-- スマホから売り場の編集(C5)へ入るのはここだけ。PC はサイドバーにもある。
+      <!-- 売り場の編集(C5)へのメニューの入り口はここだけ。PC のサイドバーには置かない。
            見出しが無いと、上のメンバーの一覧とひと続きに見えるので、ほかの節と同じ見出しを付ける。 -->
       <section aria-labelledby="stores-title" class="flex flex-col gap-3">
         <div class="flex flex-col items-center">
