@@ -68,7 +68,7 @@ flowchart LR
 | `/join/:code` | C2(参加のタブ) | `turquoise` | F-2.5。`/groups/new?code=` へ送り、コードを入れた状態で参加のタブを開く(§4.4) | 不要(未ログインならログイン後に戻す) |
 | `/g/:groupId` | B1 / D1 | `pink` | F-3、F-4、F-5 | 要・メンバー |
 | `/g/:groupId/news`・`/g/:groupId/news/:requestId` | —([news](news.md)) | `orange` | 依頼のおしらせと履歴 | 要・メンバー |
-| `/g/:groupId/dish` | B2 / D2 | `turquoise` | F-6.1、F-6.7、F-6.8 | 要・メンバー |
+| `/g/:groupId/dish` | B2 / D2 | `turquoise` | 今日の夕飯([dinner](dinner.md))、F-6.1、F-6.7、F-6.8 | 要・メンバー |
 | `/g/:groupId/dish#pick` | B3 / D2 | `orange` | F-6.2〜F-6.6。`/dish` と同じページで、材料を選ぶ段だけを履歴に積む。PC は D2 の右側に並べる(P3-2) | 要・メンバー |
 | `/g/:groupId/dish/:dishId` | —([dish-recipe](dish-recipe.md)) | `orange` | つくった料理のレシピ | 要・メンバー |
 | `/g/:groupId/log` | B4 / D3 | `sky` | F-7 | 要・メンバー |
@@ -241,6 +241,7 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 | group_id | text FK(cascade) | |
 | item_id | text FK → item.id(cascade) | その追加が入った品目。新しい行をつくった追加は `id` と同じ、まとめた追加(F-4.4)はまとめた先の行 |
 | created_at | integer | |
+| dish_log_id | text null | 料理からの追加なら、その `dish_log` の id([dinner](dinner.md)) |
 
 - 送り直された追加を見分けるために持つ。まとめた追加は品目の行に id が残らないため、この表が無いと、送り直しで数を二重に足してしまう。
 
@@ -270,6 +271,9 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 | item_count | integer | リストに入れた品目の数 |
 | created_by | text FK → user.id(set null) | |
 | created_at | integer | |
+| canceled_at | integer null | 夕飯をやめた時刻([dinner](dinner.md)) |
+
+**dinner**(今日の夕飯): [dinner](dinner.md) を見る。
 
 **dish_recipe**(つくった料理のレシピ): [dish-recipe](dish-recipe.md) を見る。
 
@@ -345,7 +349,7 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 専用の表は作らない(要件どおり)。
 
 - 買ったもの(F-7.1): `item` の `status = 'purchased'` を `purchased_at` の新しい順に、JST の日付でまとめる。1回に14日分を読み、それより前は「もっと見る」で14日ずつ足す。14日は、買ったものがある日で数える(暦の14日にすると、買い物をしない日が続いたときに1回分が空になるため)。
-- 作った料理(F-7.3): `dish_log` を新しい順に20件。
+- 作った料理(F-7.3): `dish_log` を新しい順に20件。それより前は「もっと見る」で20件ずつ足す。
 
 ### 5.3 購入済みタブ
 
@@ -354,7 +358,7 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 ### 5.4 抜けた人・消したグループ
 
 - メンバーを外す・抜けるとき: `member` の行だけを消す。`item.added_by` などの記録は残す。画面は、`added_by` の人がもう `member` にいなければ「抜けたメンバー」と出す。
-- グループを消すとき: `src/server/groups.ts` の `deleteGroup` が、アプリの表(`dish_log`・`dish_recipe`・`item_add`・`item_memory`・`item`・`store`・`group_invite`・`ai_usage`)→ `member` → `organization` の順に、1つの `db.batch` で消す。外部キーの cascade だけに頼らない。グループにぶら下がる表を足したら、`deleteGroup` にも足す。`join_attempt` はグループを持たないので残す。
+- グループを消すとき: `src/server/groups.ts` の `deleteGroup` が、アプリの表(`dinner`・`dish_log`・`dish_recipe`・`item_add`・`item_memory`・`item`・`store`・`group_invite`・`ai_usage`)→ `member` → `organization` の順に、1つの `db.batch` で消す。外部キーの cascade だけに頼らない。グループにぶら下がる表を足したら、`deleteGroup` にも足す。`join_attempt` はグループを持たないので残す。
 - アカウントの削除は MVP で作らない(要件にない)。
 
 ## 6. 買い物リスト
@@ -557,7 +561,7 @@ z.object({
 - 画面の初期のチェック: 材料は付ける。調味料は外す(§1.1 の仮決め)。最近買った品目(同じ `name_key` を14日以内に購入)は外し、「〇月〇日 購入・残ってるかも」と添える(F-6.3)。14日は仮決め。
 - 「リストに追加」で、チェックした行を `POST /api/g/:groupId/items/bulk` でまとめて入れる。中身は画面が送ってくるので、AI の返事と同じとは限らない。サーバーで、件数(25件まで)、各行の名前・数・単位(§6.6 と同じ Zod)、売り場がそのグループのものか(§6.6)、料理名(1〜30文字)を確かめ直す。`dish_name` に料理名を入れ(F-6.6)、`dish_log` に1行足す。まとめ(F-4.4)は1行ずつ同じ規則で行う。
 - 料理から追加した品目は `item_memory` にも `source = ai` で入れる(すでに `user` の行があれば上書きしない)。
-- 最近つくった料理(F-6.7): `dish_log` の直近10件(同じ料理名は1つにまとめる)を B2 に出す。行を押すとレシピ([dish-recipe](dish-recipe.md))を開き、「また作る」を押すと料理名と人数が入る。
+- 最近つくった料理(F-6.7): `dish_log` の直近10件(同じ料理名は1つにまとめる)を、B2 の入力欄にフォーカスがある間だけ出す。押すと料理名と人数が入る。
 
 ### 8.3 使い回し
 
@@ -577,7 +581,7 @@ z.object({
 - 数えるのは AI を呼ぶ前。D1 で `update ... set dish_count = dish_count + 1 where ... and dish_count < 60 returning` を使い、増やせたときだけ呼ぶ(同時に押しても上限を超えないように)。料理からはグループ・人・アプリ全体の3行を、振り分けはグループの日次とアプリ全体の2行を、それぞれこの形で増やす。途中の行で増やせなかったら、先に増やした行を戻して呼ばない。
 - 振り分けの日次は、日が替わったときの数え直しも同じ1文に入れる(`set classify_day_count = case when classify_day = :today then classify_day_count + 1 else 1 end, classify_day = :today where ... and (classify_day != :today or classify_day_count < 50)`)。
 - **回数を戻すのは、Anthropic の API がエラーを返したとき(返事の最初の部分が届く前)だけ。** 利用者がページを閉じた・接続が切れたときは戻さない。接続を切るたびに戻すと、回数を使わずに AI を何度でも呼べてしまうため。返事が届いた後に検証で落ちたときも戻さない(AI の料金はもう掛かっているため)。
-- 残りの回数は B2 のボタンの近くに「今月あと12回」と出す(F-6.8)。残り5回以下で色を変える。出すのはグループと本人の残りの少ないほう。アプリ全体の残りは出さない。
+- 残りの回数は、B2 の入力欄にフォーカスがある間「今月あと12回」と出す(F-6.8)。残り5回以下で色を変える。出すのはグループと本人の残りの少ないほう。アプリ全体の残りは出さない。
 - `AI_APP_MONTHLY_LIMIT_DISH` と `AI_APP_MONTHLY_LIMIT_CLASSIFY` の値は、月100クレジットと1回あたりの料金から決める。料金は導入時に Anthropic の料金表で確かめ、[environments](../guidelines/environments.md) に式と値を書く。
 
 ### 8.5 失敗したとき
