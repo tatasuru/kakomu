@@ -42,6 +42,8 @@ function fromHistory(logs: Array<Log>, dinners: Array<Dinner> = []) {
 const names = (candidates: ReturnType<typeof dinnerCandidates>) =>
   candidates.map(({ dishName }) => dishName);
 
+const standardsOn = (now: number) => names(dinnerCandidates({ logs: [], dinners: [] }, now));
+
 describe("dinnerCandidates", () => {
   it("2回以上作った料理を先に、その中は最後に作ってから長い順に並べる", () => {
     const candidates = fromHistory([
@@ -110,9 +112,8 @@ describe("dinnerCandidates", () => {
 
   it("記録が無ければ定番を2人分で出す。あれば最後に使った人数にし、同じ料理は重ねない", () => {
     const first = dinnerCandidates({ logs: [], dinners: [] }, NOW);
-    expect(names(first)).toEqual(STANDARD_DINNERS);
+    expect(names(first).sort()).toEqual([...STANDARD_DINNERS].sort());
     expect(first[0]).toMatchObject({
-      dishName: STANDARD_DINNERS[0],
       servings: 2,
       dishLogId: null,
       caption: "定番",
@@ -126,8 +127,13 @@ describe("dinnerCandidates", () => {
     expect(later.find(({ caption }) => caption === "定番")?.servings).toBe(5);
   });
 
-  it("30件までにする", () => {
-    const logs = Array.from({ length: 40 }, (_, i) => log(`料理${i}`, 10 + i));
+  it("定番は日ごとに3つずつずらし、同じ日は同じ順で出す", () => {
+    expect(standardsOn(NOW + DAY_MS).slice(0, 3)).toEqual(standardsOn(NOW).slice(3, 6));
+    expect(standardsOn(NOW + 1)).toEqual(standardsOn(NOW));
+  });
+
+  it("60件までにする", () => {
+    const logs = Array.from({ length: 70 }, (_, i) => log(`料理${i}`, 10 + i));
     expect(dinnerCandidates({ logs, dinners: [] }, NOW)).toHaveLength(CANDIDATES_MAX);
   });
 });

@@ -11,22 +11,50 @@ const OTHER_DISH_DAYS = 3;
 const OTHER_DISHES_MAX = 3;
 
 /** loader が返す候補の数。画面は3つずつ出す。 */
-export const CANDIDATES_MAX = 30;
+export const CANDIDATES_MAX = 60;
 
-/** 記録の少ないグループでも選べるように足す、ふつうの家の夕飯。 */
+/** 記録の少ないグループでも選べるように足す、ふつうの家の夕飯。似た料理が続かない順に並べる。 */
 export const STANDARD_DINNERS: ReadonlyArray<string> = [
   "カレー",
-  "肉じゃが",
   "生姜焼き",
-  "唐揚げ",
-  "ハンバーグ",
   "焼き魚",
   "麻婆豆腐",
-  "親子丼",
   "オムライス",
-  "焼きそば",
-  "豚汁",
+  "肉じゃが",
+  "唐揚げ",
   "寄せ鍋",
+  "ハンバーグ",
+  "親子丼",
+  "ぶりの照り焼き",
+  "餃子",
+  "クリームシチュー",
+  "豚汁",
+  "チキン南蛮",
+  "焼きそば",
+  "鮭のムニエル",
+  "回鍋肉",
+  "ロールキャベツ",
+  "牛丼",
+  "さばの味噌煮",
+  "青椒肉絲",
+  "ミートソースパスタ",
+  "筑前煮",
+  "とんかつ",
+  "チャーハン",
+  "鶏の照り焼き",
+  "キムチ鍋",
+  "グラタン",
+  "お好み焼き",
+  "アジフライ",
+  "エビチリ",
+  "ハヤシライス",
+  "肉豆腐",
+  "鶏つくね",
+  "豚の角煮",
+  "ナポリタン",
+  "おでん",
+  "野菜炒め",
+  "すき焼き",
 ];
 
 /** 候補の1つ。dishLogId は、その料理のいちばん新しい dish_log の id で、レシピを開くのに使う。 */
@@ -78,6 +106,7 @@ export type CookedHistory = {
 /**
  * 今日の夕飯の候補。2回以上作った料理が先で、その中は最後に作ってから長い順。やめただけの料理は記録の最後、
  * そのあとに定番を足す。最近作った料理は出さない。
+ * 定番は、毎日同じ料理から始まらないように、日ごとに3つずつずらす。
  * 作った回数は日で数える。夕飯が指す dish_log は、その夕飯と同じ1回なので、夕飯の日だけを数える。
  */
 export function dinnerCandidates(
@@ -123,7 +152,10 @@ export function dinnerCandidates(
     .sort(
       (a, b) => Number(b.times >= 2) - Number(a.times >= 2) || (b.since ?? -1) - (a.since ?? -1),
     );
-  const standards = STANDARD_DINNERS.filter((dishName) => !dishes.has(nameKey(dishName)));
+  const first = (daysBetween("1970-01-01", today) * 3) % STANDARD_DINNERS.length;
+  const standards = [...STANDARD_DINNERS.slice(first), ...STANDARD_DINNERS.slice(0, first)].filter(
+    (dishName) => !dishes.has(nameKey(dishName)),
+  );
   return [
     ...history.map(({ dishName, dishKey, servings, dishLogId, since }) => ({
       dishName,
