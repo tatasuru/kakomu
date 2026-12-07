@@ -4,6 +4,7 @@ import {
   aiUserUsageTable,
   dishCacheTable,
   dishLogTable,
+  dishRecipeTable,
   groupInviteTable,
   itemAddTable,
   itemMemoryTable,
@@ -62,6 +63,7 @@ export async function resetGroupRows(
   await db.delete(aiUserUsageTable);
   await db.delete(dishCacheTable);
   await db.delete(dishLogTable);
+  await db.delete(dishRecipeTable);
   await db.delete(itemAddTable);
   await db.delete(itemMemoryTable);
   await db.delete(itemTable);
