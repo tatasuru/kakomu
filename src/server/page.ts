@@ -17,6 +17,7 @@ import { listItems, purchaseCounts } from "./items";
 import { groupLiveEpoch } from "./live";
 import { purchaseLog } from "./log";
 import { newsCount, newsRequests } from "./news";
+import { findDish } from "./recipe";
 import { listRequests } from "./requestList";
 import { listStores } from "./stores";
 import { timed, withServerTiming } from "./timing";
@@ -65,12 +66,6 @@ async function loadGroupPage(c: CloudContext) {
   c.set("shared", { ...c.get("shared"), myGroups: groups, newsCount: news });
   return { user, member, groupId };
 }
-
-/** `/g/:groupId` の下のページの loader。どのページがこれらを使っているかは page.test.ts が確かめる。 */
-export const groupPageLoader = defineHandler(pageHeaders, async (c) => {
-  await loadGroupPage(c);
-  return {};
-});
 
 /**
  * リスト(B1・D1)の loader。売り場(非表示も。品目を「その他」に出すのに要る)、品目(買うもの全部と今日の購入済み)、
@@ -143,6 +138,15 @@ export const dishPageLoader = defineHandler(pageHeaders, async (c) => {
         dishName: c.req.query("dish"),
         servings: Number(c.req.query("servings")),
       }).data ?? null,
+  };
+});
+
+/** レシピ(docs/specs/dish-recipe.md)の loader。保存したものを読むだけで、AI は呼ばない(先読みでも動くため)。 */
+export const recipePageLoader = defineHandler(pageHeaders, async (c) => {
+  const { groupId } = await loadGroupPage(c);
+  const dish = await findDish(groupId, c.req.param("dishId") ?? "");
+  return {
+    dish: dish && { dishName: dish.dishName, servings: dish.servings, recipe: dish.recipe },
   };
 });
 

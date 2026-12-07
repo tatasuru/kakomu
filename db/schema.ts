@@ -180,6 +180,8 @@ export const aiUsageTable = sqliteTable(
     // 振り分けの日次の上限を数えている JST の日。料理からで先に行ができたときは null。
     classifyDay: text("classify_day"),
     classifyDayCount: integer("classify_day_count").notNull(),
+    // レシピの回数(docs/specs/dish-recipe.md)。
+    recipeCount: integer("recipe_count").notNull().default(0),
   },
   (table) => [primaryKey({ columns: [table.groupId, table.month] })],
 );
@@ -211,6 +213,22 @@ export const dishLogTable = sqliteTable(
     createdAt: integer("created_at").notNull(),
   },
   (table) => [index("dish_log_group_id_created_at_idx").on(table.groupId, table.createdAt)],
+);
+
+/**
+ * つくった料理のレシピ(docs/specs/dish-recipe.md)。グループ・料理名・人数で1行。作り直すと上書きする。
+ * recipe は src/shared/recipe.ts の形の JSON。
+ */
+export const dishRecipeTable = sqliteTable(
+  "dish_recipe",
+  {
+    groupId: groupIdColumn(),
+    dishKey: text("dish_key").notNull(),
+    servings: integer("servings").notNull(),
+    recipe: text("recipe").notNull(),
+    createdAt: integer("created_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.groupId, table.dishKey, table.servings] })],
 );
 
 /**

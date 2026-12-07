@@ -344,8 +344,10 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
     :class="selecting ? 'lg:pb-32' : 'lg:pb-8'"
     class="flex flex-1 flex-col gap-6 pt-8 lg:flex-row lg:flex-wrap lg:content-start lg:items-start lg:px-8"
   >
-    <div v-if="banner" class="basis-full px-4 lg:max-w-2xl lg:px-0">
+    <!-- 幅は中のカードで抑える。この箱に max-w を付けると、空いた右側にタブと入力欄が入り込む。 -->
+    <div v-if="banner" class="basis-full px-4 lg:px-0">
       <RequestBanner
+        class="lg:max-w-2xl"
         v-model:only-this="requests.onlyThis.value"
         :request="banner"
         :busy="requests.replying.value"
