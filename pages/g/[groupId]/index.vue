@@ -339,8 +339,10 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
     </template>
   </AppHeader>
 
+  <!-- PC の頼むモードでは、下に固定したバーに最後の行が隠れないよう、下を広く空ける。 -->
   <main
-    class="flex flex-1 flex-col gap-6 pt-8 lg:flex-row lg:flex-wrap lg:content-start lg:items-start lg:px-8 lg:pb-8"
+    :class="selecting ? 'lg:pb-32' : 'lg:pb-8'"
+    class="flex flex-1 flex-col gap-6 pt-8 lg:flex-row lg:flex-wrap lg:content-start lg:items-start lg:px-8"
   >
     <div v-if="banner" class="basis-full px-4 lg:max-w-2xl lg:px-0">
       <RequestBanner
@@ -359,11 +361,18 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
     <!-- タブバーの上端(タブバーの上の余白・押せる高さ・下の余白)に下端を合わせて貼り付ける。
          PC は xl より狭いとタブの次の段に、xl からはタブの横に置く。並ぶかどうかを入る幅に任せると、タブの文字の幅で
          決まり、Web フォントが届く前後で入れ替わって、下の売り場が跳ねる(1280px で起きた)。xl より狭いときの幅は中で
-         抑える(この箱に max-w を付けると、また入る幅で並んでしまう)。 -->
+         抑える(この箱に max-w を付けると、また入る幅で並んでしまう)。
+         flex の子は static でも z-index が効くので、PC では帯(z-10)より下、候補と「×N」の欄を重ねる売り場より上の z-1 にする。
+         PC の頼むモードでは、どこまでスクロールしても「頼む」を押せるよう、サイドバー(w-62)の右の下端に固定する。 -->
     <div
       data-composer
       data-above-tabbar
-      class="sticky bottom-[calc(var(--spacing)*3+var(--spacing-touch)+var(--spacing-safe-bottom))] z-10 order-last mt-auto rounded-t-sheet bg-surface px-4 py-3 lg:static lg:order-none lg:mt-0 lg:min-w-0 lg:basis-full lg:rounded-none lg:bg-transparent lg:p-0 xl:max-w-2xl xl:flex-1"
+      :class="
+        selecting
+          ? 'lg:fixed lg:right-0 lg:bottom-0 lg:left-62 lg:rounded-none lg:border-t-control lg:border-ink lg:px-8 lg:py-4'
+          : 'lg:static lg:z-1 lg:order-none lg:mt-0 lg:min-w-0 lg:basis-full lg:rounded-none lg:bg-transparent lg:p-0 xl:max-w-2xl xl:flex-1'
+      "
+      class="sticky bottom-[calc(var(--spacing)*3+var(--spacing-touch)+var(--spacing-safe-bottom))] z-10 order-last mt-auto rounded-t-sheet bg-surface px-4 py-3"
     >
       <ItemComposer
         v-show="!selecting"
@@ -377,8 +386,11 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
         enter-active-class="transition-[opacity,translate] duration-300 ease-spring motion-reduce:transition-none"
         enter-from-class="translate-y-4 opacity-0"
       >
-        <div v-if="selecting" class="flex min-h-input items-center gap-3 lg:max-w-2xl">
-          <p role="status" class="flex min-w-0 flex-1 items-baseline gap-1 text-title">
+        <div
+          v-if="selecting"
+          class="flex min-h-input items-center gap-3 lg:justify-center lg:gap-8"
+        >
+          <p role="status" class="flex min-w-0 flex-1 items-baseline gap-1 text-title lg:flex-none">
             <span
               :key="requests.selectedIds.value.length"
               class="inline-block text-numeral animate-pop motion-reduce:animate-none"
@@ -390,7 +402,7 @@ const composer = useTemplateRef<InstanceType<typeof ItemComposer>>("composer");
           <button
             type="button"
             :disabled="requests.selectedIds.value.length === 0"
-            class="group inline-flex min-h-touch items-center gap-3 rounded-pill bg-ink py-2 pr-2 pl-6 text-title text-ink-inverse transition-[scale,background-color] duration-150 ease-spring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:scale-95 disabled:bg-disabled disabled:text-ink-muted motion-reduce:transition-none"
+            class="group inline-flex min-h-touch items-center gap-3 rounded-pill bg-ink py-2 pr-2 pl-6 text-title lg:min-h-input lg:w-60 lg:justify-between lg:pr-3 lg:pl-8 text-ink-inverse transition-[scale,background-color] duration-150 ease-spring focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink active:scale-95 disabled:bg-disabled disabled:text-ink-muted motion-reduce:transition-none"
             @click="requests.sheetOpen.value = true"
           >
             頼む
