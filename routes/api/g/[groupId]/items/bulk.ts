@@ -27,7 +27,7 @@ export const POST = defineHandler.withValidator({ body: bulkAddRequestSchema })(
   if (result.ok) {
     // レシピは応答の後に作る(docs/specs/dish-recipe.md)。作れなければ、レシピの画面を開いたときに作る。
     keepRunning(c, ensureRecipe({ groupId, dishId: body.id, now: Date.now() }));
-    return { items: result.items };
+    return { items: result.items, tonight: result.tonight };
   }
   const { status, message } = ITEM_ERRORS[result.reason];
   return c.json({ message }, status);

@@ -11,6 +11,7 @@ import { MAX_GROUPS_PER_USER } from "../shared/myGroups";
 import { loginPath, safeRedirect } from "../shared/redirect";
 import { findMember } from "./access";
 import { DISH_GROUP_MONTHLY_LIMIT, dishRemaining } from "./ai/usage";
+import { tonight } from "./dinner";
 import { recentDishes, recentPurchases } from "./dish";
 import { countMyGroups, groupName, groupWithMembers, homeGroupId, myGroups } from "./groups";
 import { currentInvite } from "./invites";
@@ -112,14 +113,14 @@ export const listPageLoader = defineHandler(pageHeaders, async (c) => {
 
 /**
  * 料理から(B2・B3・D2)の loader。AI に渡す表示中の売り場(並べる順)、最近つくった料理(F-6.7)、
- * 最近買った品目(F-6.3)、今月の残りの回数(F-6.8)を返す。
+ * 最近買った品目(F-6.3)、今月の残りの回数(F-6.8)、今日の夕飯(docs/specs/dinner.md)を返す。
  * 履歴の「また作る」(F-7.3)から来たときは、`?dish=` と `?servings=` を料理名と人数のはじめの値として返す。
  * 形が合わなければ(手で書き換えたなど)、はじめの値は無しにする。
  */
 export const dishPageLoader = defineHandler(pageHeaders, async (c) => {
   const { user, groupId } = await loadGroupPage(c);
   const now = Date.now();
-  const [stores, dishes, purchases, remaining] = await timed(
+  const [stores, dishes, purchases, remaining, dinner] = await timed(
     c,
     "data",
     Promise.all([
@@ -127,10 +128,12 @@ export const dishPageLoader = defineHandler(pageHeaders, async (c) => {
       recentDishes(groupId),
       recentPurchases(groupId, now),
       dishRemaining(groupId, user.id, now),
+      tonight(groupId, now),
     ]),
   );
   return {
     stores: stores.filter((store) => store.visible).map(({ id, name }) => ({ id, name })),
+    tonight: dinner,
     recentDishes: dishes,
     recentPurchases: purchases,
     quota: { remaining, limit: DISH_GROUP_MONTHLY_LIMIT },

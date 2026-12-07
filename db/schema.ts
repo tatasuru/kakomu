@@ -1,15 +1,12 @@
-import { organizationTable, userTable } from "@auth-schema";
+import { userTable } from "@auth-schema";
 import { sql } from "void/db";
 import { index, integer, primaryKey, real, sqliteTable, text, uniqueIndex } from "void/schema-d1";
 import { ASSIGNED_BY, ITEM_STATUSES, MEMORY_SOURCES } from "../src/shared/items";
 import { STORE_KINDS } from "../src/shared/stores";
 import { UNITS } from "../src/shared/units";
+import { groupIdColumn } from "./schema/columns";
 
-/** グループにぶら下がる表の group_id。グループを消すときは、cascade に頼らずアプリから消す(設計 §5.4)。 */
-const groupIdColumn = () =>
-  text("group_id")
-    .notNull()
-    .references(() => organizationTable.id, { onDelete: "cascade" });
+export * from "./schema/dinner";
 
 /**
  * ログインのコードを送った記録(設計 §5.1)。同じアドレス・同じ IP からの送りすぎを数える。
@@ -146,6 +143,8 @@ export const itemAddTable = sqliteTable("item_add", {
     .notNull()
     .references(() => itemTable.id, { onDelete: "cascade" }),
   createdAt: integer("created_at").notNull(),
+  // この行を書いた料理からの追加(dish_log の id)。1品ずつの追加では null(docs/specs/dinner.md)。
+  dishLogId: text("dish_log_id"),
 });
 
 /** 覚えた品目(設計 §5.1)。グループと name_key で1行。人が変えた行(source = user)は AI で上書きしない。 */
@@ -211,6 +210,8 @@ export const dishLogTable = sqliteTable(
     itemCount: integer("item_count").notNull(),
     createdBy: text("created_by").references(() => userTable.id, { onDelete: "set null" }),
     createdAt: integer("created_at").notNull(),
+    // 今日の夕飯にするのをやめた時刻。候補を選ぶとき、作ったと数えない。履歴には出す(docs/specs/dinner.md)。
+    canceledAt: integer("canceled_at"),
   },
   (table) => [index("dish_log_group_id_created_at_idx").on(table.groupId, table.createdAt)],
 );
