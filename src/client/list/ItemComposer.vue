@@ -5,6 +5,7 @@ import { ITEM_MULTIPLIER_MAX, addItemRequestSchema } from "../../shared/schemas"
 import type { AddItemRequest } from "../../shared/schemas";
 import { QUANTITY_MAX } from "../../shared/units";
 import AppIcon from "../components/AppIcon.vue";
+import CountPill from "../components/CountPill.vue";
 import ItemSuggestions from "./ItemSuggestions.vue";
 import type { Suggestion } from "./suggest";
 
@@ -18,7 +19,7 @@ const multiplier = ref(1);
 const multiplierOpen = ref(false);
 const error = ref("");
 const input = useTemplateRef<HTMLInputElement>("input");
-const ids = { error: useId(), multiplier: useId(), suggestions: useId() };
+const ids = { error: useId(), suggestions: useId() };
 
 /** 打つのが止まって300ms後に絞り込む(設計 §6.7)。空にしたときは待たずに「よく買うもの」に戻す。 */
 const SUGGEST_DELAY_MS = 300;
@@ -123,22 +124,7 @@ function onKeydown(event: KeyboardEvent) {
   }
 }
 
-function stepMultiplier(delta: 1 | -1) {
-  multiplier.value = Math.min(Math.max(multiplier.value + delta, 1), ITEM_MULTIPLIER_MAX);
-}
-
-/** 「×N」の欄の外へフォーカスが出たら閉じる。 */
-function closeOnLeave(event: FocusEvent) {
-  const wrapper = event.currentTarget as HTMLElement;
-  if (!wrapper.contains(event.relatedTarget as Node | null)) {
-    multiplierOpen.value = false;
-  }
-}
-
 defineExpose({ focus: () => input.value?.focus() });
-
-const roundButton =
-  "inline-flex size-touch shrink-0 items-center justify-center rounded-full border-control border-current text-item focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current disabled:cursor-not-allowed disabled:opacity-40";
 </script>
 
 <template>
@@ -183,53 +169,23 @@ const roundButton =
           @blur="focused = false"
           @keydown="onKeydown"
         />
-        <div class="relative" @focusout="closeOnLeave" @keydown.esc="multiplierOpen = false">
-          <button
-            type="button"
-            :aria-expanded="multiplierOpen"
-            :aria-controls="ids.multiplier"
-            :aria-label="`${multiplier}つ分。押すと数を変えられます`"
-            :class="multiplier > 1 ? 'bg-ink text-ink-inverse' : 'bg-cream text-ink'"
-            class="inline-flex h-touch min-w-14 items-center justify-center rounded-pill px-3 font-display text-item font-extrabold focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-            @click="multiplierOpen = !multiplierOpen"
-          >
-            ×{{ multiplier }}
-          </button>
-          <div
-            v-show="multiplierOpen"
-            :id="ids.multiplier"
-            role="group"
-            aria-label="いくつ分か"
-            class="absolute right-0 bottom-full z-20 mb-2 flex w-60 flex-col gap-3 rounded-card bg-ink p-4 text-ink-inverse lg:top-full lg:bottom-auto lg:mt-2 lg:mb-0"
-          >
-            <div class="flex items-center justify-between gap-2">
-              <button
-                type="button"
-                aria-label="1つ減らす"
-                :disabled="multiplier <= 1"
-                :class="roundButton"
-                @click="stepMultiplier(-1)"
-              >
-                −
-              </button>
-              <span aria-live="polite" class="text-title">
-                <span class="text-numeral">{{ multiplier }}</span> つ分
-              </span>
-              <button
-                type="button"
-                aria-label="1つ増やす"
-                :disabled="multiplier >= ITEM_MULTIPLIER_MAX"
-                :class="roundButton"
-                @click="stepMultiplier(1)"
-              >
-                ＋
-              </button>
-            </div>
+        <CountPill
+          v-model="multiplier"
+          v-model:open="multiplierOpen"
+          unit="つ分"
+          step="1つ"
+          group-label="いくつ分か"
+          :min="1"
+          :max="ITEM_MULTIPLIER_MAX"
+          :marked="multiplier > 1"
+        >
+          <span class="font-display text-item font-extrabold">×{{ multiplier }}</span>
+          <template #hint>
             <p class="text-caption text-ink-on-dark-muted">
               「卵2パック」「牛乳 2」のように打っても指定できます。
             </p>
-          </div>
-        </div>
+          </template>
+        </CountPill>
       </div>
       <!-- スマホは幅が足りないので丸い「＋」だけにし、文字は読み上げにだけ渡す。PC は文字も見せる。 -->
       <!-- 押した瞬間に入力欄からフォーカスが外れると、SP ではキーボードと一緒に入力欄の位置が動き、
