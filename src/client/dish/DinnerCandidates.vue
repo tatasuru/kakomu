@@ -2,7 +2,7 @@
 import { useParams, useShared } from "@void/vue";
 import { computed, ref, watch } from "vue";
 import type { DinnerCandidate } from "../../shared/dinner";
-import { SHOWN_CANDIDATES } from "../../shared/dinnerAsk";
+import { SHOWN_CANDIDATES, shownCandidates } from "../../shared/dinnerAsk";
 import type { DinnerAsk } from "../../shared/dinnerAsk";
 import AppButton from "../components/AppButton.vue";
 import AvatarStack from "../components/AvatarStack.vue";
@@ -19,22 +19,22 @@ const { groupId } = useParams<"/g/[groupId]">();
 const dinner = useDinner(groupId);
 const shared = useShared();
 
-const offset = ref(0);
+/** 「ほかの候補」を押した回数。 */
+const page = ref(0);
 // 聞いた料理は先頭に並ぶ。「ほかの候補」を見ている間に聞かれても、その料理を出す。
 watch(
   () => props.ask === null,
   () => {
-    offset.value = 0;
+    page.value = 0;
   },
 );
-/** いま出す候補。最後まで出したら最初に戻る。 */
-const shown = computed(() => {
-  const { candidates } = props;
-  return Array.from(
-    { length: Math.min(SHOWN_CANDIDATES, candidates.length) },
-    (_, i) => candidates[(offset.value + i) % candidates.length],
-  );
-});
+const shown = computed(() =>
+  shownCandidates(
+    props.candidates,
+    new Set(props.ask?.votes.map((vote) => vote.dishKey)),
+    page.value,
+  ),
+);
 
 /** 1人のグループには、聞く相手がいない。 */
 const canAsk = computed(
@@ -136,7 +136,7 @@ const linkButton =
       :class="linkButton"
       @click="
         rechoosing = true;
-        offset = 0;
+        page = 0;
       "
     >
       選び直す
@@ -145,7 +145,7 @@ const linkButton =
       v-if="candidates.length > SHOWN_CANDIDATES"
       type="button"
       :class="linkButton"
-      @click="offset += SHOWN_CANDIDATES"
+      @click="page += 1"
     >
       ほかの候補
     </button>

@@ -48,6 +48,29 @@ export function askedFirst(
   return [...asked, ...candidates.filter((candidate) => !keys.has(candidate.dishKey))];
 }
 
+/**
+ * いま見せる候補。page は「ほかの候補」を押した回数で、最後まで見せたら最初に戻る。
+ * 最初は candidates の先頭から出す。押した後も、家族が食べたいと答えた料理(voted)は残し、空いた行だけを替える。
+ */
+export function shownCandidates(
+  candidates: ReadonlyArray<DinnerCandidate>,
+  voted: ReadonlySet<string>,
+  page: number,
+): Array<DinnerCandidate> {
+  const first = candidates.slice(0, SHOWN_CANDIDATES);
+  const kept = first.filter((dish) => voted.has(dish.dishKey));
+  const rest = candidates.slice(SHOWN_CANDIDATES);
+  // 3つとも答えがあっても、ほかの候補を1つは見せる。
+  const size = Math.max(SHOWN_CANDIDATES - kept.length, 1);
+  const current = page % (Math.ceil(rest.length / size) + 1);
+  if (current === 0) {
+    return first;
+  }
+  // 最後は、足りない分を前の候補で埋めて、行の数をそろえる。
+  const start = Math.max(Math.min((current - 1) * size, rest.length - size), 0);
+  return [...kept, ...rest.slice(start, start + size)];
+}
+
 /** 候補の上に出す文。聞いた人・これから答える人・答えた人で変わる。 */
 export function askHeading(ask: DinnerAsk | null): string {
   if (!ask) {

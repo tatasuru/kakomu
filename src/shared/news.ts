@@ -34,3 +34,15 @@ export type NewsRequest = {
   /** 「あなたへ」に出し、タブの数字に数えるか。ありがとうは、全部買われた日(JST)の間だけ数える。 */
   forYou: boolean;
 };
+
+/** 「家族に聞く」の1日分(docs/specs/dinner.md)。質問・返事・決まった料理をまとめて持つ。 */
+export type NewsDinner = {
+  /** 聞いた日(JST)の 0:00。 */
+  dayStart: number;
+  today: boolean;
+  from: NewsPerson;
+  dishNames: Array<string>;
+  votes: Array<{ person: NewsPerson; dishName: string }>;
+  /** 決まった料理。決まっていなければ null。 */
+  decided: string | null;
+};

@@ -1,4 +1,4 @@
-import type { NewsPerson, NewsRequest } from "../../shared/news";
+import type { NewsDinner, NewsPerson, NewsRequest } from "../../shared/news";
 import { jstDayStart } from "../../shared/time";
 
 /** おしらせの見せ方(docs/specs/news.md)。 */
@@ -41,8 +41,19 @@ export function newsStatus(news: NewsRequest): string {
   return `${news.accepted ? `${personLabel(news.accepted)}が引き受けました` : "まだ誰も引き受けていません"}${progress}`;
 }
 
-/** あなたへ・進んでいる依頼・終わった依頼(終わった日ごと、新しい順)に分ける。 */
-export function groupNews(requests: ReadonlyArray<NewsRequest>) {
+/** 「家族に聞く」がどうなったか。 */
+export function dinnerStatus({ decided, today }: NewsDinner): string {
+  if (decided !== null) {
+    return `夕飯は${decided}`;
+  }
+  return today ? "夕飯はまだ決まっていません" : "夕飯は決まりませんでした";
+}
+
+/** 今日の夕飯・あなたへ・進んでいる依頼と、日ごと(新しい順)の終わった依頼・前の日の夕飯に分ける。 */
+export function groupNews(
+  requests: ReadonlyArray<NewsRequest>,
+  dinners: ReadonlyArray<NewsDinner>,
+) {
   const rest = requests.filter((news) => !news.forYou);
   const days = new Map<number, Array<NewsRequest>>();
   const finished = rest
@@ -52,9 +63,18 @@ export function groupNews(requests: ReadonlyArray<NewsRequest>) {
     const day = jstDayStart(doneAt);
     days.set(day, [...(days.get(day) ?? []), news]);
   }
+  const past = dinners.filter((dinner) => !dinner.today);
+  const dayStarts = new Set([...days.keys(), ...past.map((dinner) => dinner.dayStart)]);
   return {
+    tonight: dinners.find((dinner) => dinner.today),
     forYou: requests.filter((news) => news.forYou),
     open: rest.filter((news) => news.doneAt === null),
-    days: [...days].map(([dayStart, news]) => ({ dayStart, news })),
+    days: [...dayStarts]
+      .sort((a, b) => b - a)
+      .map((dayStart) => ({
+        dayStart,
+        dinner: past.find((dinner) => dinner.dayStart === dayStart),
+        news: days.get(dayStart) ?? [],
+      })),
   };
 }

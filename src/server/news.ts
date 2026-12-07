@@ -18,6 +18,30 @@ const r = itemRequestTable;
 /** 1回に出す件数。30日分をそのまま出すが、たくさん頼むグループでも画面が重くならないように止める。 */
 export const NEWS_LIMIT = 100;
 
+/** user.id から、おしらせに出す人を引く関数を返す。userId は見ている人。 */
+export async function newsPeople(groupId: string, userId: string) {
+  const members = await db
+    .select({
+      userId: memberTable.userId,
+      displayName: memberTable.displayName,
+      avatar: memberTable.avatar,
+    })
+    .from(memberTable)
+    .where(eq(memberTable.organizationId, groupId));
+  const people = new Map(
+    members.map((member): [string, NewsPerson] => [
+      member.userId,
+      {
+        name: member.displayName || UNNAMED_MEMBER,
+        avatar: toAvatar(member.avatar),
+        isMe: member.userId === userId,
+      },
+    ]),
+  );
+  return (id: string | null): NewsPerson =>
+    (id && people.get(id)) || { name: LEFT_MEMBER_NAME, avatar: null, isMe: false };
+}
+
 /**
  * グループの依頼を新しい順に返す。requestId を渡すと、その1件だけ。
  * 品目が残っていない依頼(全部消した・別の依頼に付け替えた)は、見せる中身が無いので出さない。
@@ -35,7 +59,7 @@ export async function newsRequests(
       .from(itemTable)
       .where(and(eq(itemTable.requestId, r.id), isNull(itemTable.deletedAt))),
   );
-  const [rows, itemRows, memberRows] = await Promise.all([
+  const [rows, itemRows, person] = await Promise.all([
     db
       .select()
       .from(r)
@@ -57,28 +81,8 @@ export async function newsRequests(
       .innerJoin(r, eq(r.id, itemTable.requestId))
       .where(and(inGroup, eq(itemTable.groupId, groupId), isNull(itemTable.deletedAt)))
       .orderBy(asc(itemTable.addedAt), asc(itemTable.id)),
-    db
-      .select({
-        userId: memberTable.userId,
-        displayName: memberTable.displayName,
-        avatar: memberTable.avatar,
-      })
-      .from(memberTable)
-      .where(eq(memberTable.organizationId, groupId)),
+    newsPeople(groupId, userId),
   ]);
-
-  const people = new Map(
-    memberRows.map((member): [string, NewsPerson] => [
-      member.userId,
-      {
-        name: member.displayName || UNNAMED_MEMBER,
-        avatar: toAvatar(member.avatar),
-        isMe: member.userId === userId,
-      },
-    ]),
-  );
-  const person = (id: string | null): NewsPerson =>
-    (id && people.get(id)) || { name: LEFT_MEMBER_NAME, avatar: null, isMe: false };
 
   return rows.map((row) => {
     const ofRequest = itemRows.filter((item) => item.requestId === row.id);

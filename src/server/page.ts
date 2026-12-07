@@ -18,7 +18,8 @@ import { currentInvite } from "./invites";
 import { listItems, purchaseCounts } from "./items";
 import { groupLiveEpoch } from "./live";
 import { cookedDishes, purchaseLog } from "./log";
-import { newsCount, newsRequests } from "./news";
+import { newsCount } from "./news";
+import { newsPageData } from "./newsPage";
 import { findDish } from "./recipe";
 import { listRequests } from "./requestList";
 import { listStores } from "./stores";
@@ -171,17 +172,11 @@ export const logPageLoader = defineHandler(pageHeaders, async (c) => {
 export const newsPageLoader = defineHandler(pageHeaders, async (c) => {
   const user = requirePageUser(c);
   const groupId = c.req.param("groupId") ?? "";
-  const requestId = c.req.param("requestId");
-  const now = Date.now();
-  const [, [requests, liveEpoch]] = await Promise.all([
+  const [, data] = await Promise.all([
     loadGroupPage(c),
-    timed(
-      c,
-      "data",
-      Promise.all([newsRequests(groupId, user.id, now, requestId), groupLiveEpoch(groupId)]),
-    ),
+    timed(c, "data", newsPageData(groupId, user.id, c.req.param("requestId"))),
   ]);
-  return { requests, liveEpoch: liveEpoch ?? 0, loadedAt: now };
+  return data;
 });
 
 /** 売り場の編集(C5・E5)の loader。グループの名前と、並べる順の売り場を返す。 */
