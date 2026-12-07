@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { useParams, useRouter } from "@void/vue";
-import { FetchError, fetch } from "void/client";
+import { fetch } from "void/client";
 import { routeUrl } from "void/routes";
 import { computed, ref, shallowRef, watch } from "vue";
 import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
 import AppPillTabs from "../../../src/client/components/AppPillTabs.vue";
 import EmptyState from "../../../src/client/components/EmptyState.vue";
+import LoadMore from "../../../src/client/components/LoadMore.vue";
 import DishLink from "../../../src/client/dish/DishLink.vue";
 import { reportGroupError } from "../../../src/client/groupErrors";
 import AddAgainButton from "../../../src/client/list/AddAgainButton.vue";
@@ -16,7 +17,7 @@ import { createListState } from "../../../src/client/list/state";
 import { showToast } from "../../../src/client/toast";
 import type { CookedDish } from "../../../src/shared/dish";
 import { LEFT_MEMBER_NAME } from "../../../src/shared/log";
-import type { LogDay, LogItem } from "../../../src/shared/log";
+import type { CookedLog, LogItem, PurchaseLog } from "../../../src/shared/log";
 import { jstDotDate, jstTime, jstWeekdayEn } from "../../../src/shared/time";
 import type { Props } from "./log.server";
 
@@ -25,42 +26,33 @@ const params = useParams<"/g/[groupId]">();
 const router = useRouter();
 const listHref = routeUrl("/g/[groupId]", { params: { groupId: params.groupId } });
 
-// 「もっと見る」で足した日も持つ。断られて画面を読み直したら(reportGroupError)、最初の14日分に戻す。
-const days = shallowRef<ReadonlyArray<LogDay>>(props.days);
-const nextBefore = ref(props.nextBefore);
+// 「もっと見る」で足した分も持つ。断られて画面を読み直したら(reportGroupError)、最初の1回分に戻す。
+const bought = shallowRef<PurchaseLog>({ days: props.days, nextBefore: props.nextBefore });
+const cooked = shallowRef<CookedLog>({ dishes: props.dishes, nextDish: props.nextDish });
 watch(
   () => props.days,
   () => {
-    days.value = props.days;
-    nextBefore.value = props.nextBefore;
+    bought.value = { days: props.days, nextBefore: props.nextBefore };
+    cooked.value = { dishes: props.dishes, nextDish: props.nextDish };
   },
 );
 
-const loading = ref(false);
-const loadFailed = ref(false);
+async function loadMoreBought() {
+  const { days, nextBefore } = bought.value;
+  const next = await fetch("/api/g/[groupId]/log", {
+    params: { groupId: params.groupId },
+    query: { before: String(nextBefore) },
+  });
+  bought.value = { ...next, days: [...days, ...next.days] };
+}
 
-async function loadMore() {
-  if (nextBefore.value === null) {
-    return;
-  }
-  loading.value = true;
-  loadFailed.value = false;
-  try {
-    const log = await fetch("/api/g/[groupId]/log", {
-      params: { groupId: params.groupId },
-      query: { before: String(nextBefore.value) },
-    });
-    days.value = [...days.value, ...log.days];
-    nextBefore.value = log.nextBefore;
-  } catch (error) {
-    loadFailed.value = true;
-    // もうメンバーでなければ `/` へ送る。ほかの失敗は、ボタンの上に出して押し直せるようにする。
-    if (error instanceof FetchError && error.status === 404) {
-      await reportGroupError(error, router, "");
-    }
-  } finally {
-    loading.value = false;
-  }
+async function loadMoreCooked() {
+  const { dishes, nextDish } = cooked.value;
+  const next = await fetch("/api/g/[groupId]/dishes", {
+    params: { groupId: params.groupId },
+    query: { before: nextDish ?? "" },
+  });
+  cooked.value = { ...next, dishes: [...dishes, ...next.dishes] };
 }
 
 // もう一度リストへ(F-7.2)は、リストの画面と同じ追加の道(楽観的更新・取り消し・失敗の知らせ)を通す。
@@ -88,18 +80,20 @@ const buyer = (item: LogItem) => item.purchasedBy ?? LEFT_MEMBER_NAME;
 
 // スマホは「買ったもの / 作った料理」をタブで切り替え、PC(lg 以上)は左右に並べてタブを出さない(キャンバス B4・D3)。
 type Tab = "bought" | "cooked";
-const tab = ref<Tab>("bought");
+const tab = ref<Tab>(props.openCooked ? "cooked" : "bought");
 const tabs = computed(() => [
   {
     id: "bought" as const,
     label: "買ったもの",
-    count: days.value.reduce((n, d) => n + d.items.length, 0),
+    count: bought.value.days.reduce((n, d) => n + d.items.length, 0),
   },
-  { id: "cooked" as const, label: "作った料理", count: props.dishes.length },
+  { id: "cooked" as const, label: "作った料理", count: cooked.value.dishes.length },
 ]);
 
 /** 買ったものも作った料理も無いか。PC で2つの空の枠の高さをそろえるのに使う。 */
-const bothEmpty = computed(() => days.value.length === 0 && props.dishes.length === 0);
+const bothEmpty = computed(
+  () => bought.value.days.length === 0 && cooked.value.dishes.length === 0,
+);
 
 const dishHref = routeUrl("/g/[groupId]/dish", { params: { groupId: params.groupId } });
 
@@ -137,7 +131,7 @@ const cookAgainHref = (dish: CookedDish) =>
       </div>
 
       <section
-        v-for="day in days"
+        v-for="day in bought.days"
         :key="day.dayStart"
         :aria-labelledby="`day-${day.dayStart}`"
         class="flex flex-col gap-3"
@@ -181,7 +175,7 @@ const cookAgainHref = (dish: CookedDish) =>
       </section>
 
       <EmptyState
-        v-if="days.length === 0"
+        v-if="bought.days.length === 0"
         class="lg:flex-1"
         message="まだ買ったものはありません。"
         hint="購入済みにした品目が、日付ごとに残ります。"
@@ -189,16 +183,7 @@ const cookAgainHref = (dish: CookedDish) =>
         <AppButton variant="secondary" :href="listHref" label="リストを開く" />
       </EmptyState>
 
-      <div v-if="nextBefore !== null" class="flex flex-col items-center gap-3">
-        <p v-if="loadFailed" role="alert" class="text-body text-error">読み込めませんでした。</p>
-        <AppButton
-          variant="secondary"
-          :label="loadFailed ? 'もう一度読み込む' : 'もっと見る'"
-          :busy="loading"
-          busy-label="読み込んでいます…"
-          @click="loadMore"
-        />
-      </div>
+      <LoadMore v-if="bought.nextBefore !== null" :load="loadMoreBought" />
     </section>
 
     <section
@@ -214,11 +199,11 @@ const cookAgainHref = (dish: CookedDish) =>
       </div>
 
       <ul
-        v-if="dishes.length > 0"
+        v-if="cooked.dishes.length > 0"
         class="flex flex-col rounded-card bg-surface px-4 lg:gap-3 lg:bg-transparent lg:px-0"
       >
         <li
-          v-for="dish in dishes"
+          v-for="dish in cooked.dishes"
           :key="dish.id"
           class="flex min-h-row items-center gap-3 border-b border-line py-2 last:border-b-0 lg:rounded-card lg:border-b-0 lg:bg-surface lg:px-4 lg:py-3"
         >
@@ -241,6 +226,8 @@ const cookAgainHref = (dish: CookedDish) =>
       >
         <AppButton variant="secondary" :href="dishHref" label="料理・食材を開く" />
       </EmptyState>
+
+      <LoadMore v-if="cooked.nextDish !== null" :load="loadMoreCooked" />
     </section>
   </main>
 </template>

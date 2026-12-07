@@ -1,7 +1,7 @@
 import { memberTable } from "@auth-schema";
-import { itemTable } from "@schema";
+import { dishLogTable, itemTable } from "@schema";
 import { and, asc, db, desc, eq, inArray, isNull, lt, sql } from "void/db";
-import type { LogDay, PurchaseLog } from "../shared/log";
+import type { CookedLog, LogDay, PurchaseLog } from "../shared/log";
 import { LOG_DAYS_PER_PAGE } from "../shared/log";
 import { DAY_MS, JST_OFFSET_MS, jstDayStart } from "../shared/time";
 
@@ -77,4 +77,39 @@ export async function purchaseLog(groupId: string, before: number | null): Promi
   const hasMore = grouped.length > LOG_DAYS_PER_PAGE;
   const shown = grouped.slice(0, LOG_DAYS_PER_PAGE);
   return { days: shown, nextBefore: hasMore ? (shown.at(-1)?.dayStart ?? null) : null };
+}
+
+/** 履歴に1回に足す、作った料理の数(設計 §5.2)。 */
+const COOKED_DISHES = 20;
+
+/**
+ * 履歴の作った料理(F-7.3・設計 §5.2)。dish_log を新しい順に20件。同じ料理名もまとめずに1回ずつ出す。
+ * `before`(最後に出した dish_log の id)を渡すと、それより前の20件。前があるかを知るため、21件目まで読んで捨てる。
+ * 索引 `dish_log_group_id_created_at_idx` の範囲で引く。
+ */
+export async function cookedDishes(groupId: string, before: string | null): Promise<CookedLog> {
+  const l = dishLogTable;
+  const rows = await db
+    .select({
+      id: l.id,
+      dishName: l.dishName,
+      servings: l.servings,
+      itemCount: l.itemCount,
+      createdAt: l.createdAt,
+    })
+    .from(l)
+    .where(
+      and(
+        eq(l.groupId, groupId),
+        before === null
+          ? undefined
+          : sql`(${l.createdAt}, ${l.id}) < (
+              select b.created_at, b.id from dish_log b where b.id = ${before} and b.group_id = ${groupId}
+            )`,
+      ),
+    )
+    .orderBy(desc(l.createdAt), desc(l.id))
+    .limit(COOKED_DISHES + 1);
+  const dishes = rows.slice(0, COOKED_DISHES);
+  return { dishes, nextDish: rows.length > dishes.length ? (dishes.at(-1)?.id ?? null) : null };
 }

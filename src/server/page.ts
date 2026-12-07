@@ -11,12 +11,12 @@ import { MAX_GROUPS_PER_USER } from "../shared/myGroups";
 import { loginPath, safeRedirect } from "../shared/redirect";
 import { findMember } from "./access";
 import { DISH_GROUP_MONTHLY_LIMIT, dishRemaining } from "./ai/usage";
-import { cookedDishes, recentDishes, recentPurchases } from "./dish";
+import { recentDishes, recentPurchases } from "./dish";
 import { countMyGroups, groupName, groupWithMembers, homeGroupId, myGroups } from "./groups";
 import { currentInvite } from "./invites";
 import { listItems, purchaseCounts } from "./items";
 import { groupLiveEpoch } from "./live";
-import { purchaseLog } from "./log";
+import { cookedDishes, purchaseLog } from "./log";
 import { newsCount, newsRequests } from "./news";
 import { findDish } from "./recipe";
 import { listRequests } from "./requestList";
@@ -152,17 +152,17 @@ export const recipePageLoader = defineHandler(pageHeaders, async (c) => {
 });
 
 /**
- * 履歴(B4・D3)の loader。買ったものの新しい14日分と、作った料理の新しい20件(設計 §5.2)。
+ * 履歴(B4・D3)の loader。買ったものの新しい14日分と、作った料理の新しい20件(設計 §5.2)。`?tab=cooked` なら作った料理から開く。
  * listPageLoader と同じく、メンバーかの確かめと並べて読む。
  */
 export const logPageLoader = defineHandler(pageHeaders, async (c) => {
   requirePageUser(c);
   const groupId = c.req.param("groupId") ?? "";
-  const [, [log, dishes]] = await Promise.all([
+  const [, [bought, cooked]] = await Promise.all([
     loadGroupPage(c),
-    timed(c, "data", Promise.all([purchaseLog(groupId, null), cookedDishes(groupId)])),
+    timed(c, "data", Promise.all([purchaseLog(groupId, null), cookedDishes(groupId, null)])),
   ]);
-  return { ...log, dishes };
+  return { ...bought, ...cooked, openCooked: c.req.query("tab") === "cooked" };
 });
 
 /**
