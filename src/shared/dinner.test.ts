@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vite-plus/test";
-import { CANDIDATES_MAX, STANDARD_DINNERS, dinnerCandidates, sinceCaption } from "./dinner";
+import {
+  CANDIDATES_MAX,
+  STANDARD_DINNERS,
+  dinnerCandidates,
+  otherDishes,
+  sinceCaption,
+} from "./dinner";
 import type { CookedHistory } from "./dinner";
 import { nameKey } from "./normalize";
 import { DAY_MS, jstDay } from "./time";
@@ -123,6 +129,28 @@ describe("dinnerCandidates", () => {
   it("30件までにする", () => {
     const logs = Array.from({ length: 40 }, (_, i) => log(`料理${i}`, 10 + i));
     expect(dinnerCandidates({ logs, dinners: [] }, NOW)).toHaveLength(CANDIDATES_MAX);
+  });
+});
+
+const others = (logs: Array<Log>, dinners: Array<Dinner> = []) =>
+  otherDishes({ logs, dinners }, NOW).map(({ id }) => id);
+
+describe("otherDishes", () => {
+  it("3日以内に材料を追加した料理を、新しい順に3つまで出し、同じ料理はまとめる", () => {
+    const logs = [log("サラダ", 0), log("豚汁", 1), log("サラダ", 1), log("餃子", 2)];
+    expect(others([...logs, log("カレー", 3)])).toEqual(["サラダ-0", "豚汁-1", "餃子-2"]);
+    expect(others([log("春巻き", 0), ...logs])).toHaveLength(3);
+  });
+
+  it("追加した日から後に夕飯にした料理は出さない。それより前の夕飯は関係しない", () => {
+    const logs = [log("サラダ", 0), log("カレー", 1), log("豚汁", 1)];
+    expect(others(logs, [dinner("カレー", 0), dinner("豚汁", 1), dinner("サラダ", 2)])).toEqual([
+      "サラダ-0",
+    ]);
+  });
+
+  it("材料を残してやめた料理は出す", () => {
+    expect(others([log("お弁当", 0, { canceledAt: NOW })])).toEqual(["お弁当-0"]);
   });
 });
 

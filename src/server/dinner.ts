@@ -1,8 +1,8 @@
 import { dinnerTable, dishLogTable, itemAddTable, itemTable } from "@schema";
 import { and, db, desc, eq, isNull, sql } from "void/db";
 import type { SQL } from "void/db";
-import { dinnerCandidates } from "../shared/dinner";
-import type { DropDinnerRequest, Tonight } from "../shared/dinner";
+import { dinnerCandidates, otherDishes } from "../shared/dinner";
+import type { DropDinnerRequest, OtherDish, Tonight } from "../shared/dinner";
 import type { DishRequest } from "../shared/dish";
 import { nameKey } from "../shared/normalize";
 import { DAY_MS, jstDay } from "../shared/time";
@@ -41,8 +41,11 @@ const linkedItems = (groupId: string, dinner: SQL | undefined) => sql`(
 
 const countIf = (condition: SQL) => sql<number>`count(case when ${condition} then 1 end)`;
 
-/** 今日の夕飯の状態(docs/specs/dinner.md)。決まっていなければ候補を返す。 */
-export async function tonight(groupId: string, now: number): Promise<Tonight> {
+/** 今日の夕飯の状態(docs/specs/dinner.md)。決まっていなければ候補を返す。others は、夕飯のほかに材料を追加した料理。 */
+export async function tonight(
+  groupId: string,
+  now: number,
+): Promise<Tonight & { others: Array<OtherDish> }> {
   const day = jstDay(now);
   const toBuy = eq(itemTable.status, "to_buy");
   const [dinners, logs, [items]] = await Promise.all([
@@ -85,14 +88,15 @@ export async function tonight(groupId: string, now: number): Promise<Tonight> {
       .where(and(eq(itemTable.groupId, groupId), isNull(itemTable.deletedAt))),
   ]);
 
+  const others = otherDishes({ logs, dinners }, now);
   const today = dinners.find((dinner) => dinner.day === day);
   if (!today) {
-    return { state: "undecided", candidates: dinnerCandidates({ logs, dinners }, now) };
+    return { others, state: "undecided", candidates: dinnerCandidates({ logs, dinners }, now) };
   }
   const { dishName, dishKey, servings } = today;
   // 材料をまだ入れていなければ、前に作ったときのレシピを開けるようにする。
   const recipe = today.dishLogId ?? logs.find((log) => log.dishKey === dishKey)?.id ?? null;
-  const dinner = { dishName, dishKey, servings, dishLogId: recipe };
+  const dinner = { others, dishName, dishKey, servings, dishLogId: recipe };
   if (items.remaining > 0) {
     const { remaining, removable } = items;
     return { ...dinner, state: "shopping", remaining, removable };
@@ -151,12 +155,12 @@ export async function decideDinner({
   return current;
 }
 
+const logOf = (groupId: string, dinner: SQL | undefined) =>
+  and(eq(dishLogTable.groupId, groupId), sql`${dishLogTable.id} = ${addedLog(dinner)}`);
+
 /** 夕飯が指す dish_log の、やめた時刻を書く。null なら、作る料理に戻す。 */
 function markCanceled(groupId: string, dinner: SQL | undefined, canceledAt: number | null) {
-  return db
-    .update(dishLogTable)
-    .set({ canceledAt })
-    .where(and(eq(dishLogTable.groupId, groupId), sql`${dishLogTable.id} = ${addedLog(dinner)}`));
+  return db.update(dishLogTable).set({ canceledAt }).where(logOf(groupId, dinner));
 }
 
 export type DropDinnerInput = {
@@ -170,7 +174,8 @@ export type DropDinnerInput = {
 /**
  * 今日の夕飯をやめ、やめたか(dropped)と、リストから消した品目の数を返す。今の夕飯が dishKey の料理のときだけ書く(2回送っても同じ結果になる)。
  * items が remove なら、その夕飯のために足してまだ買っていない品目を消す。買った品目と、前からあった品目は残す。
- * 残した品目は材料から外し、同じ料理にまた決めても、その品目だけの買い物につなぎ直さないようにする。
+ * このとき作った料理の記録(dish_log)も消し、レシピを開けなくする。残した品目は材料から外す。
+ * keep なら、残した材料で作れるように、記録もレシピも残す。
  */
 export async function dropDinner({
   groupId,
@@ -203,7 +208,9 @@ export async function dropDinner({
           sql`${itemAddTable.dishLogId} = ${addedLog(dinner)} and ${items} = 'remove'`,
         ),
       ),
-    markCanceled(groupId, dinner, now),
+    items === "remove"
+      ? db.delete(dishLogTable).where(logOf(groupId, dinner))
+      : markCanceled(groupId, dinner, now),
     db.delete(d).where(dinner).returning({ day: d.day }),
   ]);
   await publishDeletedItems(groupId, rows, now, clientId);
