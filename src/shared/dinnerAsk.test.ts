@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vite-plus/test";
-import { askHeading, askedFirst } from "./dinnerAsk";
+import { askHeading, askedFirst, shownCandidates } from "./dinnerAsk";
 import type { DinnerAsk } from "./dinnerAsk";
 
 const dish = (dishName: string) => ({ dishName, dishKey: dishName, servings: 3 });
@@ -27,6 +27,24 @@ describe("askedFirst", () => {
       { ...dish("鍋"), dishLogId: null, caption: null },
       candidate("焼き魚"),
     ]);
+  });
+});
+
+const shown = (voted: Array<string>, page: number) =>
+  shownCandidates(["A", "B", "C", "D", "E", "F", "G"].map(candidate), new Set(voted), page)
+    .map(({ dishName }) => dishName)
+    .join("");
+
+describe("shownCandidates", () => {
+  it.each([
+    [[], ["ABC", "DEF", "EFG", "ABC"]],
+    [["C"], ["ABC", "CDE", "CFG", "ABC"]],
+    [
+      ["A", "B", "C"],
+      ["ABC", "ABCD", "ABCE", "ABCF"],
+    ],
+  ])("食べたいと答えた料理(%j)は残し、残りを順に替えて最初に戻る", (voted, pages) => {
+    expect(pages.map((_, page) => shown(voted, page))).toEqual(pages);
   });
 });
 

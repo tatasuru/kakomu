@@ -5,6 +5,7 @@ import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { nameKey } from "../shared/normalize";
 import { announceDinner, askDinner, dinnerAsk, dinnerWaiting, voteDinner } from "./dinnerAsk";
 import { deleteGroup } from "./groups";
+import { newsDinners } from "./newsDinners";
 import { purgeOld } from "./purge";
 import { sendToUser } from "./push";
 import { TOMORROW, decide, drop } from "./testing/dinnerRows";
@@ -187,5 +188,25 @@ describe("質問と返事を消す", () => {
     await vote("yu", "カレー");
     await deleteGroup("home");
     expect(await rows()).toEqual([0, 0]);
+  });
+});
+
+describe("newsDinners", () => {
+  it("質問・返事・決まった料理を日ごとに残す。ほかのグループには出さない", async () => {
+    await ask();
+    await vote("yu", "餃子");
+    await decide("餃子");
+    await ask("hana", TOMORROW);
+
+    expect(await newsDinners("home", "yu", TOMORROW)).toMatchObject([
+      { today: true, from: { name: "はな" }, votes: [], decided: null },
+      {
+        today: false,
+        dishNames: ["カレー", "餃子", "焼き魚"],
+        votes: [{ person: { name: "ゆう", isMe: true }, dishName: "餃子" }],
+        decided: "餃子",
+      },
+    ]);
+    expect(await newsDinners("others", "other", TOMORROW)).toEqual([]);
   });
 });

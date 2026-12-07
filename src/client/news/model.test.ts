@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vite-plus/test";
-import type { NewsPerson, NewsRequest } from "../../shared/news";
-import { DAY_MS } from "../../shared/time";
-import { groupNews, newsItems, newsStatus, newsTitle } from "./model";
+import type { NewsDinner, NewsPerson, NewsRequest } from "../../shared/news";
+import { DAY_MS, jstDayStart } from "../../shared/time";
+import { dinnerStatus, groupNews, newsItems, newsStatus, newsTitle } from "./model";
 
 const NOW = Date.UTC(2026, 11, 7, 3);
 const me: NewsPerson = { name: "ゆう", avatar: "sky", isMe: true };
@@ -35,6 +35,18 @@ const news = (change: Partial<NewsRequest> = {}): NewsRequest => ({
   ...change,
 });
 
+const dinner = (change: Partial<NewsDinner> = {}): NewsDinner => ({
+  dayStart: jstDayStart(NOW),
+  today: true,
+  from: tatsu,
+  dishNames: ["カレー", "唐揚げ"],
+  votes: [],
+  decided: null,
+  ...change,
+});
+const pastDinner = (days: number) =>
+  dinner({ today: false, dayStart: jstDayStart(NOW - days * DAY_MS) });
+
 describe("おしらせの文言", () => {
   it("見出しは、見ている人から見た向きで書く", () => {
     expect(newsTitle(news())).toBe("たつさんから");
@@ -65,15 +77,40 @@ describe("おしらせの文言", () => {
   });
 });
 
+describe("dinnerStatus", () => {
+  it("決まった料理か、決まっていないことを書く", () => {
+    expect(dinnerStatus(dinner({ decided: "唐揚げ" }))).toBe("夕飯は唐揚げ");
+    expect(dinnerStatus(dinner())).toBe("夕飯はまだ決まっていません");
+    expect(dinnerStatus(pastDinner(1))).toBe("夕飯は決まりませんでした");
+  });
+});
+
 describe("groupNews", () => {
-  it("やることを上に、終わったものは終わった日ごとに新しい順で分ける", () => {
-    const grouped = groupNews([
-      news({ id: "todo", forYou: true }),
-      news({ id: "open" }),
-      news({ id: "old", doneAt: NOW - DAY_MS }),
-      news({ id: "early", doneAt: NOW - 1 }),
-      news({ id: "late", doneAt: NOW }),
+  it("今日の夕飯は別に出し、前の日の夕飯は、終わった依頼と同じ日にまとめる", () => {
+    const tonight = dinner();
+    const grouped = groupNews(
+      [news({ id: "old", doneAt: NOW - 2 * DAY_MS })],
+      [tonight, pastDinner(1), pastDinner(2), pastDinner(3)],
+    );
+    expect(grouped.tonight).toBe(tonight);
+    expect(grouped.days.map((day) => [day.dinner !== undefined, day.news.length])).toEqual([
+      [true, 0],
+      [true, 1],
+      [true, 0],
     ]);
+  });
+
+  it("やることを上に、終わったものは終わった日ごとに新しい順で分ける", () => {
+    const grouped = groupNews(
+      [
+        news({ id: "todo", forYou: true }),
+        news({ id: "open" }),
+        news({ id: "old", doneAt: NOW - DAY_MS }),
+        news({ id: "early", doneAt: NOW - 1 }),
+        news({ id: "late", doneAt: NOW }),
+      ],
+      [],
+    );
     expect(grouped.forYou.map(({ id }) => id)).toEqual(["todo"]);
     expect(grouped.open.map(({ id }) => id)).toEqual(["open"]);
     expect(grouped.days.map((day) => day.news.map(({ id }) => id))).toEqual([
