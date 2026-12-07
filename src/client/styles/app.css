@@ -273,6 +273,7 @@ html:has(dialog[open], :popover-open) :is([data-tabbar], [data-sidebar]) {
    ロゴが重ならないうちに)、fade-in は後半で出る。
    shift-aside は戻るボタンがあるときの見出しで、初めの 1/4 で戻るボタンの右へよけてから上がる。斜めに動かすと、
    右へよけ切る前に戻るボタンの高さまで上がって重なる。
+   title-in は長い見出しの1行の版(「…」で切る)で、折り返した見出しが fade-out で消えるのと同時に出る。
    slot は動かさず、帯の下端が届く前(帯の下の余白 pb-8 の分、32px)に消し切る。残すと、上がった帯の下で中身と重なる。
    scroll-driven animations は描画の側でスクロールと同じ瞬間に動くので、iOS の慣性スクロールでも帯が遅れない。
    寸法を測るまで(data-collapsible が付くまで)は動かさない。 */
@@ -334,6 +335,10 @@ body:not(:has([data-collapse-tail="page"])) [data-collapse-tail="layout"] {
     animation-name: header-fade-out;
     animation-range: 0px calc(var(--collapse-range) / 4);
   }
+  [data-collapsible] [data-collapse="title-in"] {
+    animation-name: header-fade-in;
+    animation-range: 0px calc(var(--collapse-range) / 4);
+  }
   [data-collapsible] [data-collapse="fade-in"] {
     animation-name: header-fade-in;
     animation-range: calc(var(--collapse-range) / 2) var(--collapse-range);
@@ -360,6 +365,9 @@ body:not(:has([data-collapse-tail="page"])) [data-collapse-tail="layout"] {
   }
   [data-collapsible] [data-collapse="slot"] {
     opacity: calc(1 - var(--slot-p));
+  }
+  [data-collapsible] [data-collapse="title-in"] {
+    opacity: calc(4 * var(--collapse-p));
   }
   [data-collapsible] [data-collapse="fade-in"] {
     opacity: calc(2 * var(--collapse-p) - 1);
