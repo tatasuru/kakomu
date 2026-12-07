@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { useParams, useRouter } from "@void/vue";
-import { routeUrl } from "void/routes";
 import { computed, ref, watch } from "vue";
 import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
@@ -12,6 +11,7 @@ import { reportGroupError } from "../../../src/client/groupErrors";
 import { fetch } from "../../../src/client/navCache";
 import { useSignOut } from "../../../src/client/signOut";
 import { showToast } from "../../../src/client/toast";
+import { groupHome } from "../../../src/shared/home";
 import { DISPLAY_NAME_MAX, displayNameSchema } from "../../../src/shared/schemas";
 import type { Props } from "./me.server";
 
@@ -19,7 +19,7 @@ const props = defineProps<Props>();
 const params = useParams<"/g/[groupId]">();
 const router = useRouter();
 const { signingOut, signOut } = useSignOut();
-const listHref = computed(() => routeUrl("/g/[groupId]", { params: { groupId: params.groupId } }));
+const homeHref = computed(() => groupHome(params.groupId));
 
 // このグループでの自分の表示名。上限は DISPLAY_NAME_MAX。
 const draft = ref(props.displayName ?? "");
@@ -65,7 +65,7 @@ async function rename() {
     band="navy"
     band-title="ME"
     title="自分の情報"
-    :back="{ href: listHref, label: 'リストに戻る' }"
+    :back="{ href: homeHref, label: '料理・食材に戻る' }"
   />
 
   <main class="flex flex-col gap-8 px-4 pt-8 pb-8 lg:max-w-3xl lg:px-8">

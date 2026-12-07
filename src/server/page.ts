@@ -7,16 +7,16 @@ import { routeUrl } from "void/routes";
 import { z } from "zod";
 import { toAvatar } from "../shared/avatars";
 import { dishRequestSchema } from "../shared/dish";
+import { groupHome } from "../shared/home";
 import { MAX_GROUPS_PER_USER } from "../shared/myGroups";
 import { loginPath, safeRedirect } from "../shared/redirect";
 import { findMember } from "./access";
-import { DISH_GROUP_MONTHLY_LIMIT, dishRemaining } from "./ai/usage";
-import { cookedDishes, recentDishes, recentPurchases } from "./dish";
+import { dishPageData } from "./dishPage";
 import { countMyGroups, groupName, groupWithMembers, homeGroupId, myGroups } from "./groups";
 import { currentInvite } from "./invites";
 import { listItems, purchaseCounts } from "./items";
 import { groupLiveEpoch } from "./live";
-import { purchaseLog } from "./log";
+import { cookedDishes, purchaseLog } from "./log";
 import { newsCount, newsRequests } from "./news";
 import { findDish } from "./recipe";
 import { listRequests } from "./requestList";
@@ -112,28 +112,19 @@ export const listPageLoader = defineHandler(pageHeaders, async (c) => {
 
 /**
  * 料理から(B2・B3・D2)の loader。AI に渡す表示中の売り場(並べる順)、最近つくった料理(F-6.7)、
- * 最近買った品目(F-6.3)、今月の残りの回数(F-6.8)を返す。
+ * 最近買った品目(F-6.3)、今月の残りの回数(F-6.8)、今日の夕飯(docs/specs/dinner.md)を返す。
  * 履歴の「また作る」(F-7.3)から来たときは、`?dish=` と `?servings=` を料理名と人数のはじめの値として返す。
  * 形が合わなければ(手で書き換えたなど)、はじめの値は無しにする。
+ * アプリを開いて最初に出る画面なので、listPageLoader と同じく、メンバーかの確かめと並べて読む。
  */
 export const dishPageLoader = defineHandler(pageHeaders, async (c) => {
-  const { user, groupId } = await loadGroupPage(c);
-  const now = Date.now();
-  const [stores, dishes, purchases, remaining] = await timed(
-    c,
-    "data",
-    Promise.all([
-      listStores(groupId),
-      recentDishes(groupId),
-      recentPurchases(groupId, now),
-      dishRemaining(groupId, user.id, now),
-    ]),
-  );
+  const user = requirePageUser(c);
+  const [, data] = await Promise.all([
+    loadGroupPage(c),
+    timed(c, "data", dishPageData(c.req.param("groupId") ?? "", user.id)),
+  ]);
   return {
-    stores: stores.filter((store) => store.visible).map(({ id, name }) => ({ id, name })),
-    recentDishes: dishes,
-    recentPurchases: purchases,
-    quota: { remaining, limit: DISH_GROUP_MONTHLY_LIMIT },
+    ...data,
     prefill:
       dishRequestSchema.safeParse({
         dishName: c.req.query("dish"),
@@ -152,17 +143,17 @@ export const recipePageLoader = defineHandler(pageHeaders, async (c) => {
 });
 
 /**
- * 履歴(B4・D3)の loader。買ったものの新しい14日分と、作った料理の新しい20件(設計 §5.2)。
+ * 履歴(B4・D3)の loader。買ったものの新しい14日分と、作った料理の新しい20件(設計 §5.2)。`?tab=cooked` なら作った料理から開く。
  * listPageLoader と同じく、メンバーかの確かめと並べて読む。
  */
 export const logPageLoader = defineHandler(pageHeaders, async (c) => {
   requirePageUser(c);
   const groupId = c.req.param("groupId") ?? "";
-  const [, [log, dishes]] = await Promise.all([
+  const [, [bought, cooked]] = await Promise.all([
     loadGroupPage(c),
-    timed(c, "data", Promise.all([purchaseLog(groupId, null), cookedDishes(groupId)])),
+    timed(c, "data", Promise.all([purchaseLog(groupId, null), cookedDishes(groupId, null)])),
   ]);
-  return { ...log, dishes };
+  return { ...bought, ...cooked, openCooked: c.req.query("tab") === "cooked" };
 });
 
 /**
@@ -196,11 +187,11 @@ export const storesPageLoader = defineHandler(pageHeaders, async (c) => {
   return { groupName: name, stores };
 });
 
-/** `/` の loader。最後に開いたグループへ送る。グループが0なら、グループをつくる画面へ送る(設計 §3)。 */
+/** `/` の loader。最後に開いたグループの料理・食材へ送る。グループが0なら、グループをつくる画面へ送る(設計 §3)。 */
 export const homePageLoader = defineHandler(pageHeaders, async (c) => {
   const user = requirePageUser(c);
   const groupId = await homeGroupId(user.id, getSession()?.session.activeOrganizationId);
-  const to = groupId ? routeUrl("/g/[groupId]", { params: { groupId } }) : routeUrl("/groups/new");
+  const to = groupId ? groupHome(groupId) : routeUrl("/groups/new");
   throw new HTTPException(302, { res: c.redirect(to) });
 });
 

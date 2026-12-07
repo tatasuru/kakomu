@@ -252,6 +252,20 @@ export async function updateItem({
   return published(groupId, rows, clientId);
 }
 
+/** 消した品目を流し、頼まれていた品目なら依頼を片づける。品目を消す関数は、どれも保存の後にこれを呼ぶ。 */
+export async function publishDeletedItems(
+  groupId: string,
+  rows: Array<Item & { liveEpoch: number }>,
+  now: number,
+  clientId: string | null,
+): Promise<ItemResult> {
+  const result = await published(groupId, rows, clientId);
+  for (const requestId of new Set(rows.map((row) => row.requestId))) {
+    await settleRequest(groupId, requestId, now);
+  }
+  return result;
+}
+
 /** 品目を消す(F-3.9)。行は残して deleted_at を入れ、restoreItem で戻せるようにする。2回目も同じ行を返す。 */
 export async function deleteItem(
   groupId: string,
@@ -264,9 +278,7 @@ export async function deleteItem(
     .set({ deletedAt: sql`coalesce(${itemTable.deletedAt}, ${now})`, updatedAt: now })
     .where(ofGroup(groupId, itemId))
     .returning(WRITTEN_COLUMNS);
-  const result = await published(groupId, rows, clientId);
-  await settleRequest(groupId, rows[0]?.requestId, now);
-  return result;
+  return publishDeletedItems(groupId, rows, now, clientId);
 }
 
 /** 消した品目を戻す(F-3.7 の取り消し)。 */

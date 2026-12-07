@@ -8,6 +8,7 @@ import BandFrame from "../../src/client/components/BandFrame.vue";
 import GroupResultCard from "../../src/client/components/GroupResultCard.vue";
 import JoinGroupForm from "../../src/client/components/JoinGroupForm.vue";
 import { TEXT_FIELD_CLASS } from "../../src/client/formStyles";
+import { groupHome } from "../../src/shared/home";
 import { DISPLAY_NAME_MAX, displayNameSchema, groupNameSchema } from "../../src/shared/schemas";
 import { STORE_KIND_NAMES, STORE_KINDS } from "../../src/shared/stores";
 import type { StoreKind } from "../../src/shared/stores";
@@ -16,8 +17,8 @@ import type { Props } from "./new.server";
 const { groupCount, maxGroups, inviteCode, userName } = defineProps<Props>();
 
 const lead = `グループは、家族や夫婦で1つの買い物リストを共有する単位です。つくった人がオーナー、招待で入った人がメンバーになります。つくる・参加するを合わせて、1人${maxGroups}つまで持てます(いま ${groupCount} / ${maxGroups})。`;
-// グループが1つでもあれば、`/` が最後に開いたグループのリストへ送る。
-const back = groupCount > 0 ? { href: routeUrl("/"), label: "リストに戻る" } : undefined;
+// グループが1つでもあれば、`/` が最後に開いたグループの料理・食材へ送る。
+const back = groupCount > 0 ? { href: routeUrl("/"), label: "料理・食材に戻る" } : undefined;
 // 分割代入した props をテンプレートで読むと、開発サーバーで "not defined" の警告が出て値が無かった。ここで文言にしておく。
 const limitMessage =
   groupCount >= maxGroups
@@ -286,8 +287,8 @@ function chipClass(kind: StoreKind): string {
           label: 'メンバーを招待する',
         }"
         :secondary="{
-          href: routeUrl('/g/[groupId]', { params: { groupId: created.groupId } }),
-          label: 'あとで招待する・リストを見る',
+          href: groupHome(created.groupId),
+          label: 'あとで招待する・アプリを使う',
         }"
       />
     </form>

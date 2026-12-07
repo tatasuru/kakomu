@@ -1,5 +1,6 @@
 import { routeUrl } from "void/routes";
 import type { RouteUrl } from "void/routes";
+import { groupHome } from "../shared/home";
 
 type NavDestination = {
   key: "dish" | "list" | "news" | "log";
@@ -10,14 +11,14 @@ type NavDestination = {
 };
 
 // グループの中の行き先。スマホのタブ(AppTabBar)と PC のサイドバー(AppSidebar)は、この表を上から並べる。
-// 順番は「決めて、買う」。開いたときの画面は、並びと関係なくリストのまま(src/server/page.ts の homePageLoader)。
+// 順番は「決めて、買う」。アプリを開いたときも、先頭の料理・食材を出す(src/shared/home.ts)。
 // いまどこにいるかは持たない。Void の Link が URL から決め、aria-current="page" と data-void-active を付ける。
 export const NAV_DESTINATIONS: ReadonlyArray<NavDestination> = [
   {
     key: "dish",
     ja: "料理・食材",
     match: "prefix",
-    href: (groupId) => routeUrl("/g/[groupId]/dish", { params: { groupId } }),
+    href: groupHome,
   },
   {
     key: "list",

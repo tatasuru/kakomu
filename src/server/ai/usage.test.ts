@@ -150,7 +150,7 @@ describe("claimDish", () => {
     await resetGroupRows(["tatsu", "other", "third"]);
   });
 
-  it("グループの月の上限(30回)は、同時に押しても超えない。31回目で止まる", async () => {
+  it("グループの月の上限(60回)は、同時に押しても超えない。61回目で止まる", async () => {
     const claims = await Promise.all(
       Array.from({ length: DISH_GROUP_MONTHLY_LIMIT + 10 }, (_, i) =>
         claimDish("home", ["tatsu", "other", "third"][i % 3] ?? "tatsu", NOW, 1000),
@@ -207,14 +207,14 @@ describe("claimDish", () => {
   });
 
   it("dishRemaining はグループと本人の残りの少ないほう。月が替わると戻る", async () => {
-    expect(await dishRemaining("home", "tatsu", NOW)).toBe(30);
+    expect(await dishRemaining("home", "tatsu", NOW)).toBe(60);
     await claimDish("home", "tatsu", NOW, 1000);
     await claimDish("home", "other", NOW, 1000);
     await claimDish("away", "tatsu", NOW, 1000);
 
-    expect(await dishRemaining("home", "tatsu", NOW)).toBe(28);
-    expect(await dishRemaining("home", "third", NOW)).toBe(28);
-    expect(await dishRemaining("away", "third", NOW)).toBe(29);
-    expect(await dishRemaining("home", "tatsu", NEXT_JST_MONTH)).toBe(30);
+    expect(await dishRemaining("home", "tatsu", NOW)).toBe(58);
+    expect(await dishRemaining("home", "third", NOW)).toBe(58);
+    expect(await dishRemaining("away", "third", NOW)).toBe(59);
+    expect(await dishRemaining("home", "tatsu", NEXT_JST_MONTH)).toBe(60);
   });
 });

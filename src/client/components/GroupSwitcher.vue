@@ -2,6 +2,7 @@
 import { Link, useShared } from "@void/vue";
 import { routeUrl } from "void/routes";
 import { computed, ref, useId, useTemplateRef } from "vue";
+import { groupHome } from "../../shared/home";
 import { MAX_GROUPS_PER_USER } from "../../shared/myGroups";
 import { authClient } from "../auth";
 import { DROPDOWN_GAP_PX, DROPDOWN_MOTION_CLASS } from "../dropdownStyles";
@@ -21,6 +22,10 @@ const left = computed(() => MAX_GROUPS_PER_USER - groups.value.length);
 const membersHref = computed(() =>
   routeUrl("/g/[groupId]/members", { params: { groupId: props.groupId } }),
 );
+
+/** スマホのチップはリストの帯にだけあるので、切り替えてもリストのまま。名前が替わったのを、その場で確かめられる。 */
+const groupHref = (groupId: string) =>
+  props.variant === "band" ? routeUrl("/g/[groupId]", { params: { groupId } }) : groupHome(groupId);
 
 const popoverId = useId();
 const popover = useTemplateRef<HTMLElement>("popover");
@@ -146,7 +151,7 @@ const container = computed(() =>
         <!-- スマホは <ul> が白いカードで、左右に px-4 を持つ。行を -mx-4 px-4 でカードの幅まで広げ、
              フォーカスの枠がカードの形(rounded-card)に重なるようにする。中に寄った枠にしない。 -->
         <Link
-          :href="routeUrl('/g/[groupId]', { params: { groupId: group.id } })"
+          :href="groupHref(group.id)"
           class="flex min-h-row items-center gap-3 rounded-card focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
           :class="{ '-mx-4 px-4': variant === 'band' }"
           @click="pick(group.id)"

@@ -1,3 +1,4 @@
+import type { CookedDish } from "./dish";
 import type { Unit } from "./units";
 
 /** 履歴に1回に足す日の数(設計 §5.2)。買ったものが1つ以上ある日で数える。 */
@@ -18,6 +19,9 @@ export type LogDay = { dayStart: number; items: Array<LogItem> };
 
 /** 履歴の1回分。`nextBefore` は「もっと見る」で渡す値で、もう前が無ければ null。 */
 export type PurchaseLog = { days: Array<LogDay>; nextBefore: number | null };
+
+/** 作った料理の1回分。`nextDish` は「もっと見る」で渡す値(最後の料理の id)で、もう前が無ければ null。 */
+export type CookedLog = { dishes: Array<CookedDish>; nextDish: string | null };
 
 /** 抜けた人の表示名(設計 §5.4)。 */
 export const LEFT_MEMBER_NAME = "抜けたメンバー";

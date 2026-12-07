@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { computed } from "vue";
 import { addedAmount } from "../../shared/placement";
+import ComposerPanel from "../components/ComposerPanel.vue";
 import { formatQuantity } from "./model";
 import type { Suggestion } from "./suggest";
 
 // 候補の欄(F-3.2・F-3.3・設計 §6.7)。入力欄が combobox で、ここが listbox。フォーカスは入力欄に残し、
 // 選んでいる候補は入力欄の aria-activedescendant で伝える。スマホは入力バーの上に横に流れるチップ、
-// PC は入力欄の下に重ねる行。どちらも位置を absolute にして、出し入れで入力欄も下の内容も動かさない。
+// PC は入力欄の下に重ねる行。出す位置は ComposerPanel が決める。
 const props = defineProps<{
   id: string;
   open: boolean;
@@ -45,14 +46,9 @@ function optionClass(option: Suggestion, active: boolean): string {
 </script>
 
 <template>
-  <!-- スマホ: 入力バーの後ろから上へ出す。下の端を入力バーの角丸の分だけ入力バーに潜らせ、角の隙間を埋める。 -->
-  <div
-    :class="
-      open
-        ? 'visible translate-y-0 opacity-100'
-        : 'invisible translate-y-4 opacity-0 lg:-translate-y-1.5'
-    "
-    class="absolute -inset-x-4 bottom-[calc(100%+var(--spacing)*3-var(--radius-sheet))] -z-10 flex h-[calc(var(--spacing)*8+var(--spacing-touch)+var(--spacing)*4+var(--radius-sheet))] flex-col rounded-t-sheet bg-surface pb-(--radius-sheet) transition-[translate,opacity,visibility] duration-200 will-change-opacity lg:inset-x-0 lg:top-full lg:bottom-auto lg:z-20 lg:mt-2 lg:h-auto lg:rounded-card lg:border-control lg:border-ink lg:p-2"
+  <ComposerPanel
+    :open="open"
+    class="h-[calc(var(--spacing)*8+var(--spacing-touch)+var(--spacing)*4+var(--radius-sheet))] lg:h-auto"
   >
     <div
       :key="`head-${contentKey}`"
@@ -101,5 +97,5 @@ function optionClass(option: Suggestion, active: boolean): string {
         }}
       </p>
     </div>
-  </div>
+  </ComposerPanel>
 </template>

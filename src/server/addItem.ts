@@ -124,6 +124,7 @@ export async function addItem({
             groupId: itemTable.groupId,
             itemId: itemTable.id,
             createdAt: value(now, "created_at"),
+            dishLogId: value<string>(null, "dish_log_id"),
           })
           .from(itemTable)
           .where(sql`${itemTable.id} = (${firstSameItem})`),

@@ -1,19 +1,18 @@
 import { dishLogTable, itemAddTable, itemMemoryTable, itemTable } from "@schema";
 import { and, db, desc, eq, gte, inArray, isNull, sql } from "void/db";
-import type { BulkAddRequest, CookedDish, RecentDish, RecentPurchase } from "../shared/dish";
+import type { BulkAddRequest, RecentDish, RecentPurchase } from "../shared/dish";
 import type { Item } from "../shared/items";
 import { nameKey } from "../shared/normalize";
 import { QUANTITY_MAX } from "../shared/units";
 import type { Unit } from "../shared/units";
 import { isPrimaryKeyConflict } from "./addItem";
+import { decidedByAddedDish, dinnerOfAddedDish } from "./dinner";
+import type { AddedDish } from "./dinner";
 import { WRITTEN_COLUMNS, publishItems } from "./items";
 import { listStores } from "./stores";
 
 /** 最近つくった料理として出す数(設計 §8.2)。 */
 const RECENT_DISHES = 10;
-
-/** 履歴に出す作った料理の数(設計 §5.2)。 */
-const COOKED_DISHES = 20;
 
 /** 「最近買った」とみなす期間(設計 §8.2。仮決め)。 */
 export const RECENT_PURCHASE_MS = 14 * 24 * 60 * 60 * 1000;
@@ -36,25 +35,6 @@ export function recentDishes(groupId: string): Promise<Array<RecentDish>> {
     .groupBy(dishLogTable.dishKey)
     .orderBy(desc(createdAt))
     .limit(RECENT_DISHES);
-}
-
-/**
- * 履歴の作った料理(F-7.3・設計 §5.2)。dish_log を新しい順に20件。同じ料理名もまとめずに1回ずつ出す。
- * 索引 `dish_log_group_id_created_at_idx` の範囲で引く。
- */
-export function cookedDishes(groupId: string): Promise<Array<CookedDish>> {
-  return db
-    .select({
-      id: dishLogTable.id,
-      dishName: dishLogTable.dishName,
-      servings: dishLogTable.servings,
-      itemCount: dishLogTable.itemCount,
-      createdAt: dishLogTable.createdAt,
-    })
-    .from(dishLogTable)
-    .where(eq(dishLogTable.groupId, groupId))
-    .orderBy(desc(dishLogTable.createdAt), desc(dishLogTable.id))
-    .limit(COOKED_DISHES);
 }
 
 /** 直近14日に買った品目と、nameKey ごとのいちばん新しい購入の時刻(F-6.3)。 */
@@ -86,7 +66,8 @@ export type AddDishItemsInput = {
 };
 
 export type AddDishItemsResult =
-  | { ok: true; items: Array<Item> }
+  /** tonight は、この追加で今日の夕飯が決まったか(docs/specs/dinner.md)。 */
+  | { ok: true; items: Array<Item>; tonight: boolean }
   | { ok: false; reason: "unknown_store" | "id_conflict" };
 
 /** batch に渡す1品。同じ name_key・単位の品は1つにまとめてある。 */
@@ -104,8 +85,9 @@ type BulkRow = {
  * 料理からで選んだ品目をまとめてリストに入れ、つくった料理を1行残す(F-6.6・設計 §8.2)。
  * 中身は画面が送るので、売り場がこのグループのものかを確かめ直す。覚えた品目があれば、その売り場を使う(F-5.5)。
  * 同じ要求の id(dish_log の id)が既にあれば、入れた品目を返す(送り直しで二重にしない)。
+ * 今日の夕飯が決まっていなければ、この料理に決める。送り直しでは決め直さない(その間にやめたかもしれないため)。
  *
- * 書き込みは6つの文の batch にまとめ、全部が入るか、どれも入らないかにする。品目ごとに文を並べると25品で100を超え、
+ * 書き込みは7つの文の batch にまとめ、全部が入るか、どれも入らないかにする。品目ごとに文を並べると25品で100を超え、
  * D1 の Free の「1回の呼び出しで50クエリまで」に当たる。そこで品目を JSON で渡し、json_each で表にして、
  * まとめ(F-4.4)・新しい行・要求の記録・覚えた品目を、addItem と同じ条件の文でまとめて書く。
  */
@@ -118,8 +100,11 @@ export async function addDishItems({
 }: AddDishItemsInput): Promise<AddDishItemsResult> {
   const ids = request.items.map((item) => item.id);
   if (await dishLogged(groupId, request.id)) {
-    const rows = await addedItems(groupId, ids);
-    return { ok: true, items: rows.map(({ liveEpoch: _, ...item }) => item) };
+    const [rows, tonight] = await Promise.all([
+      addedItems(groupId, ids),
+      decidedByAddedDish(groupId, request.id, now),
+    ]);
+    return { ok: true, items: rows.map(({ liveEpoch: _, ...item }) => item), tonight };
   }
 
   const keyed = request.items.map((item) => ({ ...item, key: nameKey(item.name) }));
@@ -163,25 +148,22 @@ export async function addDishItems({
     });
   }
 
+  const { dishName, servings } = request;
+  const added = { groupId, userId, dishLogId: request.id, dishName, servings, now };
   try {
     await db.batch([
       db.insert(dishLogTable).values({
         id: request.id,
         groupId,
-        dishName: request.dishName,
-        dishKey: nameKey(request.dishName),
-        servings: request.servings,
+        dishName,
+        dishKey: nameKey(dishName),
+        servings,
         itemCount: request.items.length,
         createdBy: userId,
         createdAt: now,
       }),
-      ...bulkStatements({
-        groupId,
-        userId,
-        dishName: request.dishName,
-        rows: [...rows.values()],
-        now,
-      }),
+      ...bulkStatements({ ...added, rows: [...rows.values()] }),
+      dinnerOfAddedDish(added),
     ]);
   } catch (error) {
     if (!isPrimaryKeyConflict(error)) {
@@ -192,10 +174,11 @@ export async function addDishItems({
       return { ok: false, reason: "id_conflict" };
     }
   }
-  return {
-    ok: true,
-    items: await publishItems(groupId, await addedItems(groupId, ids), clientId),
-  };
+  const [written, tonight] = await Promise.all([
+    addedItems(groupId, ids),
+    decidedByAddedDish(groupId, request.id, now),
+  ]);
+  return { ok: true, items: await publishItems(groupId, written, clientId), tonight };
 }
 
 /**
@@ -206,16 +189,11 @@ export async function addDishItems({
 function bulkStatements({
   groupId,
   userId,
+  dishLogId,
   dishName,
   rows,
   now,
-}: {
-  groupId: string;
-  userId: string;
-  dishName: string;
-  rows: Array<BulkRow>;
-  now: number;
-}) {
+}: AddedDish & { rows: Array<BulkRow> }) {
   // 品目の表。drizzle の D1 の batch は、値を持つ db.run(sql) の文を扱えないので、各文の中に副問い合わせで置く。
   const r = sql`(
     select
@@ -254,7 +232,7 @@ function bulkStatements({
       from ${r} join organization o on o.id = ${groupId}
       where ${firstSame} is null`),
     db.insert(itemAddTable).select(sql`
-      select r.id, ${groupId}, ${firstSame}, ${now} from ${r}
+      select r.id, ${groupId}, ${firstSame}, ${now}, ${dishLogId} from ${r}
       where ${firstSame} is not null`),
     db
       .update(itemMemoryTable)

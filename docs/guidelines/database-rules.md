@@ -39,7 +39,7 @@
 ## 複数の書き込み
 
 - D1 は対話的なトランザクションを使えない。複数の書き込みは `db.batch([...])` で1回にまとめる(batch の中は全部成功か全部失敗)。
-- 「読んでから書く」処理(上限の確認、同じ品目のまとめ)は、1つの SQL の条件に入れる。例: `update ai_usage set dish_count = dish_count + 1 where group_id = ? and month = ? and dish_count < 30 returning dish_count`。読んだ値を画面やコードで比べてから書かない(同時に押されたときに上限を超えるため)。
+- 「読んでから書く」処理(上限の確認、同じ品目のまとめ)は、1つの SQL の条件に入れる。例: `update ai_usage set dish_count = dish_count + 1 where group_id = ? and month = ? and dish_count < 60 returning dish_count`。読んだ値を画面やコードで比べてから書かない(同時に押されたときに上限を超えるため)。
 - 品目のまとめ(F-4.4)も、`name_key`・`unit`・`status` が同じ行への `update ... set quantity = quantity + ?` を先に試し、0行なら `insert` する。
 
 ## 外部キー

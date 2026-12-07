@@ -11,6 +11,9 @@ export const DISH_NAME_MAX = 30;
 export const SERVINGS_MIN = 1;
 export const SERVINGS_MAX = 8;
 
+/** まだ料理を入れたことがないグループの、はじめの人数。 */
+export const DEFAULT_SERVINGS = 2;
+
 /** 1回の料理からで出す・リストに入れる品目の上限(設計 §8.2)。 */
 export const DISH_ITEMS_MAX = 25;
 

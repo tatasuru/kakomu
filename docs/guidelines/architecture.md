@@ -11,7 +11,7 @@ auth.ts                 # Better Auth の設定(defineAuth。emailOTP・organiza
 env.ts                  # 環境変数の名前・型・必須か
 void.config.ts          # Void の設定(auth.providers・routing など)
 db/
-  schema.ts             # アプリの表(Drizzle)。Better Auth の表は @auth-schema に生成される
+  schema.ts             # アプリの表(Drizzle)。一部は schema/ に分ける。Better Auth の表は @auth-schema に生成される
   seed.ts               # ローカル専用の仮データ
   migrations/           # void db generate で作る SQL
 pages/                  # 画面(Vue)と、その loader / action(*.server.ts)

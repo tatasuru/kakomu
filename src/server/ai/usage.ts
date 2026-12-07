@@ -105,8 +105,8 @@ function releaseGroupDay({ groupId, month, day }: ClassifyClaim) {
 }
 
 /** 料理からの、グループごとと1人あたりの月(JST)の上限(設計 §8.4)。 */
-export const DISH_GROUP_MONTHLY_LIMIT = 30;
-export const DISH_USER_MONTHLY_LIMIT = 30;
+export const DISH_GROUP_MONTHLY_LIMIT = 60;
+export const DISH_USER_MONTHLY_LIMIT = 60;
 
 /** 料理からで数えた枠。戻すときに、数えた月の行を指す。 */
 export type DishClaim = { groupId: string; userId: string; month: string };

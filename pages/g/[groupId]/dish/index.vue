@@ -3,15 +3,18 @@ import { useObject } from "@ai-sdk/vue";
 import { useParams, useRouter } from "@void/vue";
 import { fetch as typedFetch } from "../../../../src/client/navCache";
 import { routeUrl } from "void/routes";
-import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef } from "vue";
+import { computed, onBeforeUnmount, onMounted, reactive, ref, shallowRef, watch } from "vue";
 import { z } from "zod";
 import AppButton from "../../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../../src/client/components/AppHeader.vue";
 import EmptyState from "../../../../src/client/components/EmptyState.vue";
-import DishForm from "../../../../src/client/dish/DishForm.vue";
+import DishComposer from "../../../../src/client/dish/DishComposer.vue";
 import DishPicker from "../../../../src/client/dish/DishPicker.vue";
+import TonightCard from "../../../../src/client/dish/TonightCard.vue";
 import { bulkRequest, isPicked, pickRows } from "../../../../src/client/dish/model";
+import { useDinner } from "../../../../src/client/dish/useDinner";
 import { reportGroupError } from "../../../../src/client/groupErrors";
+import { trackKeyboardInset } from "../../../../src/client/keyboardInset";
 import { showToast } from "../../../../src/client/toast";
 import {
   DISH_CACHE_HEADER,
@@ -19,11 +22,13 @@ import {
   dishOutputSchema,
 } from "../../../../src/shared/dish";
 import type { DishRequest, Ingredient } from "../../../../src/shared/dish";
+import { nameKey } from "../../../../src/shared/normalize";
 import type { Props } from "./index.server";
 
 const props = defineProps<Props>();
 const params = useParams<"/g/[groupId]/dish">();
 const router = useRouter();
+const dinner = useDinner(params.groupId);
 
 /** 最後に調べた料理名と人数。結果の見出しと、リストに入れるときの料理名に使う。 */
 const asked = ref<DishRequest | null>(null);
@@ -126,6 +131,26 @@ onBeforeUnmount(() => {
   wideQuery?.removeEventListener("change", syncWide);
 });
 
+// 入力中の入力欄を、キーボードの上に留める(リストと同じ)。材料を選ぶ画面に移ったら止める。
+// 止めないと、キーボードが閉じたときに、材料を選ぶ画面を、入力を始めたときの位置へスクロールしてしまう。
+let stopKeyboardInset: (() => void) | undefined;
+function syncKeyboardInset() {
+  stopKeyboardInset?.();
+  stopKeyboardInset = step.value === "input" ? trackKeyboardInset() : undefined;
+}
+onMounted(syncKeyboardInset);
+watch(step, syncKeyboardInset);
+onBeforeUnmount(() => stopKeyboardInset?.());
+
+// アプリに戻ったら読み直す。離れている間に日が変わったり、ほかのメンバーが夕飯を決めたり材料を買ったりするため。
+function refreshWhenVisible() {
+  if (document.visibilityState === "visible") {
+    router.refresh({ viewTransition: false }).catch(() => undefined);
+  }
+}
+onMounted(() => document.addEventListener("visibilitychange", refreshWhenVisible));
+onBeforeUnmount(() => document.removeEventListener("visibilitychange", refreshWhenVisible));
+
 /** スマホで材料を選んでいる間だけ、帯を PICK UP にする。帯は1つにして、端末の上の端の色(AppHeader)を帯とそろえる。 */
 const pickHeader = computed(() => step.value === "pick" && asked.value !== null && !wide.value);
 
@@ -158,6 +183,7 @@ async function addToList() {
     return;
   }
   adding.value = true;
+  const { dishName } = asked.value;
   const body = bulkRequest({
     id: requestId,
     itemIds,
@@ -167,12 +193,21 @@ async function addToList() {
     stores: props.stores,
   });
   try {
-    await typedFetch("/api/g/[groupId]/items/bulk", {
+    const { tonight } = await typedFetch("/api/g/[groupId]/items/bulk", {
       method: "POST",
       params: { groupId: params.groupId },
       body,
     });
-    showToast(`「${asked.value.dishName}」の材料を${body.items.length}品リストに追加しました`);
+    const added = `「${dishName}」の材料を${body.items.length}品`;
+    if (tonight) {
+      // 取り消すのは夕飯だけで、材料はリストに残す。夕飯のつもりでない料理(お弁当など)だったときのため。
+      showToast(`${added}追加して、今日の夕飯にしました`, {
+        label: "取り消す",
+        run: () => void dinner.drop({ dishName, dishKey: nameKey(dishName) }, "keep"),
+      });
+    } else {
+      showToast(`${added}リストに追加しました`);
+    }
     await router.visit(routeUrl("/g/[groupId]", { params: { groupId: params.groupId } }));
   } catch (error) {
     await reportGroupError(error, router, "リストに追加できませんでした");
@@ -184,7 +219,7 @@ async function addToList() {
 const listHref = computed(() => routeUrl("/g/[groupId]", { params: { groupId: params.groupId } }));
 </script>
 
-<!-- B2・B3 / D2。スマホは料理を入れる画面と材料を選ぶ画面を切り替え、PC(lg 以上)は左右に並べる。 -->
+<!-- B2・B3 / D2。スマホは今日の夕飯と料理の入力欄の画面と、材料を選ぶ画面を切り替え、PC(lg 以上)は左右に並べる。 -->
 <template>
   <!-- 帯が替わるときは作り直す。縮んだときの位置と端末の上の端の色を、新しい帯で測り直すため。 -->
   <AppHeader
@@ -195,30 +230,49 @@ const listHref = computed(() => routeUrl("/g/[groupId]", { params: { groupId: pa
     :title="`${asked.dishName}の材料・${asked.servings}人分`"
     :back="{ label: '料理を入れる画面に戻る', onClick: backToInput }"
   />
-  <AppHeader v-else key="dish" band="turquoise" band-title="DISH" title="料理から材料を出す" />
+  <AppHeader v-else key="dish" band="turquoise" band-title="DISH" title="今日の夕飯と材料" />
 
-  <main class="flex flex-1 flex-col gap-8 px-4 pt-8 pb-8 lg:flex-row lg:items-start lg:px-8">
-    <div :class="{ 'max-lg:hidden': step === 'pick' }" class="lg:w-96 lg:shrink-0">
-      <DishForm
-        :recent="recentDishes"
+  <main class="flex flex-1 flex-col pt-8 lg:flex-row lg:items-start lg:gap-8 lg:px-8 lg:pb-8">
+    <div
+      :class="{ 'max-lg:hidden': step === 'pick' }"
+      class="flex flex-1 flex-col gap-4 lg:w-96 lg:flex-none lg:gap-8"
+    >
+      <!-- スマホはタブバーの上端に下端を合わせて貼り付ける(リストの入力欄と同じ)。PC は列の上に置く。
+           PC の z-1 は、入力欄の下に重ねる欄を、今日の夕飯より上に出すため。 -->
+      <div
+        data-composer
+        data-above-tabbar
+        class="sticky bottom-[calc(var(--spacing)*3+var(--spacing-touch)+var(--spacing-safe-bottom))] z-10 order-last mt-auto rounded-t-sheet bg-surface px-4 py-3 lg:static lg:z-1 lg:order-none lg:mt-0 lg:rounded-none lg:bg-transparent lg:p-0"
+      >
+        <DishComposer
+          :recent="recentDishes"
+          :quota="quota"
+          :busy="isLoading ?? false"
+          :initial="prefill"
+          @submit="search"
+        />
+      </div>
+      <TonightCard
+        :data-collapse-tail="!wide && step === 'input' ? 'page' : undefined"
+        :tonight="tonight"
         :quota="quota"
-        :busy="isLoading ?? false"
-        :initial="prefill"
-        :submit-variant="wide && asked ? 'secondary' : 'primary'"
-        @submit="search"
+        :searching="isLoading ?? false"
+        :main-variant="wide && asked ? 'secondary' : 'primary'"
+        class="px-4 lg:px-0"
+        @search="search"
       />
     </div>
 
     <section
       aria-label="材料"
       :class="{ 'max-lg:hidden': step === 'input' }"
-      class="flex min-w-0 flex-1 flex-col gap-6 lg:self-stretch"
+      class="flex min-w-0 flex-1 flex-col gap-6 max-lg:px-4 max-lg:pb-8 lg:self-stretch"
     >
       <!-- PC で調べる前は、左の列と同じ高さの枠を出す(D2)。 -->
       <EmptyState
         v-if="!asked"
         title-en="PICK UP"
-        message="料理名を入れて「材料を調べる」を押すと、ここに材料が並びます。"
+        message="料理を調べると、ここに材料が並びます。"
         hint="いらないものを外して、そのままリストに追加できます。"
         class="flex-1 max-lg:hidden"
       />
