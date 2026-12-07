@@ -4,11 +4,11 @@ import { describe, expect, it } from "vite-plus/test";
 
 const PAGES_DIR = join(import.meta.dirname, "../../pages");
 const PAGE_LOADERS =
-  /export const loader = (dishPageLoader|groupPageLoader|homePageLoader|invitePageLoader|listPageLoader|logPageLoader|loginPageLoader|membersPageLoader|newsPageLoader|recipePageLoader|newGroupPageLoader|storesPageLoader)\b/;
+  /export const loader = (dishPageLoader|homePageLoader|invitePageLoader|listPageLoader|logPageLoader|loginPageLoader|membersPageLoader|mePageLoader|newsPageLoader|recipePageLoader|newGroupPageLoader|storesPageLoader)\b/;
 const GROUP_DIR = join(PAGES_DIR, "g/[groupId]");
 /** メンバーかを確かめる loader。どれも page.ts の loadGroupPage を通る。 */
 const GROUP_PAGE_LOADERS =
-  /export const loader = (dishPageLoader|groupPageLoader|invitePageLoader|listPageLoader|logPageLoader|membersPageLoader|newsPageLoader|recipePageLoader|storesPageLoader)\b/;
+  /export const loader = (dishPageLoader|invitePageLoader|listPageLoader|logPageLoader|membersPageLoader|mePageLoader|newsPageLoader|recipePageLoader|storesPageLoader)\b/;
 
 /** 本番に出るページのコンポーネント。レイアウト・`_` で始まるもの・開発用の `.dev` は除く。 */
 function productionPages(dir: string): Array<string> {

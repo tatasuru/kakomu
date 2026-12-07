@@ -67,12 +67,6 @@ async function loadGroupPage(c: CloudContext) {
   return { user, member, groupId };
 }
 
-/** `/g/:groupId` の下のページの loader。どのページがこれらを使っているかは page.test.ts が確かめる。 */
-export const groupPageLoader = defineHandler(pageHeaders, async (c) => {
-  await loadGroupPage(c);
-  return {};
-});
-
 /**
  * リスト(B1・D1)の loader。売り場(非表示も。品目を「その他」に出すのに要る)、品目(買うもの全部と今日の購入済み)、
  * 覚えた品目(追加した瞬間の行き先を画面で決めるため。設計 §6.5)、ほかのメンバーの変更を受けるトピックの liveEpoch(設計 §7.1)、
@@ -264,7 +258,6 @@ export const membersPageLoader = defineHandler(pageHeaders, async (c) => {
     // 売り場の編集(C5)への入り口に、表示している売り場の名前を出す(キャンバス C4)。
     storeNames: stores.filter((store) => store.visible).map((store) => store.name),
     isOwner: member.role === "owner",
-    myDisplayName: member.displayName,
     members: group.members.map(({ id, userId, displayName, role, createdAt, avatar }) => ({
       memberId: id,
       displayName,
@@ -274,6 +267,12 @@ export const membersPageLoader = defineHandler(pageHeaders, async (c) => {
       joinedAt: createdAt.getTime(),
     })),
   };
+});
+
+/** 自分の情報の画面の loader。このグループでの自分の表示名を返す。 */
+export const mePageLoader = defineHandler(pageHeaders, async (c) => {
+  const { member } = await loadGroupPage(c);
+  return { displayName: member.displayName };
 });
 
 /**

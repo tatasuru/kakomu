@@ -2,26 +2,20 @@
 import { Link, useParams, useRouter } from "@void/vue";
 import { fetch } from "../../../src/client/navCache";
 import { routeUrl } from "void/routes";
-import { computed, ref, watch } from "vue";
+import { computed, ref } from "vue";
 import AppBottomSheet from "../../../src/client/components/AppBottomSheet.vue";
 import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
 import DangoAvatar from "../../../src/client/components/DangoAvatar.vue";
-import NavIcon from "../../../src/client/components/NavIcon.vue";
-import PushSettings from "../../../src/client/components/PushSettings.vue";
 import AppIcon from "../../../src/client/components/AppIcon.vue";
-import { TEXT_FIELD_CLASS } from "../../../src/client/formStyles";
 import { reportGroupError } from "../../../src/client/groupErrors";
-import { useSignOut } from "../../../src/client/signOut";
 import { showToast } from "../../../src/client/toast";
-import { DISPLAY_NAME_MAX, displayNameSchema } from "../../../src/shared/schemas";
 import { jstDotDate } from "../../../src/shared/time";
 import type { Props } from "./members.server";
 
 const props = defineProps<Props>();
 const params = useParams<"/g/[groupId]">();
 const router = useRouter();
-const { signingOut, signOut } = useSignOut();
 const groupId = computed(() => params.groupId);
 const listHref = computed(() => routeUrl("/g/[groupId]", { params: { groupId: groupId.value } }));
 const inviteHref = computed(() =>
@@ -165,41 +159,6 @@ async function runConfirm() {
     working.value = false;
   }
 }
-
-// 自分の表示名(F-2.8 の画面に置く。上限は DISPLAY_NAME_MAX)。
-const displayName = ref(props.myDisplayName ?? "");
-watch(
-  () => props.myDisplayName,
-  (next) => {
-    displayName.value = next ?? "";
-  },
-);
-const displayNameError = ref("");
-const renaming = ref(false);
-
-async function rename() {
-  const parsed = displayNameSchema.safeParse(displayName.value);
-  if (!parsed.success) {
-    displayNameError.value = "表示名を入力してください。";
-    return;
-  }
-  if (renaming.value || parsed.data === props.myDisplayName) {
-    return;
-  }
-  renaming.value = true;
-  try {
-    await fetch("/api/g/[groupId]/members/me", {
-      method: "PATCH",
-      ...inGroup(),
-      body: { displayName: parsed.data },
-    });
-    await done("表示名を変えました");
-  } catch (error) {
-    await reportGroupError(error, router, "表示名を変えられませんでした。もう一度お試しください");
-  } finally {
-    renaming.value = false;
-  }
-}
 </script>
 
 <!-- C4 / E4(F-2.8)。キャンバスの「箱」は、アプリの言葉にそろえて「グループ」と書く。
@@ -281,49 +240,6 @@ async function rename() {
         </Link>
       </section>
 
-      <section aria-labelledby="name-title" class="flex flex-col gap-3">
-        <div class="flex flex-col items-center">
-          <h2 id="name-title" class="text-section-title">YOUR NAME</h2>
-          <span class="text-title">このグループでのあなたの名前</span>
-        </div>
-        <form novalidate class="flex flex-col gap-2" @submit.prevent="rename">
-          <label for="display-name" class="text-caption text-ink-muted">
-            ほかのメンバーに見える名前です({{ DISPLAY_NAME_MAX }}文字まで)。
-          </label>
-          <div class="flex gap-2">
-            <input
-              id="display-name"
-              v-model="displayName"
-              type="text"
-              :maxlength="DISPLAY_NAME_MAX"
-              autocomplete="nickname"
-              :aria-invalid="displayNameError ? 'true' : undefined"
-              :aria-errormessage="displayNameError ? 'display-name-error' : undefined"
-              :class="TEXT_FIELD_CLASS"
-              class="min-w-0 flex-1"
-              @input="displayNameError = ''"
-            />
-            <AppButton
-              variant="secondary"
-              type="submit"
-              label="保存"
-              :busy="renaming"
-              busy-label="保存中…"
-            />
-          </div>
-          <p
-            v-if="displayNameError"
-            id="display-name-error"
-            role="alert"
-            class="text-body text-error"
-          >
-            {{ displayNameError }}
-          </p>
-        </form>
-      </section>
-
-      <PushSettings />
-
       <section aria-labelledby="roles-title" class="flex flex-col gap-3">
         <div class="flex flex-col items-center">
           <h2 id="roles-title" class="text-section-title">ROLES</h2>
@@ -359,19 +275,6 @@ async function rename() {
         <p v-else class="text-center text-caption text-ink-muted">
           オーナーがあなただけなので、抜けるにはほかのメンバーにオーナーを引き継いでください。
         </p>
-        <!-- PC のログアウトはサイドバーにある。スマホはここに置く(キャンバス C4)。 -->
-        <button
-          type="button"
-          :disabled="signingOut"
-          :aria-busy="signingOut || undefined"
-          class="group mt-4 inline-flex min-h-touch items-center justify-center gap-2 self-center text-title focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink disabled:text-ink-muted lg:hidden"
-          @click="signOut"
-        >
-          <NavIcon name="logout" />
-          <span class="underline underline-offset-4">{{
-            signingOut ? "ログアウトしています…" : "ログアウト"
-          }}</span>
-        </button>
       </section>
     </div>
   </main>

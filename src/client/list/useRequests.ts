@@ -128,7 +128,7 @@ export function useRequests(options: {
       push.state.value === "off"
         ? {
             label: "返事を通知で受け取る",
-            run: () => void router.visit(routeUrl("/g/[groupId]/members", { params: { groupId } })),
+            run: () => void router.visit(routeUrl("/g/[groupId]/me", { params: { groupId } })),
           }
         : undefined,
     );

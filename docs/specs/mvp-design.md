@@ -73,7 +73,8 @@ flowchart LR
 | `/g/:groupId/dish/:dishId` | —([dish-recipe](dish-recipe.md)) | `orange` | つくった料理のレシピ | 要・メンバー |
 | `/g/:groupId/log` | B4 / D3 | `sky` | F-7 | 要・メンバー |
 | `/g/:groupId/invite` | C3 / E3 | `orange` | F-2.5、F-2.6 | 要・オーナー |
-| `/g/:groupId/members` | C4 / E4 | `navy` | F-2.8、F-1.5 | 要・メンバー(操作はオーナーだけ) |
+| `/g/:groupId/members` | C4 / E4 | `navy` | F-2.8 | 要・メンバー(操作はオーナーだけ) |
+| `/g/:groupId/me` | — | `navy` | 自分の情報(表示名・この端末の通知)、F-1.5 | 要・メンバー |
 | `/g/:groupId/stores` | C5 / E5 | `navy` | F-5.2 | 要・メンバー |
 
 - グループは URL に持つ。セッションの「アクティブなグループ」(`activeOrganizationId`)は `/` の行き先を決めるためだけに使い、権限の判定には使わない。タブごとに別のグループを開けるようにするため。
