@@ -6,6 +6,10 @@ import { DAY_MS, jstDay } from "./time";
 /** 作ってからこの日数がたつまでは、候補に出さない(docs/specs/dinner.md)。 */
 export const COOKED_RECENTLY_DAYS = 7;
 
+/** 夕飯にしていない料理を、材料を追加した日からこの日数だけ出す(仮決め)。 */
+const OTHER_DISH_DAYS = 3;
+const OTHER_DISHES_MAX = 3;
+
 /** loader が返す候補の数。画面は3つずつ出す。 */
 export const CANDIDATES_MAX = 30;
 
@@ -46,6 +50,9 @@ export type Tonight =
   | (Dinner & { state: "shopping"; remaining: number; removable: number })
   /** 材料を全部買った。 */
   | (Dinner & { state: "ready" });
+
+/** 最近材料を追加して、まだ夕飯にしていない料理。id は dish_log の id で、レシピを開くのに使う。 */
+export type OtherDish = { id: string; dishName: string; servings: number };
 
 export type DecidedTonight = Exclude<Tonight, { state: "undecided" }>;
 
@@ -133,6 +140,20 @@ export function dinnerCandidates(
       caption: "定番",
     })),
   ].slice(0, CANDIDATES_MAX);
+}
+
+/** 最近材料を追加した料理のうち、追加した日から後の夕飯になっていないもの。新しい順で、同じ料理は1つにまとめる。 */
+export function otherDishes({ logs, dinners }: CookedHistory, now: number): Array<OtherDish> {
+  const today = jstDay(now);
+  const dishes = new Map<string, OtherDish>();
+  for (const { id, dishName, dishKey, servings, createdAt } of logs) {
+    const day = jstDay(createdAt);
+    const served = dinners.some((dinner) => dinner.dishKey === dishKey && dinner.day >= day);
+    if (daysBetween(day, today) < OTHER_DISH_DAYS && !served && !dishes.has(dishKey)) {
+      dishes.set(dishKey, { id, dishName, servings });
+    }
+  }
+  return [...dishes.values()].slice(0, OTHER_DISHES_MAX);
 }
 
 /** `YYYY-MM-DD` の2つの日の差。 */

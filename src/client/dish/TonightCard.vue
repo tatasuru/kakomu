@@ -2,7 +2,7 @@
 import { Link, useParams } from "@void/vue";
 import { routeUrl } from "void/routes";
 import { computed, nextTick, ref, useTemplateRef } from "vue";
-import type { DecidedTonight, DropDinnerRequest, Tonight } from "../../shared/dinner";
+import type { DecidedTonight, DropDinnerRequest, OtherDish, Tonight } from "../../shared/dinner";
 import { askHeading } from "../../shared/dinnerAsk";
 import type { DinnerAsk } from "../../shared/dinnerAsk";
 import { dishLimitMessage } from "../../shared/dish";
@@ -16,7 +16,7 @@ import { useDinner } from "./useDinner";
 
 // 今日の夕飯(docs/specs/dinner.md)。決まるまでは候補を3つずつ、決まったら次にすることを1つ出す。
 const props = defineProps<{
-  tonight: Tonight;
+  tonight: Tonight & { others: Array<OtherDish> };
   ask: DinnerAsk | null;
   quota: DishQuota;
   /** 材料を調べている間 true。 */
@@ -145,6 +145,20 @@ async function drop(items: DropDinnerRequest["items"]) {
       />
     </div>
 
+    <!-- 入力欄から調べて材料を追加した、夕飯のほかの料理。あるときだけ出す。 -->
+    <div v-if="tonight.others.length > 0" class="flex flex-col gap-2">
+      <h3 id="other-dishes" class="text-center text-title">ほかに追加した料理</h3>
+      <ul aria-labelledby="other-dishes" class="rounded-card bg-surface px-4">
+        <li
+          v-for="dish in tonight.others"
+          :key="dish.id"
+          class="flex min-h-row items-center border-b border-line py-2 last:border-b-0"
+        >
+          <DishLink :dish-id="dish.id" :dish-name="dish.dishName">{{ dish.servings }}人分</DishLink>
+        </li>
+      </ul>
+    </div>
+
     <Link
       :href="cookedHref"
       class="flex min-h-touch items-center gap-2 self-center px-4 text-title underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
@@ -160,7 +174,9 @@ async function drop(items: DropDinnerRequest["items"]) {
       :return-focus="afterSheet"
     >
       <p class="text-body">
-        {{ change.dishName }}の材料が{{ change.removable }}品、リストに残っています。
+        {{ change.dishName }}の材料が{{
+          change.removable
+        }}品、リストに残っています。消すと、今回の分は「作った料理」からも消えます。
       </p>
       <AppButton
         variant="primary"

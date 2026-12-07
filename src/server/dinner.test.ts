@@ -130,7 +130,7 @@ describe("tonight", () => {
     expect(await tonight("home", NOW)).toMatchObject({ state: "undecided" });
 
     await decide("カレー");
-    const dinner = { dishName: "カレー", dishKey: nameKey("カレー") };
+    const dinner = { others: [], dishName: "カレー", dishKey: nameKey("カレー") };
     expect(await tonight("home", NOW)).toEqual({
       ...dinner,
       state: "decided",
@@ -231,13 +231,27 @@ describe("dropDinner", () => {
     expect(await dinnersOf("others")).toHaveLength(1);
   });
 
-  it("2回送っても結果は同じ。やめた時刻も、後から戻した品目も変えない", async () => {
+  it("2回送っても結果は同じ", async () => {
     const { id, items } = await addDish(requestOf("カレー", ["じゃがいも"]));
     await drop("カレー", "remove");
     expect(await drop("カレー", "remove", NOW + HOUR)).toEqual({ dropped: false, removed: 0 });
 
-    expect(await canceledAt(id)).toBe(NOW);
+    expect(await canceledAt(id)).toBeUndefined();
     expect((await rowsOf("home")).find((item) => item.id === items[0].id)?.deletedAt).toBe(NOW);
+  });
+
+  it("remove は、やめた追加の記録だけを消し、前に作ったときのレシピは開ける", async () => {
+    const before = await addDish(requestOf("カレー", ["じゃがいも"]), NOW - 240 * HOUR);
+    const today = await addDish(requestOf("カレー", ["にんじん"]));
+    const theirs = await addDish(requestOf("カレー", ["にんじん"]), NOW, "others");
+
+    await drop("カレー", "remove");
+
+    expect(await canceledAt(today.id)).toBeUndefined();
+    expect(await canceledAt(before.id)).toBeNull();
+    expect(await canceledAt(theirs.id)).toBeNull();
+    await decide("カレー");
+    expect(await tonight("home", NOW)).toMatchObject({ dishLogId: before.id });
   });
 
   it("もう別の料理に変わっていれば、何もしない", async () => {
