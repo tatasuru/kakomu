@@ -7,6 +7,7 @@ import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
 import AppPillTabs from "../../../src/client/components/AppPillTabs.vue";
 import EmptyState from "../../../src/client/components/EmptyState.vue";
+import DishLink from "../../../src/client/dish/DishLink.vue";
 import { reportGroupError } from "../../../src/client/groupErrors";
 import AddAgainButton from "../../../src/client/list/AddAgainButton.vue";
 import { itemsApi } from "../../../src/client/list/api";
@@ -221,14 +222,7 @@ const cookAgainHref = (dish: CookedDish) =>
           :key="dish.id"
           class="flex min-h-row items-center gap-3 border-b border-line py-2 last:border-b-0 lg:rounded-card lg:border-b-0 lg:bg-surface lg:px-4 lg:py-3"
         >
-          <span class="flex min-w-0 flex-1 flex-col">
-            <span class="text-item break-words">{{ dish.dishName }}</span>
-            <span class="text-caption text-ink-muted">
-              <span class="font-display">{{ jstDotDate(dish.createdAt) }}</span>・{{
-                dish.servings
-              }}人分・{{ dish.itemCount }}品を追加
-            </span>
-          </span>
+          <DishLink :dish="dish">・{{ dish.itemCount }}品を追加</DishLink>
           <AppButton
             variant="secondary"
             :href="cookAgainHref(dish)"

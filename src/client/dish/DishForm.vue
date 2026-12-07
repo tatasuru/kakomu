@@ -8,10 +8,9 @@ import {
   dishNameSchema,
 } from "../../shared/dish";
 import type { DishQuota, DishRequest, RecentDish } from "../../shared/dish";
-import { jstDotDate } from "../../shared/time";
 import AppButton from "../components/AppButton.vue";
-import AppIcon from "../components/AppIcon.vue";
 import { TEXT_FIELD_CLASS } from "../formStyles";
+import DishLink from "./DishLink.vue";
 
 // 料理を入れる(B2・D2 の左)。料理名・人数(F-6.1)・今月の残りの回数(F-6.8)・最近つくった料理(F-6.7)。
 // initial は履歴の「また作る」(F-7.3)で渡す料理名と人数。入れるだけで、AI は人が押すまで呼ばない。
@@ -46,7 +45,7 @@ function submit() {
   }
 }
 
-/** 最近つくった料理を押すと、料理名と人数が入る(設計 §8.2)。 */
+/** 最近つくった料理の「また作る」を押すと、料理名と人数が入る(設計 §8.2)。 */
 function pick(dish: RecentDish) {
   dishName.value = dish.dishName;
   servings.value = dish.servings;
@@ -143,27 +142,16 @@ const stepClass =
         <li
           v-for="dish in recent"
           :key="dish.dishName"
-          class="border-b border-line last:border-b-0"
+          class="flex min-h-row items-center gap-3 border-b border-line py-2 last:border-b-0"
         >
-          <button
-            type="button"
-            :aria-label="`${dish.dishName}・${dish.servings}人分を入れる`"
-            class="flex min-h-row w-full items-center gap-3 py-2 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+          <DishLink :dish="dish" />
+          <AppButton
+            variant="secondary"
+            label="また作る"
+            :aria-label="`${dish.dishName}・${dish.servings}人分をまた作る`"
+            class="shrink-0"
             @click="pick(dish)"
-          >
-            <span class="flex min-w-0 flex-1 flex-col">
-              <span class="text-item break-words">{{ dish.dishName }}</span>
-              <span class="text-caption text-ink-muted">{{ dish.servings }}人分</span>
-            </span>
-            <span class="font-display text-caption text-ink-muted">
-              {{ jstDotDate(dish.createdAt) }}
-            </span>
-            <span
-              class="inline-flex size-7 shrink-0 items-center justify-center rounded-full border-control border-ink"
-            >
-              <AppIcon name="arrow-right" :size="16" />
-            </span>
-          </button>
+          />
         </li>
       </ul>
     </section>

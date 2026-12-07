@@ -92,11 +92,11 @@ export const bulkAddRequestSchema = z
 
 export type BulkAddRequest = z.infer<typeof bulkAddRequestSchema>;
 
-/** 最近つくった料理(F-6.7)。同じ料理名は、いちばん新しい1つにまとめる。 */
-export type RecentDish = { dishName: string; servings: number; createdAt: number };
+/** 最近つくった料理(F-6.7)。同じ料理名は、いちばん新しい1つにまとめる。id は dish_log の id で、レシピを開くのに使う。 */
+export type RecentDish = { id: string; dishName: string; servings: number; createdAt: number };
 
 /** 履歴の作った料理の1行(F-7.3)。料理からでリストに入れた1回分。`itemCount` はそのとき入れた品目の数。 */
-export type CookedDish = RecentDish & { id: string; itemCount: number };
+export type CookedDish = RecentDish & { itemCount: number };
 
 /** 最近買った品目(F-6.3)。nameKey ごとの、いちばん新しい購入の時刻。 */
 export type RecentPurchase = { nameKey: string; purchasedAt: number };
