@@ -35,7 +35,7 @@
 - 材料と分量は `dish_cache`(30日)から取り、そのまま保存する。画面からは受け取らない。`dish_cache` に無ければ、材料と分量も AI に決めさせる。
 - リストに入れなかった材料もレシピに載せる。家にあるので外しただけのことが多いため。
 - 材料に水は入らないので、水の量は手順に書かせる。
-- 上限は JST の月で、グループごとに60回、アプリ全体で `AI_APP_MONTHLY_LIMIT_RECIPE`(既定 8,000)回。どちらも仮決め。「料理から」の30回は減らさない。計算は [environments](../guidelines/environments.md#ai-の上限の値)。
+- 上限は JST の月で、グループごとに60回、アプリ全体で `AI_APP_MONTHLY_LIMIT_RECIPE`(既定 8,000)回。どちらも仮決め。「料理から」の60回は減らさない。計算は [environments](../guidelines/environments.md#ai-の上限の値)。
 - 数え方と戻し方は振り分けと同じ([mvp-design §8.4](mvp-design.md#84-上限))。
 - 失敗しても、上限に当たっても、リストへの追加は止めない。
 
