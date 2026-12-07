@@ -5,6 +5,7 @@ import { onMounted, ref, shallowRef } from "vue";
 import AppButton from "../../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../../src/client/components/AppHeader.vue";
 import EmptyState from "../../../../src/client/components/EmptyState.vue";
+import DishStatusCard from "../../../../src/client/dish/DishStatusCard.vue";
 import { reportGroupError } from "../../../../src/client/groupErrors";
 import { fetch as typedFetch } from "../../../../src/client/navCache";
 import type { Props } from "./[dishId].server";
@@ -102,14 +103,17 @@ onMounted(() => {
       />
     </template>
 
+    <DishStatusCard v-else-if="making" :dish="dish" label-en="COOKING" loading>
+      レシピを作っています…
+    </DishStatusCard>
+
     <div
       v-else
+      role="alert"
       class="flex flex-col items-center gap-3 rounded-card bg-surface px-6 py-6 text-center"
     >
-      <p role="status" class="text-item">
-        {{ making ? "レシピを作っています…" : "レシピを作れませんでした。" }}
-      </p>
-      <AppButton v-if="!making" variant="secondary" label="もう一度作る" @click="make(false)" />
+      <p class="text-item">レシピを作れませんでした。</p>
+      <AppButton variant="secondary" label="もう一度作る" @click="make(false)" />
     </div>
   </main>
 </template>
