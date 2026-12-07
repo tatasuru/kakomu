@@ -136,16 +136,23 @@ export const itemTable = sqliteTable(
  * 追加の要求の id から、その要求が入った品目へ(設計 §6.6)。同じ品目にまとめた追加(F-4.4)も、
  * 送り直されたときに同じ行を返し、数を二重に足さないために持つ。新しい行をつくった追加は id = item_id。
  */
-export const itemAddTable = sqliteTable("item_add", {
-  id: text("id").primaryKey(),
-  groupId: groupIdColumn(),
-  itemId: text("item_id")
-    .notNull()
-    .references(() => itemTable.id, { onDelete: "cascade" }),
-  createdAt: integer("created_at").notNull(),
-  // この行を書いた料理からの追加(dish_log の id)。1品ずつの追加では null(docs/specs/dinner.md)。
-  dishLogId: text("dish_log_id"),
-});
+export const itemAddTable = sqliteTable(
+  "item_add",
+  {
+    id: text("id").primaryKey(),
+    groupId: groupIdColumn(),
+    itemId: text("item_id")
+      .notNull()
+      .references(() => itemTable.id, { onDelete: "cascade" }),
+    createdAt: integer("created_at").notNull(),
+    // この行を書いた料理からの追加(dish_log の id)。1品ずつの追加では null(docs/specs/dinner.md)。
+    dishLogId: text("dish_log_id"),
+  },
+  (table) => [
+    index("item_add_item_id_idx").on(table.itemId),
+    index("item_add_dish_log_id_idx").on(table.dishLogId),
+  ],
+);
 
 /** 覚えた品目(設計 §5.1)。グループと name_key で1行。人が変えた行(source = user)は AI で上書きしない。 */
 export const itemMemoryTable = sqliteTable(

@@ -33,12 +33,16 @@ export function useDinner(groupId: string) {
     items: DropDinnerRequest["items"],
   ) {
     try {
-      const { removed } = await fetch("/api/g/[groupId]/dinner/drop", {
+      const { dropped, removed } = await fetch("/api/g/[groupId]/dinner/drop", {
         method: "POST",
         params: { groupId },
         body: { dishKey, items },
       });
       await refresh();
+      if (!dropped) {
+        showErrorToast("今日の夕飯は、もう変わっています");
+        return;
+      }
       showToast(
         removed > 0
           ? `「${dishName}」の材料を${removed}品リストから消しました`

@@ -86,7 +86,7 @@ describe("decideDinner", () => {
   it("材料を消してやめた料理は、前からあった品目が残っていても、つなぎ直さない", async () => {
     await add("牛乳", { quantity: 1, unit: "個" });
     await addDish(requestOf("カレー", ["牛乳", "じゃがいも"]));
-    expect(await drop("カレー", "remove")).toEqual({ removed: 1 });
+    expect(await drop("カレー", "remove")).toEqual({ dropped: true, removed: 1 });
 
     await decide("カレー");
 
@@ -97,7 +97,7 @@ describe("decideDinner", () => {
   it("材料を消してやめた料理は、買った材料が残っていても、つなぎ直さない", async () => {
     const { items } = await addDish(requestOf("カレー", ["豚肉", "じゃがいも"]));
     await update(items[0].id, { status: "purchased" });
-    expect(await drop("カレー", "remove")).toEqual({ removed: 1 });
+    expect(await drop("カレー", "remove")).toEqual({ dropped: true, removed: 1 });
 
     await decide("カレー");
 
@@ -208,7 +208,7 @@ describe("dropDinner", () => {
   it("keep は夕飯だけをやめ、材料を残す。作った料理には数えない", async () => {
     const { id } = await addDish(requestOf("カレー", ["じゃがいも"]));
 
-    expect(await drop("カレー", "keep")).toEqual({ removed: 0 });
+    expect(await drop("カレー", "keep")).toEqual({ dropped: true, removed: 0 });
     expect(await dinnersOf("home")).toEqual([]);
     expect(await canceledAt(id)).toBe(NOW);
     expect(await liveNames()).toEqual(["じゃがいも"]);
@@ -225,7 +225,7 @@ describe("dropDinner", () => {
     await addDish(requestOf("餃子", ["ひき肉"]));
     await addDish(requestOf("カレー", ["にんじん"]), NOW, "others");
 
-    expect(await drop("カレー", "remove")).toEqual({ removed: 1 });
+    expect(await drop("カレー", "remove")).toEqual({ dropped: true, removed: 1 });
     expect((await liveNames()).sort()).toEqual(["じゃがいも", "ひき肉", "玉ねぎ", "豚肉"].sort());
     expect(await liveNames("others")).toEqual(["にんじん"]);
     expect(await dinnersOf("others")).toHaveLength(1);
@@ -234,7 +234,7 @@ describe("dropDinner", () => {
   it("2回送っても結果は同じ。やめた時刻も、後から戻した品目も変えない", async () => {
     const { id, items } = await addDish(requestOf("カレー", ["じゃがいも"]));
     await drop("カレー", "remove");
-    expect(await drop("カレー", "remove", NOW + HOUR)).toEqual({ removed: 0 });
+    expect(await drop("カレー", "remove", NOW + HOUR)).toEqual({ dropped: false, removed: 0 });
 
     expect(await canceledAt(id)).toBe(NOW);
     expect((await rowsOf("home")).find((item) => item.id === items[0].id)?.deletedAt).toBe(NOW);
@@ -243,7 +243,7 @@ describe("dropDinner", () => {
   it("もう別の料理に変わっていれば、何もしない", async () => {
     await addDish(requestOf("餃子", ["ひき肉"]));
 
-    expect(await drop("カレー", "remove")).toEqual({ removed: 0 });
+    expect(await drop("カレー", "remove")).toEqual({ dropped: false, removed: 0 });
     expect(await dinnersOf("home")).toMatchObject([{ dishName: "餃子" }]);
     expect(await liveNames()).toEqual(["ひき肉"]);
   });

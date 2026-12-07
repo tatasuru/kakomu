@@ -122,6 +122,7 @@ async function drop(items: DropDinnerRequest["items"]) {
             label="これにする"
             busy-label="決めています…"
             :busy="deciding === dish.dishName"
+            :disabled="deciding !== null && deciding !== dish.dishName"
             :aria-label="`${dish.dishName}、これにする`"
             class="shrink-0"
             @click="decide(dish)"

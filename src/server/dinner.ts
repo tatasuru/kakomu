@@ -32,8 +32,11 @@ const linkedItems = (groupId: string, dinner: SQL | undefined) => sql`(
   select a.item_id, count(*) = 1 and max(a.id) = a.item_id as created_here
   from item_add a
   where a.group_id = ${groupId}
+    and a.item_id in (
+      select b.item_id from item_add b
+      where b.group_id = ${groupId} and b.dish_log_id = ${addedLog(dinner)}
+    )
   group by a.item_id
-  having max(a.dish_log_id = ${addedLog(dinner)}) = 1
 )`;
 
 const countIf = (condition: SQL) => sql<number>`count(case when ${condition} then 1 end)`;
@@ -165,7 +168,7 @@ export type DropDinnerInput = {
 };
 
 /**
- * 今日の夕飯をやめ、リストから消した品目の数を返す。今の夕飯が dishKey の料理のときだけ書く(2回送っても同じ結果になる)。
+ * 今日の夕飯をやめ、やめたか(dropped)と、リストから消した品目の数を返す。今の夕飯が dishKey の料理のときだけ書く(2回送っても同じ結果になる)。
  * items が remove なら、その夕飯のために足してまだ買っていない品目を消す。買った品目と、前からあった品目は残す。
  * 残した品目は材料から外し、同じ料理にまた決めても、その品目だけの買い物につなぎ直さないようにする。
  */
@@ -174,9 +177,9 @@ export async function dropDinner({
   request: { dishKey, items },
   now,
   clientId = null,
-}: DropDinnerInput): Promise<{ removed: number }> {
+}: DropDinnerInput): Promise<{ dropped: boolean; removed: number }> {
   const dinner = and(ofDay(groupId, jstDay(now)), eq(d.dishKey, dishKey));
-  const [rows] = await db.batch([
+  const [rows, , , dinners] = await db.batch([
     db
       .update(itemTable)
       .set({ deletedAt: now, updatedAt: now })
@@ -201,10 +204,10 @@ export async function dropDinner({
         ),
       ),
     markCanceled(groupId, dinner, now),
-    db.delete(d).where(dinner),
+    db.delete(d).where(dinner).returning({ day: d.day }),
   ]);
   await publishDeletedItems(groupId, rows, now, clientId);
-  return { removed: rows.length };
+  return { dropped: dinners.length > 0, removed: rows.length };
 }
 
 export type AddedDish = {
