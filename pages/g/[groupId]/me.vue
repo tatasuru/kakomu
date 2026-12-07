@@ -4,6 +4,7 @@ import { routeUrl } from "void/routes";
 import { computed, ref, watch } from "vue";
 import AppButton from "../../../src/client/components/AppButton.vue";
 import AppHeader from "../../../src/client/components/AppHeader.vue";
+import AvatarPicker from "../../../src/client/components/AvatarPicker.vue";
 import NavIcon from "../../../src/client/components/NavIcon.vue";
 import PushSettings from "../../../src/client/components/PushSettings.vue";
 import { TEXT_FIELD_CLASS } from "../../../src/client/formStyles";
@@ -57,7 +58,7 @@ async function rename() {
 }
 </script>
 
-<!-- 自分の情報。帯の右上のメニュー(AccountMenu)から開く。自分だけに関わる設定(名前・この端末の通知・ログアウト)を置き、
+<!-- 自分の情報。帯の右上のメニュー(AccountMenu)から開く。自分だけに関わる設定(名前・アバター・この端末の通知・ログアウト)を置き、
      グループの設定(メンバーの画面)と分ける。 -->
 <template>
   <AppHeader
@@ -109,6 +110,8 @@ async function rename() {
           </p>
         </form>
       </section>
+
+      <AvatarPicker :avatar="avatar" />
 
       <PushSettings />
 

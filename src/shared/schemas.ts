@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { AVATARS } from "./avatars";
 import { parseInviteCode } from "./inviteCode";
 import { ITEM_STATUSES } from "./items";
 import { MAX_STORES, OTHER_STORE_NAME, STORE_KINDS } from "./stores";
@@ -47,8 +48,12 @@ export const inviteCodeSchema = z
     return code;
   });
 
-/** PATCH /api/g/:groupId/members/me の body(自分の表示名を変える)。 */
-export const renameRequestSchema = z.object({ displayName: displayNameSchema }).strict();
+/** PATCH /api/g/:groupId/members/me の body。自分の表示名かアバターの、どちらか1つを変える。 */
+export const updateMeRequestSchema = z.union([
+  z.object({ displayName: displayNameSchema }).strict(),
+  z.object({ avatar: z.enum(AVATARS) }).strict(),
+]);
+export type UpdateMeRequest = z.infer<typeof updateMeRequestSchema>;
 
 /** PUT /api/g/:groupId/owner の body(オーナーを引き継ぐ相手の member.id)。 */
 export const transferRequestSchema = z.object({ memberId: z.string().min(1).max(64) }).strict();

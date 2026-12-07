@@ -5,6 +5,7 @@ import { getSession, getUser, requireAuth } from "void/auth";
 import type { AuthUser } from "void/auth";
 import { routeUrl } from "void/routes";
 import { z } from "zod";
+import { toAvatar } from "../shared/avatars";
 import { dishRequestSchema } from "../shared/dish";
 import { MAX_GROUPS_PER_USER } from "../shared/myGroups";
 import { loginPath, safeRedirect } from "../shared/redirect";
@@ -269,10 +270,10 @@ export const membersPageLoader = defineHandler(pageHeaders, async (c) => {
   };
 });
 
-/** 自分の情報の画面の loader。このグループでの自分の表示名を返す。 */
+/** 自分の情報の画面の loader。このグループでの自分の表示名とアバターを返す。 */
 export const mePageLoader = defineHandler(pageHeaders, async (c) => {
   const { member } = await loadGroupPage(c);
-  return { displayName: member.displayName };
+  return { displayName: member.displayName, avatar: toAvatar(member.avatar) };
 });
 
 /**
