@@ -62,29 +62,41 @@ describe("collapsedShift", () => {
   const compactBandTitle = bandTitle.height * COMPACT_SCALE;
 
   it("英字は帯の上端から 12px の位置へ、和文はその下へ同じ間を空けて動く", () => {
-    const shift = collapsedShift({ height: 220, bandTitle, title, back: null });
+    const shift = collapsedShift({ height: 220, bandTitle, title, back: null, avatar: null });
     expect(bandTitle.top + shift.bandTitle).toBe(12);
     expect(title.top + shift.title).toBeCloseTo(12 + compactBandTitle + 4);
     expect(shift.x).toBe(0);
   });
 
   it("帯の下端は、和文の下から 12px の位置に来る", () => {
-    const shift = collapsedShift({ height: 220, bandTitle, title, back: null });
+    const shift = collapsedShift({ height: 220, bandTitle, title, back: null, avatar: null });
     expect(220 + shift.band).toBeCloseTo(title.top + shift.title + title.height + 12);
   });
 
   it("だんごのマークをそろえる高さは、縮んだ見出しの2行の縦の中央", () => {
-    const shift = collapsedShift({ height: 220, bandTitle, title, back: null });
+    const shift = collapsedShift({ height: 220, bandTitle, title, back: null, avatar: null });
     const top = bandTitle.top + shift.bandTitle;
     const bottom = title.top + shift.title + title.height;
     expect(shift.middle).toBeCloseTo((top + bottom) / 2);
+  });
+
+  it("アバターは、縮んだ見出しの2行の縦の中央に来る", () => {
+    const avatar = { top: 6, height: 44 };
+    const shift = collapsedShift({ height: 220, bandTitle, title, back: null, avatar });
+    expect(avatar.top + shift.avatar + avatar.height / 2).toBeCloseTo(shift.middle);
   });
 
   it("戻るボタンがあると、見出しは右へずれ、戻るボタンは見出しの2行の縦の中央に来る", () => {
     const back = { top: 56, height: 44 };
     const shifted = { top: 116, height: 60.8 };
     const below = { top: 180.8, height: 22.5 };
-    const shift = collapsedShift({ height: 280, bandTitle: shifted, title: below, back });
+    const shift = collapsedShift({
+      height: 280,
+      bandTitle: shifted,
+      title: below,
+      back,
+      avatar: null,
+    });
     const titlesHeight = compactBandTitle + 4 + below.height;
     expect(shift.x).toBe(44 + 12);
     expect(back.top + shift.back + back.height / 2).toBeCloseTo(12 + titlesHeight / 2);
@@ -93,11 +105,11 @@ describe("collapsedShift", () => {
 });
 
 describe("compactTitleWidth", () => {
-  it("SP は左右の余白・戻るボタン・だんごのマークとその手前の空きを除く", () => {
-    expect(compactTitleWidth(393, 56, 38)).toBe(393 - 32 - 56 - 38 - 12);
+  it("左右の余白・戻るボタン・右端のアバターとその手前の空きを除く", () => {
+    expect(compactTitleWidth(393, 56, 44)).toBe(393 - 32 - 56 - 44 - 12);
   });
 
-  it("PC(マークの幅が 0)は右の端まで使う", () => {
+  it("右端に何も出さない(幅が 0)ときは右の端まで使う", () => {
     expect(compactTitleWidth(1000, 56, 0)).toBe(1000 - 32 - 56);
   });
 });
