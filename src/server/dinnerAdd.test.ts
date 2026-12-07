@@ -1,9 +1,10 @@
 import { dinnerTable } from "@schema";
 import { db } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
+import { tonight } from "./dinner";
 import { deleteGroup } from "./groups";
-import { addDish, decide, dinnersOf, drop, requestOf } from "./testing/dinnerRows";
-import { HOUR, NOW, resetItemRows } from "./testing/itemRows";
+import { TOMORROW, addDish, decide, dinnersOf, drop, requestOf } from "./testing/dinnerRows";
+import { HOUR, NOW, resetItemRows, update } from "./testing/itemRows";
 
 vi.mock("void/db", async (importOriginal) =>
   (await import("./testing/sqliteD1")).withSqliteDb(importOriginal),
@@ -50,6 +51,28 @@ describe("料理からの追加と今日の夕飯", () => {
 
     expect(results.map((result) => result.tonight)).toEqual([true, true]);
     expect(await dinnersOf("home")).toHaveLength(1);
+  });
+
+  it("夕飯にしなかった料理を次の日に決めると、追加してある材料につなぐ", async () => {
+    await decide("カレー");
+    const salad = await addDish(requestOf("サラダ", ["レタス", "トマト"]));
+    await update(salad.items[0].id, { status: "purchased" });
+
+    await decide("サラダ", TOMORROW);
+
+    expect(await tonight("home", TOMORROW)).toMatchObject({
+      state: "shopping",
+      dishLogId: salad.id,
+      remaining: 1,
+      others: [],
+    });
+  });
+
+  it("前の日の夕飯にした料理の材料には、つながない", async () => {
+    await addDish(requestOf("カレー", ["じゃがいも"]));
+    await decide("カレー", TOMORROW);
+
+    expect(await tonight("home", TOMORROW)).toMatchObject({ state: "decided" });
   });
 
   it("グループを消すと、夕飯の行も消える", async () => {

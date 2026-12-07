@@ -45,6 +45,19 @@ async function keepFocus() {
   }
 }
 
+/** 夕飯に決めている途中の、ほかに追加した料理の id。 */
+const decidingId = ref<string | null>(null);
+
+async function decideOther(dish: OtherDish) {
+  if (decidingId.value !== null) {
+    return;
+  }
+  decidingId.value = dish.id;
+  await dinner.decide(dish);
+  decidingId.value = null;
+  await keepFocus();
+}
+
 const sheetOpen = ref(false);
 /** シートに出す内容。閉じる動きの間に夕飯が変わっても、文が変わらないように写しておく。 */
 const change = ref({ dishName: "", dishKey: "", removable: 0 });
@@ -152,9 +165,20 @@ async function drop(items: DropDinnerRequest["items"]) {
         <li
           v-for="dish in tonight.others"
           :key="dish.id"
-          class="flex min-h-row items-center border-b border-line py-2 last:border-b-0"
+          class="flex min-h-row items-center gap-3 border-b border-line py-2 last:border-b-0"
         >
           <DishLink :dish-id="dish.id" :dish-name="dish.dishName">{{ dish.servings }}人分</DishLink>
+          <AppButton
+            v-if="tonight.state === 'undecided'"
+            variant="secondary"
+            label="これにする"
+            busy-label="決めています…"
+            :busy="decidingId === dish.id"
+            :disabled="decidingId !== null && decidingId !== dish.id"
+            :aria-label="`${dish.dishName}、これにする`"
+            class="shrink-0"
+            @click="decideOther(dish)"
+          />
         </li>
       </ul>
     </div>
