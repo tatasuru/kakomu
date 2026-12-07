@@ -1,5 +1,5 @@
 import { memberTable } from "@auth-schema";
-import { dinnerAskTable, dinnerTable, dinnerVoteTable } from "@schema";
+import { dinnerAskTable, dinnerNoticeTable, dinnerTable, dinnerVoteTable } from "@schema";
 import { and, asc, db, eq, ne, sql } from "void/db";
 import type { SQL } from "void/db";
 import { toAvatar } from "../shared/avatars";
@@ -17,6 +17,8 @@ import { bestEffort, memberName, notifyMembers } from "./requestNotify";
 
 const a = dinnerAskTable;
 const v = dinnerVoteTable;
+const d = dinnerTable;
+const n = dinnerNoticeTable;
 
 const askOf = (groupId: string, day: string) => and(eq(a.groupId, groupId), eq(a.day, day));
 
@@ -195,7 +197,7 @@ export async function voteDinner(
 }
 
 /**
- * 今日の夕飯を決めた・やめた後に呼ぶ。開いている画面に流し、家族に聞いた日なら、決めた人以外に通知する。
+ * 今日の夕飯を決めた・やめた後に呼ぶ。開いている画面に流し、決まっていれば、決めた人以外に通知する。
  * 前に知らせた料理と同じなら送らない。やめただけのときも送らず、次の料理が決まったときに「変わりました」と送る。
  */
 export async function announceDinner(groupId: string, now: number): Promise<void> {
@@ -203,25 +205,30 @@ export async function announceDinner(groupId: string, now: number): Promise<void
   const day = jstDay(now);
   const [row] = await db
     .select({
-      dishName: dinnerTable.dishName,
-      dishKey: dinnerTable.dishKey,
-      decidedBy: dinnerTable.decidedBy,
-      announcedKey: a.announcedKey,
+      dishName: d.dishName,
+      dishKey: d.dishKey,
+      decidedBy: d.decidedBy,
+      noticed: n.dishKey,
     })
-    .from(a)
-    .innerJoin(dinnerTable, and(eq(dinnerTable.groupId, a.groupId), eq(dinnerTable.day, a.day)))
-    .where(askOf(groupId, day));
-  if (!row?.decidedBy || row.announcedKey === row.dishKey) {
+    .from(d)
+    .leftJoin(n, and(eq(n.groupId, d.groupId), eq(n.day, d.day)))
+    .where(and(eq(d.groupId, groupId), eq(d.day, day)));
+  if (!row?.decidedBy) {
     return;
   }
+  const { dishKey } = row;
   // 同時に呼ばれても、知らせるのは1回にする。
   const claimed = await db
-    .update(a)
-    .set({ announcedKey: row.dishKey })
-    .where(and(askOf(groupId, day), sql`${a.announcedKey} is ${row.announcedKey}`))
-    .returning({ day: a.day });
+    .insert(n)
+    .values({ groupId, day, dishKey })
+    .onConflictDoUpdate({
+      target: [n.groupId, n.day],
+      set: { dishKey },
+      setWhere: ne(n.dishKey, dishKey),
+    })
+    .returning({ day: n.day });
   if (claimed.length > 0) {
-    const changed = row.announcedKey === null ? "" : "に変わりました";
+    const changed = row.noticed === null ? "" : "に変わりました";
     await notifyOthers(groupId, row.decidedBy, `今日の夕飯は${row.dishName}${changed}`);
   }
 }

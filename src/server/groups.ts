@@ -2,6 +2,7 @@ import { memberTable, organizationTable } from "@auth-schema";
 import {
   aiUsageTable,
   dinnerAskTable,
+  dinnerNoticeTable,
   dinnerTable,
   dinnerVoteTable,
   dishLogTable,
@@ -137,6 +138,7 @@ function isGroupLimitError(error: unknown): boolean {
 export async function deleteGroup(groupId: string): Promise<void> {
   await db.batch([
     db.delete(dinnerVoteTable).where(eq(dinnerVoteTable.groupId, groupId)),
+    db.delete(dinnerNoticeTable).where(eq(dinnerNoticeTable.groupId, groupId)),
     db.delete(dinnerAskTable).where(eq(dinnerAskTable.groupId, groupId)),
     db.delete(dinnerTable).where(eq(dinnerTable.groupId, groupId)),
     db.delete(dishLogTable).where(eq(dishLogTable.groupId, groupId)),
