@@ -3,6 +3,7 @@ import { groupInviteTable } from "@schema";
 import type { CloudContext } from "void";
 import { and, db, eq, exists, isNull, ne, or, sql } from "void/db";
 import type { SQL } from "void/db";
+import type { UpdateMeRequest } from "../shared/schemas";
 import { publishToGroup } from "./live";
 
 // メンバーの操作(F-2.8。設計 §4.2)。Better Auth の remove-member・leave・update-member-role は使わない。
@@ -142,17 +143,17 @@ export async function transferOwnership(input: {
   return promoted.length > 0 ? OK : fail("not_found");
 }
 
-/** グループの中の自分の表示名を変える。 */
-export async function renameMe(input: {
+/** グループの中の自分の表示名かアバターを変える。アバターは、ほかのメンバーと同じものも選べる。 */
+export async function updateMe(input: {
   groupId: string;
   userId: string;
-  displayName: string;
+  changes: UpdateMeRequest;
 }): Promise<MemberResult> {
-  const { groupId, userId, displayName } = input;
-  const renamed = await db
+  const { groupId, userId, changes } = input;
+  const updated = await db
     .update(m)
-    .set({ displayName })
+    .set(changes)
     .where(and(eq(m.organizationId, groupId), eq(m.userId, userId)))
     .returning({ id: m.id });
-  return renamed.length > 0 ? OK : fail("not_found");
+  return updated.length > 0 ? OK : fail("not_found");
 }

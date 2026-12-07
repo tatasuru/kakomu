@@ -1,9 +1,9 @@
 import { memberTable, organizationTable } from "@auth-schema";
 import { groupInviteTable } from "@schema";
-import { and, db, eq, sql } from "void/db";
+import { db, eq, sql } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { currentInvite, joinGroup } from "./invites";
-import { leaveGroup, removeMember, renameMe, transferOwnership } from "./members";
+import { leaveGroup, removeMember, transferOwnership, updateMe } from "./members";
 import { insertGroup, insertMember, resetGroupRows } from "./testing/groupRows";
 
 vi.mock("void/db", async (importOriginal) =>
@@ -158,22 +158,36 @@ describe("transferOwnership", () => {
   });
 });
 
-describe("renameMe", () => {
-  it("自分の表示名だけを変える", async () => {
-    expect(await renameMe({ groupId: "home", userId: "hana", displayName: "はなこ" })).toEqual({
-      ok: true,
-    });
-    const names = await db
-      .select({ userId: memberTable.userId, displayName: memberTable.displayName })
+const update = (userId: string, changes: Parameters<typeof updateMe>[0]["changes"]) =>
+  updateMe({ groupId: "home", userId, changes });
+
+const profile = async (id: string) =>
+  (
+    await db
+      .select({ displayName: memberTable.displayName, avatar: memberTable.avatar })
       .from(memberTable)
-      .where(and(eq(memberTable.organizationId, "home"), eq(memberTable.displayName, "はなこ")));
-    expect(names).toEqual([{ userId: "hana", displayName: "はなこ" }]);
+      .where(eq(memberTable.id, id))
+  )[0];
+
+describe("updateMe", () => {
+  it("このグループの自分の行だけを変え、送らなかった項目は残す", async () => {
+    await insertGroup("away", "hana");
+    const others = await Promise.all([profile("home:ken"), profile("away:hana")]);
+
+    expect(await update("hana", { displayName: "はなこ" })).toEqual({ ok: true });
+    expect(await update("hana", { avatar: "matcha" })).toEqual({ ok: true });
+
+    expect(await profile("home:hana")).toEqual({ displayName: "はなこ", avatar: "matcha" });
+    expect(await Promise.all([profile("home:ken"), profile("away:hana")])).toEqual(others);
+  });
+
+  it("ほかのメンバーと同じアバターも選べる", async () => {
+    await update("ken", { avatar: "sky" });
+    expect(await update("hana", { avatar: "sky" })).toEqual({ ok: true });
+    expect((await profile("home:hana"))?.avatar).toBe("sky");
   });
 
   it("メンバーでなければ not_found", async () => {
-    expect(await renameMe({ groupId: "home", userId: "nobody", displayName: "x" })).toEqual({
-      ok: false,
-      reason: "not_found",
-    });
+    expect(await update("nobody", { avatar: "sky" })).toEqual({ ok: false, reason: "not_found" });
   });
 });
