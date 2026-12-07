@@ -1,14 +1,19 @@
 <script setup lang="ts">
-import { Link } from "@void/vue";
+import { Link, useShared } from "@void/vue";
 import { routeUrl } from "void/routes";
+import { computed } from "vue";
 import { NAV_DESTINATIONS } from "../nav";
 import { useSignOut } from "../signOut";
 import BrandLogo from "./BrandLogo.vue";
+import DangoAvatar from "./DangoAvatar.vue";
 import GroupSwitcher from "./GroupSwitcher.vue";
 import NavIcon from "./NavIcon.vue";
 import NewsBadge from "./NewsBadge.vue";
 
-defineProps<{ groupId: string }>();
+const props = defineProps<{ groupId: string }>();
+
+const shared = useShared();
+const me = computed(() => shared.myGroups?.find((group) => group.id === props.groupId));
 
 const { signingOut, signOut } = useSignOut();
 </script>
@@ -46,9 +51,16 @@ const { signingOut, signOut } = useSignOut();
       </ul>
     </nav>
 
-    <!-- キャンバス D1・E4・E5 のサイドバーの下端の区切り。設定のリンクとログアウト。
+    <!-- キャンバス D1・E4・E5 のサイドバーの下端の区切り。自分の情報・グループの設定・ログアウト。
          お店の編集はグループの設定の中から開くので、ここには置かない。 -->
     <div class="mt-auto flex flex-col gap-1 border-t border-ink-raised pt-4">
+      <Link
+        :href="routeUrl('/g/[groupId]/me', { params: { groupId } })"
+        class="group flex min-h-touch items-center gap-3 rounded-card px-4 text-ink-on-dark-muted hover:bg-ink-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse data-void-active:bg-ink-raised data-void-active:text-ink-inverse"
+      >
+        <DangoAvatar v-if="me" :avatar="me.myAvatar" :size="24" />
+        <span class="text-title">自分の情報</span>
+      </Link>
       <Link
         :href="routeUrl('/g/[groupId]/members', { params: { groupId } })"
         class="group flex min-h-touch items-center gap-3 rounded-card px-4 text-ink-on-dark-muted hover:bg-ink-raised focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink-inverse data-void-active:bg-ink-raised data-void-active:text-ink-inverse"
