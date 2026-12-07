@@ -12,6 +12,7 @@ import {
   collapseProgress,
   collapseTail,
   collapsedShift,
+  compactTitleWidth,
 } from "./headerCollapse";
 import type { HeaderLayout } from "./headerCollapse";
 
@@ -47,11 +48,17 @@ const me = computed(() => shared.myGroups?.find((group) => group.id === params.g
 const root = useTemplateRef<HTMLElement>("root");
 const bandTitleEl = useTemplateRef<HTMLElement>("bandTitleEl");
 const titleEl = useTemplateRef<HTMLElement>("titleEl");
+const compactTitleEl = useTemplateRef<HTMLElement>("compactTitleEl");
 const backEl = useTemplateRef<HTMLElement>("backEl");
+const markEl = useTemplateRef<HTMLElement>("markEl");
 
 const layout = ref<HeaderLayout | null>(null);
 // 縮んだときの位置。寸法を測るまでは null で、帯は広がったまま動かさない。
 const shift = computed(() => (layout.value ? collapsedShift(layout.value) : null));
+// 縮んだ帯で和文の見出しに使える幅(px)。
+const compactWidth = ref<number | null>(null);
+// 和文の見出しが長く、縮むときに1行の見出しへ替えるか。短い見出しは同じ文字をそのまま動かす。
+const swapTitle = ref(false);
 // 縮み終わるまでのスクロールの量(px)。帯の地が上がる量と同じ。
 const range = computed(() => (shift.value ? -shift.value.band : 0));
 // 縮み切るだけスクロールできるページか。ページの長さや画面の高さが変わったら測り直す。
@@ -96,25 +103,40 @@ function onScroll() {
 
 const box = (el: HTMLElement) => ({ top: el.offsetTop, height: el.offsetHeight });
 
-// 縮んだときの位置は、広がった帯の実寸から決める(和文の見出しの折り返しや戻るボタンの有無で変わるため)。
+// 縮んだときの位置は、広がった帯の実寸から決める(戻るボタンの有無などで変わるため)。
 // ResizeObserver はレイアウトの後に呼ばれるので、ここで寸法を読んでもレイアウトのやり直しは起きない。
 let observer: ResizeObserver | undefined;
 
 onMounted(() => {
   observer = new ResizeObserver(() => {
-    if (!root.value || !bandTitleEl.value || !titleEl.value) {
+    if (!root.value || !bandTitleEl.value || !titleEl.value || !compactTitleEl.value) {
       return;
     }
-    layout.value = {
+    const lineHeight = compactTitleEl.value.offsetHeight;
+    const nextLayout: HeaderLayout = {
       height: root.value.offsetHeight,
       bandTitle: box(bandTitleEl.value),
-      title: box(titleEl.value),
+      title: { top: titleEl.value.offsetTop, height: lineHeight },
       back: backEl.value ? box(backEl.value) : null,
     };
+    layout.value = nextLayout;
+    const available = compactTitleWidth(
+      root.value.offsetWidth,
+      collapsedShift(nextLayout).x,
+      markEl.value?.offsetWidth ?? 0,
+    );
+    compactWidth.value = available;
+    // scrollWidth は「…」で切る前の幅。広がった帯で折り返しているときも、縮んだ帯では1行にする。
+    swapTitle.value =
+      compactTitleEl.value.scrollWidth > available || titleEl.value.offsetHeight > lineHeight;
     measurePage();
   });
   if (root.value) {
     observer.observe(root.value);
+  }
+  // 帯の高さが同じまま見出しだけ替わったとき(リストの頼むモード)も、1行に収まるかを測り直す。
+  if (compactTitleEl.value) {
+    observer.observe(compactTitleEl.value);
   }
   // 品目が読み込まれるなどでページが伸び縮みしたら、縮めてよいかを測り直す。
   observer.observe(document.body);
@@ -192,6 +214,7 @@ const rootStyle = computed(() =>
 
     <!-- SP のロゴ。広がった帯では見出しの上にロゴの全体、縮んだ帯では右端にだんごのマークだけを出す。PC はサイドバーに出す。 -->
     <div
+      ref="markEl"
       aria-hidden="true"
       data-collapse="fade-in"
       :style="shift && { top: belowSafeArea(shift.middle) }"
@@ -255,17 +278,30 @@ const rootStyle = computed(() =>
           ref="titleEl"
           :data-collapse="back ? 'shift-aside' : 'shift'"
           :style="shift && to(shift.title, shift.x)"
-          class="text-title will-change-transform"
+          class="relative text-title will-change-transform"
         >
-          <Transition
-            mode="out-in"
-            enter-from-class="translate-y-2 opacity-0"
-            enter-active-class="transition duration-250 ease-out motion-reduce:transition-none"
-            leave-active-class="transition duration-150 ease-in motion-reduce:transition-none"
-            leave-to-class="-translate-y-2 opacity-0"
+          <span :data-collapse="swapTitle ? 'fade-out' : undefined" class="block">
+            <Transition
+              mode="out-in"
+              enter-from-class="translate-y-2 opacity-0"
+              enter-active-class="transition duration-250 ease-out motion-reduce:transition-none"
+              leave-active-class="transition duration-150 ease-in motion-reduce:transition-none"
+              leave-to-class="-translate-y-2 opacity-0"
+            >
+              <span :key="title" class="inline-block">{{ title }}</span>
+            </Transition>
+          </span>
+          <!-- 縮んだ帯に出す1行の見出し。長い見出しは、広がった帯では折り返して全部見せ、縮むときにこちらへ替えて、
+               右端のだんごのマークに重ならないよう「…」で切る。 -->
+          <span
+            ref="compactTitleEl"
+            aria-hidden="true"
+            :data-collapse="swapTitle ? 'title-in' : undefined"
+            :style="compactWidth === null ? undefined : { maxWidth: `${compactWidth}px` }"
+            class="absolute top-0 left-0 w-max max-w-full truncate opacity-0 select-none"
           >
-            <span :key="title" class="inline-block">{{ title }}</span>
-          </Transition>
+            {{ title }}
+          </span>
         </h1>
         <div
           v-if="$slots.default"

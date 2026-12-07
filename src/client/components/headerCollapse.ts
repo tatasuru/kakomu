@@ -36,9 +36,23 @@ export const COMPACT_SCALE = 28 / 64;
 // 縮んだ帯の上下の余白と、戻るボタンと見出しの間(space-3)。
 const SPACE_3 = 12;
 
+// 帯の左右の余白(px-4)。
+const SPACE_4 = 16;
+
+/**
+ * 縮んだ帯で、和文の見出しに使える幅(px)。x は見出しの横の移動(collapsedShift の x)、mark は右端のだんごのマークの幅。
+ * PC ではマークを出さないので 0 を渡す。
+ */
+export function compactTitleWidth(width: number, x: number, mark: number): number {
+  return Math.max(width - SPACE_4 * 2 - x - (mark > 0 ? mark + SPACE_3 : 0), 0);
+}
+
 type Box = { top: number; height: number };
 
-/** 広がった帯の中の位置(px)。帯の上端からの offsetTop と offsetHeight。transform の影響を受けない値を渡す。 */
+/**
+ * 広がった帯の中の位置(px)。帯の上端からの offsetTop と offsetHeight。transform の影響を受けない値を渡す。
+ * title の height だけは、縮んだ帯に出す1行の高さ(広がった帯で折り返していても、縮んだ帯は1行にする)。
+ */
 export type HeaderLayout = {
   height: number;
   bandTitle: Box;

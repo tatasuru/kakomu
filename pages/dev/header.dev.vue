@@ -16,6 +16,7 @@ const bands = Object.keys(samples) as Array<Band>;
 const band = ref<Band>("pink");
 const withBack = ref(false);
 const withSlots = ref(true);
+const longTitle = ref(false);
 const sample = computed(() => samples[band.value]);
 
 const rows = Array.from({ length: 40 }, (_, i) => `行 ${i + 1}`);
@@ -26,7 +27,11 @@ const rows = Array.from({ length: 40 }, (_, i) => `行 ${i + 1}`);
     <AppHeader
       :band="band"
       :band-title="sample.bandTitle"
-      :title="sample.title"
+      :title="
+        longTitle
+          ? 'ブロッコリーと鳥ささみのサラダ、粒マスタードのドレッシング・2人分'
+          : sample.title
+      "
       :back="withBack ? { href: '/dev/button', label: 'ボタンの見本に戻る' } : undefined"
     >
       <template v-if="withSlots" #default>
@@ -55,6 +60,10 @@ const rows = Array.from({ length: 40 }, (_, i) => `行 ${i + 1}`);
           <label class="flex min-h-touch items-center gap-2 text-body">
             <input v-model="withBack" type="checkbox" />
             戻るボタン
+          </label>
+          <label class="flex min-h-touch items-center gap-2 text-body">
+            <input v-model="longTitle" type="checkbox" />
+            長い見出し
           </label>
           <label class="flex min-h-touch items-center gap-2 text-body">
             <input v-model="withSlots" type="checkbox" />

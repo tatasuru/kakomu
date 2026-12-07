@@ -5,6 +5,7 @@ import {
   collapseProgress,
   collapseTail,
   collapsedShift,
+  compactTitleWidth,
 } from "./headerCollapse";
 
 describe("collapseProgress", () => {
@@ -88,5 +89,15 @@ describe("collapsedShift", () => {
     expect(shift.x).toBe(44 + 12);
     expect(back.top + shift.back + back.height / 2).toBeCloseTo(12 + titlesHeight / 2);
     expect(shifted.top + shift.bandTitle).toBe(12);
+  });
+});
+
+describe("compactTitleWidth", () => {
+  it("SP は左右の余白・戻るボタン・だんごのマークとその手前の空きを除く", () => {
+    expect(compactTitleWidth(393, 56, 38)).toBe(393 - 32 - 56 - 38 - 12);
+  });
+
+  it("PC(マークの幅が 0)は右の端まで使う", () => {
+    expect(compactTitleWidth(1000, 56, 0)).toBe(1000 - 32 - 56);
   });
 });
