@@ -5,7 +5,8 @@ import type { NewsRequest } from "../../shared/news";
 import { jstTime } from "../../shared/time";
 import AppButton from "../components/AppButton.vue";
 import DangoAvatar from "../components/DangoAvatar.vue";
-import { newsBuyers, newsItems, newsTitle } from "./model";
+import NewsItemNames from "./NewsItemNames.vue";
+import { newsBuyers, newsTitle } from "./model";
 
 // 「あなたへ」の1件。引き受けるか、ありがとうを返す。主のボタンは1画面に1つなので、いちばん上の依頼だけ(primary)。
 defineProps<{
@@ -31,7 +32,7 @@ const emit = defineEmits<{ accept: []; thank: [] }>();
     </div>
     <div>
       <p :class="news.canAccept ? 'text-heading' : 'text-item'" class="break-words">
-        {{ newsItems(news) }}
+        <NewsItemNames :news="news" />
       </p>
       <p v-if="news.canAccept && news.message" class="text-body break-words text-ink-muted">
         「{{ news.message }}」

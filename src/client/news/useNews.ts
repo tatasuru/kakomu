@@ -41,5 +41,5 @@ export function useNews(groupId: string, source: () => { liveEpoch: number; load
     (next) => live?.updateEpoch(next),
   );
 
-  return useRequestReply(requestApi(groupId, clientId), router, refresh);
+  return { clientId, ...useRequestReply(requestApi(groupId, clientId), router, refresh) };
 }

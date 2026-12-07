@@ -15,6 +15,12 @@ export function requestApi(groupId: string, clientId: string) {
   return {
     send: (body: CreateRequest) =>
       fetch("/api/g/[groupId]/requests", { method: "POST", params: { groupId }, headers, body }),
+    cancel: (requestId: string, removeItems: boolean) =>
+      fetch("/api/g/[groupId]/requests/[requestId]/cancel", {
+        ...reply(requestId),
+        headers,
+        body: { removeItems },
+      }),
     accept: (requestId: string) =>
       fetch("/api/g/[groupId]/requests/[requestId]/accept", reply(requestId)),
     thank: (requestId: string) =>

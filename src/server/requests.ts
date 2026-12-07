@@ -43,6 +43,7 @@ type RequestError =
   | "not_allowed"
   | "already_accepted"
   | "not_done"
+  | "already_done"
   | "already_thanked";
 
 export type RequestResult =
@@ -61,6 +62,7 @@ export const REQUEST_ERRORS = {
   not_allowed: { status: 403, message: "この依頼には返せません。" },
   already_accepted: { status: 409, message: "ほかのメンバーが引き受けています。" },
   not_done: { status: 409, message: "まだ全部は買われていません。" },
+  already_done: { status: 409, message: "もう全部買われています。" },
   already_thanked: { status: 409, message: "ありがとうは送ってあります。" },
 } as const satisfies Record<RequestError, { status: 400 | 403 | 404 | 409 | 429; message: string }>;
 

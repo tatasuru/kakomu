@@ -16,10 +16,10 @@ export function newsTitle({ from, to }: NewsRequest): string {
 }
 
 /** 品目の名前を2つまで並べ、残りは「ほか◯品」にする(通知の文言と同じ形)。 */
-export function newsItems({ items }: NewsRequest): string {
+export function newsItems({ items }: NewsRequest) {
   const shown = items.slice(0, 2).map((item) => item.name);
   const rest = items.length - shown.length;
-  return `${shown.join("・")}${rest > 0 ? `ほか${rest}品` : ""}`;
+  return { names: shown.join("・"), rest: rest > 0 ? `ほか${rest}品` : "" };
 }
 
 /** 買った人を、重ならないように並べる。 */
