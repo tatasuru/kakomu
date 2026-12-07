@@ -1,6 +1,7 @@
 import { defineHandler } from "void";
 import { requireMember } from "../../../../../src/server/access";
 import { keepRunning } from "../../../../../src/server/background";
+import { announceDinner } from "../../../../../src/server/dinnerAsk";
 import { addDishItems } from "../../../../../src/server/dish";
 import { ITEM_ERRORS } from "../../../../../src/server/items";
 import { liveClientId } from "../../../../../src/server/live";
@@ -15,18 +16,22 @@ export const POST = defineHandler.withValidator({ body: bulkAddRequestSchema })(
   c,
   { body },
 ) => {
+  const now = Date.now();
   const groupId = c.req.param("groupId") ?? "";
   const { user } = await requireMember(c, groupId);
   const result = await addDishItems({
     groupId,
     userId: user.id,
     request: body,
-    now: Date.now(),
+    now,
     clientId: liveClientId(c),
   });
   if (result.ok) {
     // レシピは応答の後に作る(docs/specs/dish-recipe.md)。作れなければ、レシピの画面を開いたときに作る。
-    keepRunning(c, ensureRecipe({ groupId, dishId: body.id, now: Date.now() }));
+    keepRunning(c, ensureRecipe({ groupId, dishId: body.id, now }));
+    if (result.tonight) {
+      keepRunning(c, announceDinner(groupId, now));
+    }
     return { items: result.items, tonight: result.tonight };
   }
   const { status, message } = ITEM_ERRORS[result.reason];

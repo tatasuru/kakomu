@@ -14,6 +14,7 @@ import TonightCard from "../../../../src/client/dish/TonightCard.vue";
 import { bulkRequest, isPicked, pickRows } from "../../../../src/client/dish/model";
 import { useDinner } from "../../../../src/client/dish/useDinner";
 import { reportGroupError } from "../../../../src/client/groupErrors";
+import { useGroupReload } from "../../../../src/client/groupReload";
 import { trackKeyboardInset } from "../../../../src/client/keyboardInset";
 import { showToast } from "../../../../src/client/toast";
 import {
@@ -29,6 +30,7 @@ const props = defineProps<Props>();
 const params = useParams<"/g/[groupId]/dish">();
 const router = useRouter();
 const dinner = useDinner(params.groupId);
+useGroupReload(params.groupId, () => props);
 
 /** 最後に調べた料理名と人数。結果の見出しと、リストに入れるときの料理名に使う。 */
 const asked = ref<DishRequest | null>(null);
@@ -142,15 +144,6 @@ onMounted(syncKeyboardInset);
 watch(step, syncKeyboardInset);
 onBeforeUnmount(() => stopKeyboardInset?.());
 
-// アプリに戻ったら読み直す。離れている間に日が変わったり、ほかのメンバーが夕飯を決めたり材料を買ったりするため。
-function refreshWhenVisible() {
-  if (document.visibilityState === "visible") {
-    router.refresh({ viewTransition: false }).catch(() => undefined);
-  }
-}
-onMounted(() => document.addEventListener("visibilitychange", refreshWhenVisible));
-onBeforeUnmount(() => document.removeEventListener("visibilitychange", refreshWhenVisible));
-
 /** スマホで材料を選んでいる間だけ、帯を PICK UP にする。帯は1つにして、端末の上の端の色(AppHeader)を帯とそろえる。 */
 const pickHeader = computed(() => step.value === "pick" && asked.value !== null && !wide.value);
 
@@ -255,6 +248,7 @@ const listHref = computed(() => routeUrl("/g/[groupId]", { params: { groupId: pa
       <TonightCard
         :data-collapse-tail="!wide && step === 'input' ? 'page' : undefined"
         :tonight="tonight"
+        :ask="ask"
         :quota="quota"
         :searching="isLoading ?? false"
         :main-variant="wide && asked ? 'secondary' : 'primary'"

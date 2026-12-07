@@ -28,6 +28,7 @@ export const STANDARD_DINNERS: ReadonlyArray<string> = [
 /** 候補の1つ。dishLogId は、その料理のいちばん新しい dish_log の id で、レシピを開くのに使う。 */
 export type DinnerCandidate = {
   dishName: string;
+  dishKey: string;
   servings: number;
   dishLogId: string | null;
   /** 「3週間ぶり」「定番」。やめただけで作っていない料理は null。 */
@@ -117,14 +118,16 @@ export function dinnerCandidates(
     );
   const standards = STANDARD_DINNERS.filter((dishName) => !dishes.has(nameKey(dishName)));
   return [
-    ...history.map(({ dishName, servings, dishLogId, since }) => ({
+    ...history.map(({ dishName, dishKey, servings, dishLogId, since }) => ({
       dishName,
+      dishKey,
       servings,
       dishLogId,
       caption: since === null ? null : sinceCaption(since),
     })),
     ...standards.map((dishName) => ({
       dishName,
+      dishKey: nameKey(dishName),
       servings: entries[0]?.servings ?? DEFAULT_SERVINGS,
       dishLogId: null,
       caption: "定番",

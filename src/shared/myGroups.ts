@@ -22,6 +22,8 @@ declare module "void" {
       myGroups?: ReadonlyArray<MyGroup>;
       /** おしらせのタブに出す数字(返事を待たれている依頼の数)。 */
       newsCount?: number;
+      /** 料理・食材のタブに印を出すか(家族が夕飯を聞いていて、自分が答えていない)。 */
+      dinnerWaiting?: boolean;
     };
   }
 }

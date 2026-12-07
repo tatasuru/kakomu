@@ -3,17 +3,21 @@ import { Link, useParams } from "@void/vue";
 import { routeUrl } from "void/routes";
 import { computed, nextTick, ref, useTemplateRef } from "vue";
 import type { DecidedTonight, DropDinnerRequest, Tonight } from "../../shared/dinner";
+import { askHeading } from "../../shared/dinnerAsk";
+import type { DinnerAsk } from "../../shared/dinnerAsk";
 import { dishLimitMessage } from "../../shared/dish";
 import type { DishQuota, DishRequest } from "../../shared/dish";
 import AppBottomSheet from "../components/AppBottomSheet.vue";
 import AppButton from "../components/AppButton.vue";
 import AppIcon from "../components/AppIcon.vue";
+import DinnerCandidates from "./DinnerCandidates.vue";
 import DishLink from "./DishLink.vue";
 import { useDinner } from "./useDinner";
 
 // 今日の夕飯(docs/specs/dinner.md)。決まるまでは候補を3つずつ、決まったら次にすることを1つ出す。
 const props = defineProps<{
   tonight: Tonight;
+  ask: DinnerAsk | null;
   quota: DishQuota;
   /** 材料を調べている間 true。 */
   searching: boolean;
@@ -31,19 +35,6 @@ const recipeHref = (dishId: string) =>
 
 const exhausted = computed(() => props.quota.remaining <= 0);
 
-const SHOWN = 3;
-const offset = ref(0);
-/** いま出す候補。最後まで出したら最初に戻る。 */
-const shown = computed(() => {
-  const candidates = props.tonight.state === "undecided" ? props.tonight.candidates : [];
-  return candidates.length <= SHOWN
-    ? candidates
-    : Array.from({ length: SHOWN }, (_, i) => candidates[(offset.value + i) % candidates.length]);
-});
-const hasMore = computed(
-  () => props.tonight.state === "undecided" && props.tonight.candidates.length > SHOWN,
-);
-
 const heading = useTemplateRef<HTMLElement>("heading");
 
 /** 決める・やめると、押したボタンが無くなる。フォーカスの行き場が無ければ、見出しに移す。 */
@@ -52,19 +43,6 @@ async function keepFocus() {
   if (document.activeElement === document.body) {
     heading.value?.focus({ preventScroll: true });
   }
-}
-
-/** 決めている途中の料理名。 */
-const deciding = ref<string | null>(null);
-
-async function decide(request: DishRequest) {
-  if (deciding.value !== null) {
-    return;
-  }
-  deciding.value = request.dishName;
-  await dinner.decide(request);
-  deciding.value = null;
-  await keepFocus();
 }
 
 const sheetOpen = ref(false);
@@ -102,42 +80,22 @@ async function drop(items: DropDinnerRequest["items"]) {
   <section aria-labelledby="tonight-title" class="flex flex-col gap-3">
     <div class="flex flex-col items-center">
       <span aria-hidden="true" class="text-section-title">TONIGHT</span>
-      <h2 id="tonight-title" ref="heading" tabindex="-1" class="text-title outline-none">
-        {{ tonight.state === "undecided" ? "今日の夕飯、どれにする？" : "今日の夕飯" }}
+      <h2
+        id="tonight-title"
+        ref="heading"
+        tabindex="-1"
+        class="text-center text-title outline-none"
+      >
+        {{ tonight.state === "undecided" ? askHeading(ask) : "今日の夕飯" }}
       </h2>
     </div>
 
-    <template v-if="tonight.state === 'undecided'">
-      <ul aria-live="polite" class="rounded-card bg-surface px-4">
-        <li
-          v-for="dish in shown"
-          :key="dish.dishName"
-          class="flex min-h-row items-center gap-3 border-b border-line py-2 last:border-b-0"
-        >
-          <DishLink :dish-id="dish.dishLogId" :dish-name="dish.dishName">{{
-            dish.caption
-          }}</DishLink>
-          <AppButton
-            variant="secondary"
-            label="これにする"
-            busy-label="決めています…"
-            :busy="deciding === dish.dishName"
-            :disabled="deciding !== null && deciding !== dish.dishName"
-            :aria-label="`${dish.dishName}、これにする`"
-            class="shrink-0"
-            @click="decide(dish)"
-          />
-        </li>
-      </ul>
-      <button
-        v-if="hasMore"
-        type="button"
-        class="min-h-touch self-center px-4 text-body underline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
-        @click="offset += SHOWN"
-      >
-        ほかの候補
-      </button>
-    </template>
+    <DinnerCandidates
+      v-if="tonight.state === 'undecided'"
+      :candidates="tonight.candidates"
+      :ask="ask"
+      @done="keepFocus"
+    />
 
     <div v-else class="flex flex-col gap-3 rounded-card bg-surface p-4">
       <!-- 材料がそろったら「レシピを見る」が次にすることになるので、名前の下には出さない。 -->
