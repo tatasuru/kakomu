@@ -100,7 +100,7 @@ async function reissue() {
     band="orange"
     band-title="INVITE"
     :title="`「${groupName}」にメンバーを招待`"
-    :back="{ href: membersHref, label: 'メンバー・グループの設定に戻る' }"
+    :back="{ href: membersHref, label: 'グループの設定に戻る' }"
   >
     <p class="text-body">
       招待リンクかコードを送ると、相手はログイン後にメンバーとして参加できます。

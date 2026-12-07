@@ -9,7 +9,7 @@ import DangoAvatar from "./DangoAvatar.vue";
 import NavIcon from "./NavIcon.vue";
 import NewsBadge from "./NewsBadge.vue";
 
-// 帯の右上の自分のアバターと、押すと下に開くメニュー(自分の情報・おしらせ・メンバー)。スマホも PC も同じ形。
+// 帯の右上の自分のアバターと、押すと下に開くメニュー(自分の情報・おしらせ・グループの設定)。スマホも PC も同じ形。
 // popovertarget で開くので、もう一度押す・Esc・外側を押す、のどれでも閉じる。
 defineOptions({ inheritAttrs: false });
 const props = defineProps<{ group: MyGroup }>();
@@ -107,7 +107,7 @@ const ROW_CLASS =
           <span class="inline-flex size-8 items-center justify-center">
             <NavIcon name="members" />
           </span>
-          メンバー
+          グループの設定
         </Link>
       </li>
     </ul>
