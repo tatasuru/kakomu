@@ -65,7 +65,7 @@ const progress = ref(0);
 const slotProgress = ref(0);
 const scrollDriven = typeof CSS !== "undefined" && CSS.supports("animation-timeline: scroll()");
 
-// ページの下に足す余白(px)。body の padding-bottom に --collapse-tail で入れる(app.css)。
+// ページの下に足す余白(px)。--collapse-tail に書き、入れる場所は app.css が決める。
 // 画面を移ると前の帯が入れた値が残っていることがあるので、自分の変数に持たず、いま入っている値を読む。
 const TAIL = "--collapse-tail";
 const currentTail = () =>
