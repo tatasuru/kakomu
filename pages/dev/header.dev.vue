@@ -5,7 +5,7 @@ import AppHeader from "../../src/client/components/AppHeader.vue";
 // 画面ごとの帯の色と見出し(デザインシステムの README の表とキャンバス)。
 const samples = {
   pink: { bandTitle: "LIST", title: "買い物リスト" },
-  turquoise: { bandTitle: "DISH", title: "料理から材料を出す" },
+  turquoise: { bandTitle: "DISH", title: "今日の夕飯と材料" },
   orange: { bandTitle: "PICK", title: "材料を選ぶ" },
   sky: { bandTitle: "LOG", title: "履歴" },
   navy: { bandTitle: "GROUP", title: "わが家の設定" },

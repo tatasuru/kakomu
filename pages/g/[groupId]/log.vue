@@ -207,7 +207,11 @@ const cookAgainHref = (dish: CookedDish) =>
           :key="dish.id"
           class="flex min-h-row items-center gap-3 border-b border-line py-2 last:border-b-0 lg:rounded-card lg:border-b-0 lg:bg-surface lg:px-4 lg:py-3"
         >
-          <DishLink :dish="dish">・{{ dish.itemCount }}品を追加</DishLink>
+          <DishLink :dish-id="dish.id" :dish-name="dish.dishName">
+            <span class="font-display">{{ jstDotDate(dish.createdAt) }}</span>・{{
+              dish.servings
+            }}人分・{{ dish.itemCount }}品を追加
+          </DishLink>
           <AppButton
             variant="secondary"
             :href="cookAgainHref(dish)"
