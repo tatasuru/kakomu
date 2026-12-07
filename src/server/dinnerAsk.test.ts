@@ -1,5 +1,5 @@
 import { memberTable } from "@auth-schema";
-import { dinnerAskTable, dinnerVoteTable } from "@schema";
+import { dinnerAskTable, dinnerNoticeTable, dinnerVoteTable } from "@schema";
 import { and, db, eq } from "void/db";
 import { beforeEach, describe, expect, it, vi } from "vite-plus/test";
 import { nameKey } from "../shared/normalize";
@@ -24,7 +24,10 @@ const vote = (userId: string, dishName: string, now = NOW) =>
   voteDinner("home", userId, nameKey(dishName), now);
 const waiting = (userId: string, now = NOW) => dinnerWaiting("home", userId, now);
 
-const rows = async () => [await db.$count(dinnerAskTable), await db.$count(dinnerVoteTable)];
+const rows = () =>
+  Promise.all(
+    [dinnerAskTable, dinnerVoteTable, dinnerNoticeTable].map((table) => db.$count(table)),
+  );
 
 /** 前に見てから送った通知。[宛先, 本文] */
 function sent() {
@@ -139,9 +142,7 @@ describe("dinnerWaiting", () => {
 });
 
 describe("announceDinner", () => {
-  it("聞いた日だけ、決めた人以外に送る。変えたら、次が決まったときに送る", async () => {
-    await ask();
-    sent();
+  it("聞いていない日も、決めた人以外に1回送る。変えたら、次が決まったときに送る", async () => {
     await decide("カレー");
     await Promise.all([announceDinner("home", NOW), announceDinner("home", NOW)]);
     expect(sent()).toEqual([
@@ -164,8 +165,17 @@ describe("announceDinner", () => {
     ]);
   });
 
-  it("聞いていない日は、画面に流すだけで通知しない", async () => {
+  it("次の日に同じ料理に決めても、新しく決まったと送る", async () => {
     await decide("カレー");
+    await announceDinner("home", NOW);
+    sent();
+    await decide("カレー", TOMORROW);
+    await announceDinner("home", TOMORROW);
+
+    expect(sent()).toContainEqual(["yu", "今日の夕飯はカレー"]);
+  });
+
+  it("やめただけなら、画面に流すだけで通知しない", async () => {
     await announceDinner("home", NOW);
 
     expect(sent()).toEqual([]);
@@ -173,21 +183,25 @@ describe("announceDinner", () => {
   });
 });
 
-describe("質問と返事を消す", () => {
+describe("質問・返事・通知の記録を消す", () => {
   it("30日を過ぎたら消す", async () => {
     await ask();
     await vote("yu", "カレー");
+    await decide("カレー");
+    await announceDinner("home", NOW);
     await purgeOld(NOW + 30 * 24 * HOUR);
-    expect(await rows()).toEqual([1, 1]);
+    expect(await rows()).toEqual([1, 1, 1]);
     await purgeOld(NOW + 31 * 24 * HOUR);
-    expect(await rows()).toEqual([0, 0]);
+    expect(await rows()).toEqual([0, 0, 0]);
   });
 
   it("グループを消すと消える", async () => {
     await ask();
     await vote("yu", "カレー");
+    await decide("カレー");
+    await announceDinner("home", NOW);
     await deleteGroup("home");
-    expect(await rows()).toEqual([0, 0]);
+    expect(await rows()).toEqual([0, 0, 0]);
   });
 });
 

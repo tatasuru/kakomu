@@ -34,7 +34,7 @@ export const dinnerAskTable = sqliteTable(
     dishes: text("dishes").notNull(),
     askedBy: text("asked_by").references(() => userTable.id, { onDelete: "set null" }),
     askedAt: integer("asked_at").notNull(),
-    // 決まったと最後に知らせた料理。まだ知らせていなければ null。
+    // 使わない。知らせた料理は dinner_notice に移した。
     announcedKey: text("announced_key"),
   },
   (table) => [primaryKey({ columns: [table.groupId, table.day] })],
@@ -53,4 +53,18 @@ export const dinnerVoteTable = sqliteTable(
     votedAt: integer("voted_at").notNull(),
   },
   (table) => [primaryKey({ columns: [table.groupId, table.day, table.userId] })],
+);
+
+/**
+ * 決まったと最後に通知した料理。グループと JST の日で1行。dinner の行はやめると消えるので、分けて持つ。
+ * 30日を過ぎた行は purgeOld が消す。
+ */
+export const dinnerNoticeTable = sqliteTable(
+  "dinner_notice",
+  {
+    groupId: groupIdColumn(),
+    day: text("day").notNull(),
+    dishKey: text("dish_key").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.groupId, table.day] })],
 );
