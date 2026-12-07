@@ -1,8 +1,10 @@
 import { defineHandler } from "void";
 import { requireMember } from "../../../../../src/server/access";
+import { keepRunning } from "../../../../../src/server/background";
 import { addDishItems } from "../../../../../src/server/dish";
 import { ITEM_ERRORS } from "../../../../../src/server/items";
 import { liveClientId } from "../../../../../src/server/live";
+import { ensureRecipe } from "../../../../../src/server/recipe";
 import { bulkAddRequestSchema } from "../../../../../src/shared/dish";
 
 /**
@@ -23,6 +25,8 @@ export const POST = defineHandler.withValidator({ body: bulkAddRequestSchema })(
     clientId: liveClientId(c),
   });
   if (result.ok) {
+    // レシピは応答の後に作る(docs/specs/dish-recipe.md)。作れなければ、レシピの画面を開いたときに作る。
+    keepRunning(c, ensureRecipe({ groupId, dishId: body.id, now: Date.now() }));
     return { items: result.items };
   }
   const { status, message } = ITEM_ERRORS[result.reason];

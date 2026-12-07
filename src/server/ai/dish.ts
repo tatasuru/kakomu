@@ -60,21 +60,12 @@ export type DishStart =
  * 接続が切れても、時間切れでも、検証で落ちても戻さない。
  */
 export async function startDish(input: DishInput): Promise<DishStart> {
+  const cached = await cachedDish(input);
+  if (cached) {
+    return { kind: "cached", output: cached };
+  }
   const schema = dishOutputSchema(input.storeNames);
   const cacheKey = await dishCacheKey(input);
-  const [cached] = await db
-    .select({ result: dishCacheTable.result })
-    .from(dishCacheTable)
-    .where(
-      and(
-        eq(dishCacheTable.cacheKey, cacheKey),
-        gt(dishCacheTable.createdAt, input.now - DISH_CACHE_MS),
-      ),
-    );
-  const hit = cached && schema.safeParse(JSON.parse(cached.result));
-  if (hit?.success) {
-    return { kind: "cached", output: hit.data };
-  }
 
   const model = claudeModel(DISH_MODEL_ID);
   if (!model) {
@@ -156,6 +147,23 @@ export async function startDish(input: DishInput): Promise<DishStart> {
     response: result.toTextStreamResponse({ headers: { "cache-control": "no-store" } }),
     done: Promise.resolve(result.consumeStream()),
   };
+}
+
+/** 使い回せる結果(設計 §8.3)。無いか、30日を過ぎたか、今の売り場と形が合わなければ null。 */
+export async function cachedDish(
+  input: Pick<DishInput, "dishName" | "servings" | "storeNames" | "now">,
+): Promise<DishOutput | null> {
+  const [cached] = await db
+    .select({ result: dishCacheTable.result })
+    .from(dishCacheTable)
+    .where(
+      and(
+        eq(dishCacheTable.cacheKey, await dishCacheKey(input)),
+        gt(dishCacheTable.createdAt, input.now - DISH_CACHE_MS),
+      ),
+    );
+  const hit = cached && dishOutputSchema(input.storeNames).safeParse(JSON.parse(cached.result));
+  return hit?.data ?? null;
 }
 
 /**

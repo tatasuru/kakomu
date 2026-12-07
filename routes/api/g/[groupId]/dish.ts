@@ -1,8 +1,8 @@
 import { defineHandler } from "void";
-import type { CloudContext } from "void";
 import { requireMember } from "../../../../src/server/access";
 import { startDish } from "../../../../src/server/ai/dish";
 import { DISH_GROUP_MONTHLY_LIMIT } from "../../../../src/server/ai/usage";
+import { keepRunning } from "../../../../src/server/background";
 import { listStores } from "../../../../src/server/stores";
 import {
   DISH_CACHE_HEADER,
@@ -40,6 +40,7 @@ export const POST = defineHandler.withValidator({ body: dishRequestSchema })(asy
         },
       });
     case "stream":
+      // 接続が切れても結果を使い回せるよう、AI の返事を最後まで読む。エラーは startDish の onError が書き残す。
       keepRunning(c, start.done);
       return start.response;
     case "limit":
@@ -48,16 +49,3 @@ export const POST = defineHandler.withValidator({ body: dishRequestSchema })(asy
       return c.json({ message: DISH_FAILED_MESSAGE }, 503);
   }
 });
-
-/**
- * 応答を返した後も、AI の返事を最後まで読む。接続が切れても結果を使い回せるようにし、回数を無駄にしないため。
- * エラーは startDish の onError が書き残すので、ここでは捨てる。
- */
-function keepRunning(c: CloudContext, done: Promise<void>): void {
-  const settled = done.catch(() => undefined);
-  try {
-    c.executionCtx.waitUntil(settled);
-  } catch {
-    // Workers の外(Node で動かす開発サーバー)には executionCtx が無い。そのときは応答の stream を読む間だけ動く。
-  }
-}

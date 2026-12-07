@@ -269,6 +269,8 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 | created_by | text FK → user.id(set null) | |
 | created_at | integer | |
 
+**dish_recipe**(つくった料理のレシピ): [dish-recipe](dish-recipe.md) を見る。
+
 **dish_cache**(料理からの結果。§8.3)
 
 | 列 | 型 | 内容 |
@@ -350,7 +352,7 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 ### 5.4 抜けた人・消したグループ
 
 - メンバーを外す・抜けるとき: `member` の行だけを消す。`item.added_by` などの記録は残す。画面は、`added_by` の人がもう `member` にいなければ「抜けたメンバー」と出す。
-- グループを消すとき: `src/server/groups.ts` の `deleteGroup` が、アプリの表(`dish_log`・`item_add`・`item_memory`・`item`・`store`・`group_invite`・`ai_usage`)→ `member` → `organization` の順に、1つの `db.batch` で消す。外部キーの cascade だけに頼らない。グループにぶら下がる表を足したら、`deleteGroup` にも足す。`join_attempt` はグループを持たないので残す。
+- グループを消すとき: `src/server/groups.ts` の `deleteGroup` が、アプリの表(`dish_log`・`dish_recipe`・`item_add`・`item_memory`・`item`・`store`・`group_invite`・`ai_usage`)→ `member` → `organization` の順に、1つの `db.batch` で消す。外部キーの cascade だけに頼らない。グループにぶら下がる表を足したら、`deleteGroup` にも足す。`join_attempt` はグループを持たないので残す。
 - アカウントの削除は MVP で作らない(要件にない)。
 
 ## 6. 買い物リスト
