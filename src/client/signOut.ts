@@ -7,7 +7,7 @@ import { showErrorToast } from "./toast";
 
 /**
  * ログアウト(F-1.5)。セッションを消してからログインの画面へ送る(mvp-design §4.1)。
- * PC はサイドバー、スマホはメンバーの画面(C4)に置く。
+ * PC はサイドバー、スマホは自分の情報の画面に置く。
  */
 export function useSignOut() {
   const router = useRouter();

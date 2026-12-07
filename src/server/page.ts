@@ -254,7 +254,6 @@ export const membersPageLoader = defineHandler(pageHeaders, async (c) => {
     // 売り場の編集(C5)への入り口に、表示している売り場の名前を出す(キャンバス C4)。
     storeNames: stores.filter((store) => store.visible).map((store) => store.name),
     isOwner: member.role === "owner",
-    myDisplayName: member.displayName,
     members: group.members.map(({ id, userId, displayName, role, createdAt, avatar }) => ({
       memberId: id,
       displayName,
@@ -264,6 +263,12 @@ export const membersPageLoader = defineHandler(pageHeaders, async (c) => {
       joinedAt: createdAt.getTime(),
     })),
   };
+});
+
+/** 自分の情報の画面の loader。このグループでの自分の表示名を返す。 */
+export const mePageLoader = defineHandler(pageHeaders, async (c) => {
+  const { member } = await loadGroupPage(c);
+  return { displayName: member.displayName };
 });
 
 /**
