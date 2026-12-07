@@ -2,6 +2,7 @@
 import { Link } from "@void/vue";
 import { NAV_DESTINATIONS } from "../nav";
 import { onBeforeUnmount, onMounted } from "vue";
+import DinnerMark from "./DinnerMark.vue";
 import NavIcon from "./NavIcon.vue";
 import NewsBadge from "./NewsBadge.vue";
 import { nextTabBarScroll } from "./tabBarScroll";
@@ -51,6 +52,7 @@ onBeforeUnmount(() => {
       <NavIcon :name="dest.key" />
       <span class="text-caption font-medium group-data-void-active:font-bold">{{ dest.ja }}</span>
       <NewsBadge v-if="dest.key === 'news'" class="absolute -top-2 left-1/2 ml-1" />
+      <DinnerMark v-if="dest.key === 'dish'" class="absolute -top-1 left-1/2 ml-3" />
     </Link>
   </nav>
 </template>

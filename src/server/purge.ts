@@ -1,4 +1,6 @@
 import {
+  dinnerAskTable,
+  dinnerVoteTable,
   dishCacheTable,
   emailQuotaTable,
   itemAddTable,
@@ -42,6 +44,9 @@ export async function purgeOld(now: number) {
     // 依頼は30日で消す。品目が依頼を指すので、先に外してから消す(外部キーの順)。購入済みの品目は残る。
     db.update(itemTable).set({ requestId: null }).where(inArray(itemTable.requestId, oldRequests)),
     db.delete(itemRequestTable).where(lt(itemRequestTable.createdAt, itemCutoff)),
+    // 夕飯の質問と返事も30日で消す。決まった夕飯(dinner)は、候補に使うので残す。
+    db.delete(dinnerAskTable).where(lt(dinnerAskTable.day, jstDay(itemCutoff))),
+    db.delete(dinnerVoteTable).where(lt(dinnerVoteTable.day, jstDay(itemCutoff))),
     db.delete(joinAttemptTable).where(lt(joinAttemptTable.at, attemptCutoff)),
     db.delete(loginCodeSendTable).where(lt(loginCodeSendTable.createdAt, attemptCutoff)),
     db.delete(emailQuotaTable).where(lt(emailQuotaTable.day, jstDay(now))),

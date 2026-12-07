@@ -8,6 +8,7 @@ import { useSignOut } from "../signOut";
 import BrandLogo from "./BrandLogo.vue";
 import DangoAvatar from "./DangoAvatar.vue";
 import GroupSwitcher from "./GroupSwitcher.vue";
+import DinnerMark from "./DinnerMark.vue";
 import NavIcon from "./NavIcon.vue";
 import NewsBadge from "./NewsBadge.vue";
 
@@ -47,6 +48,7 @@ const { signingOut, signOut } = useSignOut();
             <NavIcon :name="dest.key" />
             <span class="text-title">{{ dest.ja }}</span>
             <NewsBadge v-if="dest.key === 'news'" class="ml-auto" />
+            <DinnerMark v-if="dest.key === 'dish'" class="ml-auto" />
           </Link>
         </li>
       </ul>

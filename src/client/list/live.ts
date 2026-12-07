@@ -67,6 +67,7 @@ export function startGroupLive(options: GroupLiveOptions) {
       }
       case "stores":
       case "requests":
+      case "dinner":
         void reload().catch(() => undefined);
         break;
       case "members":

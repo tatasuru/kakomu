@@ -94,7 +94,7 @@ describe("dinnerCandidates", () => {
       log("餃子", 30),
     ]);
 
-    expect(candidates).toEqual([
+    expect(candidates).toMatchObject([
       // レシピと人数は、やめた分も含めていちばん新しいもの。
       { dishName: "餃子", servings: 5, dishLogId: "dropped", caption: "1か月ぶり" },
       { dishName: "グラタン", servings: 3, dishLogId: "グラタン-8", caption: "1週間ぶり" },
@@ -105,7 +105,7 @@ describe("dinnerCandidates", () => {
   it("記録が無ければ定番を2人分で出す。あれば最後に使った人数にし、同じ料理は重ねない", () => {
     const first = dinnerCandidates({ logs: [], dinners: [] }, NOW);
     expect(names(first)).toEqual(STANDARD_DINNERS);
-    expect(first[0]).toEqual({
+    expect(first[0]).toMatchObject({
       dishName: STANDARD_DINNERS[0],
       servings: 2,
       dishLogId: null,

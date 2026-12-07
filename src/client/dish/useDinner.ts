@@ -6,7 +6,7 @@ import { reportGroupError } from "../groupErrors";
 import { fetch } from "../navCache";
 import { showErrorToast, showToast } from "../toast";
 
-/** 今日の夕飯を決める・やめる操作(docs/specs/dinner.md)。終わったら画面を読み直し、今の状態にそろえる。 */
+/** 今日の夕飯を決める・聞く・やめる操作(docs/specs/dinner.md)。終わったら画面を読み直し、今の状態にそろえる。 */
 export function useDinner(groupId: string) {
   const router = useRouter();
   // 保存は済んでいるので、読み直せなくても失敗とは伝えない。
@@ -25,6 +25,42 @@ export function useDinner(groupId: string) {
       await refresh();
     } catch (error) {
       await reportGroupError(error, router, "今日の夕飯を決められませんでした");
+    }
+  }
+
+  /** 家族に聞く。見えている候補を送る。 */
+  async function ask(dishes: ReadonlyArray<DishRequest>) {
+    try {
+      const { asked } = await fetch("/api/g/[groupId]/dinner/ask", {
+        method: "POST",
+        params: { groupId },
+        body: { dishes: dishes.map(({ dishName, servings }) => ({ dishName, servings })) },
+      });
+      await refresh();
+      if (asked) {
+        showToast("家族に聞きました");
+      } else {
+        showErrorToast("もう聞いているか、夕飯が決まっています");
+      }
+    } catch (error) {
+      await reportGroupError(error, router, "家族に聞けませんでした");
+    }
+  }
+
+  /** 聞かれた夕飯に「食べたい」と答える。 */
+  async function vote(dishKey: string) {
+    try {
+      const { voted } = await fetch("/api/g/[groupId]/dinner/vote", {
+        method: "POST",
+        params: { groupId },
+        body: { dishKey },
+      });
+      await refresh();
+      if (!voted) {
+        showErrorToast("今日の夕飯は、もう決まっています");
+      }
+    } catch (error) {
+      await reportGroupError(error, router, "伝えられませんでした");
     }
   }
 
@@ -53,5 +89,5 @@ export function useDinner(groupId: string) {
     }
   }
 
-  return { decide, drop };
+  return { decide, ask, vote, drop };
 }

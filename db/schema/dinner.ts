@@ -20,3 +20,37 @@ export const dinnerTable = sqliteTable(
   },
   (table) => [primaryKey({ columns: [table.groupId, table.day] })],
 );
+
+/**
+ * 「家族に聞く」(docs/specs/dinner.md)。グループと JST の日で1行。聞けるのは1日1回で、同時に聞いたら先の1つになる。
+ * 30日を過ぎた行は purgeOld が消す。
+ */
+export const dinnerAskTable = sqliteTable(
+  "dinner_ask",
+  {
+    groupId: groupIdColumn(),
+    day: text("day").notNull(),
+    // 聞いた料理。src/shared/dinner.ts の AskedDish の配列の JSON。
+    dishes: text("dishes").notNull(),
+    askedBy: text("asked_by").references(() => userTable.id, { onDelete: "set null" }),
+    askedAt: integer("asked_at").notNull(),
+    // 決まったと最後に知らせた料理。まだ知らせていなければ null。
+    announcedKey: text("announced_key"),
+  },
+  (table) => [primaryKey({ columns: [table.groupId, table.day] })],
+);
+
+/** 「食べたい」の返事。1人1日1つで、選び直すと上書きする。30日を過ぎた行は purgeOld が消す。 */
+export const dinnerVoteTable = sqliteTable(
+  "dinner_vote",
+  {
+    groupId: groupIdColumn(),
+    day: text("day").notNull(),
+    userId: text("user_id")
+      .notNull()
+      .references(() => userTable.id, { onDelete: "cascade" }),
+    dishKey: text("dish_key").notNull(),
+    votedAt: integer("voted_at").notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.groupId, table.day, table.userId] })],
+);

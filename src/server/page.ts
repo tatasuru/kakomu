@@ -11,6 +11,7 @@ import { groupHome } from "../shared/home";
 import { MAX_GROUPS_PER_USER } from "../shared/myGroups";
 import { loginPath, safeRedirect } from "../shared/redirect";
 import { findMember } from "./access";
+import { dinnerWaiting } from "./dinnerAsk";
 import { dishPageData } from "./dishPage";
 import { countMyGroups, groupName, groupWithMembers, homeGroupId, myGroups } from "./groups";
 import { currentInvite } from "./invites";
@@ -46,25 +47,32 @@ export const pageHeaders = defineMiddleware(async (c, next) => {
  * `/g/:groupId` の下のページの loader の共通の入口。Void のレイアウトは loader を持てないので、ページごとに呼ぶ。
  * メンバーでなければ `/` へ送る(設計 §3)。外された・グループが消えた人の画面は、次の操作で `/` に戻る。
  * グループが無いときも同じく `/` へ送るので、グループがあることはメンバーでない人に知られない。
- * レイアウトのグループの切り替え(F-2.7)が読む自分のグループの一覧と、おしらせのタブの数字も shared に入れる。
+ * レイアウトのグループの切り替え(F-2.7)が読む自分のグループの一覧と、おしらせのタブの数字、料理・食材のタブの印も shared に入れる。
  */
 async function loadGroupPage(c: CloudContext) {
   const user = requirePageUser(c);
   const groupId = c.req.param("groupId") ?? "";
   // D1 はクエリ1つごとに往復の時間が掛かる(Issue #43)。待つ回数を減らすため、並べて読む。
-  const [member, groups, news] = await timed(
+  const now = Date.now();
+  const [member, groups, news, waiting] = await timed(
     c,
     "member",
     Promise.all([
       findMember(groupId, user.id),
       myGroups(user.id),
-      newsCount(groupId, user.id, Date.now()),
+      newsCount(groupId, user.id, now),
+      dinnerWaiting(groupId, user.id, now),
     ]),
   );
   if (!member) {
     throw new HTTPException(302, { res: c.redirect(routeUrl("/")) });
   }
-  c.set("shared", { ...c.get("shared"), myGroups: groups, newsCount: news });
+  c.set("shared", {
+    ...c.get("shared"),
+    myGroups: groups,
+    newsCount: news,
+    dinnerWaiting: waiting,
+  });
   return { user, member, groupId };
 }
 

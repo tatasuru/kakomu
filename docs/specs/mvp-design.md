@@ -358,7 +358,7 @@ ID はすべて `text`(`crypto.randomUUID()`)。時刻は UTC の Unix ミリ秒
 ### 5.4 抜けた人・消したグループ
 
 - メンバーを外す・抜けるとき: `member` の行だけを消す。`item.added_by` などの記録は残す。画面は、`added_by` の人がもう `member` にいなければ「抜けたメンバー」と出す。
-- グループを消すとき: `src/server/groups.ts` の `deleteGroup` が、アプリの表(`dinner`・`dish_log`・`dish_recipe`・`item_add`・`item_memory`・`item`・`store`・`group_invite`・`ai_usage`)→ `member` → `organization` の順に、1つの `db.batch` で消す。外部キーの cascade だけに頼らない。グループにぶら下がる表を足したら、`deleteGroup` にも足す。`join_attempt` はグループを持たないので残す。
+- グループを消すとき: `src/server/groups.ts` の `deleteGroup` が、アプリの表(`dinner_vote`・`dinner_ask`・`dinner`・`dish_log`・`dish_recipe`・`item_add`・`item_memory`・`item`・`store`・`group_invite`・`ai_usage`)→ `member` → `organization` の順に、1つの `db.batch` で消す。外部キーの cascade だけに頼らない。グループにぶら下がる表を足したら、`deleteGroup` にも足す。`join_attempt` はグループを持たないので残す。
 - アカウントの削除は MVP で作らない(要件にない)。
 
 ## 6. 買い物リスト
@@ -481,7 +481,7 @@ flowchart TD
 - `src/server/live.ts` に `defineLiveStream({ id: "group", onSubscribe })` を置き、`routes/live.ts` で `GET`(接続)と `POST`(購読の変更)を出す。
 - トピックは `group:<groupId>:<liveEpoch>`。`onSubscribe` で、接続した人がそのグループのメンバーかと、`liveEpoch` が今の値かを確かめ、違えば 403(Void の既定では、どのトピックでも購読できてしまう。`node_modules/void/docs/guide/live.md` の Authorization)。
 - `onSubscribe` が確かめるのは購読を始めるときだけ。外されたメンバーがつないだままにすると、通知が届き続けてしまう。そこで、メンバーを外す・抜けるときに `liveEpoch` を1つ上げ(§4.2)、以後の通知は新しいトピックにだけ流す。古いトピックには何も届かなくなる。
-- 画面は loader で受け取った `liveEpoch` のトピックを購読する。購読するのはリストの画面(B1・D1)だけ。ほかの画面は品目を持たず、開いたときの loader で足りるため。グループを切り替えると画面ごと替わり、購読も替わる(P3-3 で決めた)。
+- 画面は loader で受け取った `liveEpoch` のトピックを購読する。購読するのは、リスト(B1・D1)・おしらせ・料理・食材の画面。ほかの画面は、開いたときの loader で足りる。グループを切り替えると画面ごと替わり、購読も替わる(P3-3 で決めた)。
 - **画面が前面にある間だけつなぐ。** `document.visibilityState` が `hidden` になったら(別のタブに切り替えた、最小化した、スマホで別のアプリに切り替えた・画面をロックした)、SSE を閉じる。`visible` に戻ったら、つなぎ直して購読してから、リストを読み直す。読み直す間に届いた通知は、読み直した後に当てる。読み直してから購読すると、その間の変更を取りこぼすため(P3-3 で順番を替えた)。ホーム画面から開いた PWA でも同じイベントが起きる。開きっぱなしのタブが Durable Objects の無料枠を使い続けないようにするため(§7.4)。
 - `hidden` が届かずにページが止まった場合(OS がアプリを終わらせたときなど)も、void/live の接続用の DO が15秒ごとに keep-alive を送り、送れなければ接続を閉じて購読の名簿から外す(`node_modules/void/dist/runtime/live/server.mjs` の `keepAlive: { intervalMs: 15e3 }`)。実際に何秒で片付くかは P3-3 で確かめる。
 
