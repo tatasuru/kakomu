@@ -1,4 +1,4 @@
-import { dinnerTable, dishLogTable, itemTable } from "@schema";
+import { dinnerTable, dishLogTable, itemAddTable, itemTable } from "@schema";
 import { and, db, desc, eq, isNull, sql } from "void/db";
 import type { SQL } from "void/db";
 import { dinnerCandidates } from "../shared/dinner";
@@ -167,6 +167,7 @@ export type DropDinnerInput = {
 /**
  * 今日の夕飯をやめ、リストから消した品目の数を返す。今の夕飯が dishKey の料理のときだけ書く(2回送っても同じ結果になる)。
  * items が remove なら、その夕飯のために足してまだ買っていない品目を消す。買った品目と、前からあった品目は残す。
+ * 残した品目は材料から外し、同じ料理にまた決めても、その品目だけの買い物につなぎ直さないようにする。
  */
 export async function dropDinner({
   groupId,
@@ -190,6 +191,15 @@ export async function dropDinner({
         ),
       )
       .returning(WRITTEN_COLUMNS),
+    db
+      .update(itemAddTable)
+      .set({ dishLogId: null })
+      .where(
+        and(
+          eq(itemAddTable.groupId, groupId),
+          sql`${itemAddTable.dishLogId} = ${addedLog(dinner)} and ${items} = 'remove'`,
+        ),
+      ),
     markCanceled(groupId, dinner, now),
     db.delete(d).where(dinner),
   ]);

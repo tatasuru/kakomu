@@ -83,6 +83,28 @@ describe("decideDinner", () => {
     expect(await canceledAt(curry.id)).toBeNull();
   });
 
+  it("材料を消してやめた料理は、前からあった品目が残っていても、つなぎ直さない", async () => {
+    await add("牛乳", { quantity: 1, unit: "個" });
+    await addDish(requestOf("カレー", ["牛乳", "じゃがいも"]));
+    expect(await drop("カレー", "remove")).toEqual({ removed: 1 });
+
+    await decide("カレー");
+
+    expect(await liveNames()).toEqual(["牛乳"]);
+    expect(await tonight("home", NOW)).toMatchObject({ state: "decided" });
+  });
+
+  it("材料を消してやめた料理は、買った材料が残っていても、つなぎ直さない", async () => {
+    const { items } = await addDish(requestOf("カレー", ["豚肉", "じゃがいも"]));
+    await update(items[0].id, { status: "purchased" });
+    expect(await drop("カレー", "remove")).toEqual({ removed: 1 });
+
+    await decide("カレー");
+
+    expect(await liveNames()).toHaveLength(1);
+    expect(await tonight("home", NOW)).toMatchObject({ state: "decided" });
+  });
+
   it("材料が残っていない・別の料理・7日より前・ほかのグループの追加には、つなぎ直さない", async () => {
     await addDish(requestOf("カレー", ["じゃがいも"]));
     await drop("カレー", "remove");
