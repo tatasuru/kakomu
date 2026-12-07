@@ -40,11 +40,11 @@ const SPACE_3 = 12;
 const SPACE_4 = 16;
 
 /**
- * 縮んだ帯で、和文の見出しに使える幅(px)。x は見出しの横の移動(collapsedShift の x)、mark は右端のだんごのマークの幅。
- * PC ではマークを出さないので 0 を渡す。
+ * 縮んだ帯で、和文の見出しに使える幅(px)。x は見出しの横の移動(collapsedShift の x)、trailing は右端のアバターのボタンか、
+ * だんごのマークの幅。どちらも出さない画面(グループの外の PC)では 0 を渡す。
  */
-export function compactTitleWidth(width: number, x: number, mark: number): number {
-  return Math.max(width - SPACE_4 * 2 - x - (mark > 0 ? mark + SPACE_3 : 0), 0);
+export function compactTitleWidth(width: number, x: number, trailing: number): number {
+  return Math.max(width - SPACE_4 * 2 - x - (trailing > 0 ? trailing + SPACE_3 : 0), 0);
 }
 
 type Box = { top: number; height: number };
@@ -58,6 +58,7 @@ export type HeaderLayout = {
   bandTitle: Box;
   title: Box;
   back: Box | null;
+  avatar: Box | null;
 };
 
 /**
@@ -65,16 +66,19 @@ export type HeaderLayout = {
  * 呼ぶ側が CSS で env(safe-area-inset-top) を足す。x は戻るボタンがあるときの見出しの横の移動。
  */
 export function collapsedShift(layout: HeaderLayout) {
-  const { bandTitle, title, back } = layout;
+  const { bandTitle, title, back, avatar } = layout;
   const gap = title.top - (bandTitle.top + bandTitle.height);
   const titlesHeight = bandTitle.height * COMPACT_SCALE + gap + title.height;
+  // 縮んだ帯で、見出しの2行の縦の中央(帯の上端から)。戻るボタンと、右端のアバターかだんごのマークをここにそろえる。
+  const middle = SPACE_3 + titlesHeight / 2;
+  const toMiddle = (box: Box | null) => (box ? middle - box.height / 2 - box.top : 0);
   return {
     x: back ? back.height + SPACE_3 : 0,
     bandTitle: SPACE_3 - bandTitle.top,
     title: SPACE_3 + bandTitle.height * COMPACT_SCALE + gap - title.top,
-    back: back ? SPACE_3 + (titlesHeight - back.height) / 2 - back.top : 0,
-    // 縮んだ帯で、見出しの2行の縦の中央(帯の上端から)。右端のだんごのマークをここにそろえる。
-    middle: SPACE_3 + titlesHeight / 2,
+    back: toMiddle(back),
+    avatar: toMiddle(avatar),
+    middle,
     // 帯の地は高さを変えず、下端が見出しの下 space-3 に来るまで上へずらす。
     band: SPACE_3 + titlesHeight + SPACE_3 - layout.height,
   };

@@ -17,6 +17,8 @@ const props = defineProps<{ group: MyGroup }>();
 const menuId = useId();
 const button = useTemplateRef<HTMLElement>("button");
 const menu = useTemplateRef<HTMLElement>("menu");
+// 縮んだ帯での位置を決めるため、AppHeader がアバターの寸法を測る。
+defineExpose({ button });
 
 const hrefs = computed(() => {
   const params = { groupId: props.group.id };
@@ -40,7 +42,7 @@ function place(event: Event) {
   }
 }
 
-// スクロールするとアバターが消え、メニューだけが残るので閉じる。
+// スクロールするとアバターは帯と一緒に動き、開いた位置のメニューとずれるので閉じる。
 function onToggle(event: Event) {
   const el = menu.value;
   if (!el) {

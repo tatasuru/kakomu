@@ -39,7 +39,7 @@ const BAND_CLASS = {
   ink: { band: "bg-ink fill-ink", text: "text-ink-inverse", bandTitle: "" },
 } satisfies Record<Band, { band: string; text: string; bandTitle: string }>;
 
-// グループの中の画面では、右上に自分のアバターを出す。押すとメニューが開く(AccountMenu)。
+// グループの中の画面では、右上に自分のアバターを、縮んだ帯でも出す。押すとメニューが開く(AccountMenu)。
 // グループの一覧は loader が shared に入れる(src/server/page.ts)。グループの外の画面では空なので出さない。
 const params = useParams();
 const shared = useShared();
@@ -51,6 +51,7 @@ const titleEl = useTemplateRef<HTMLElement>("titleEl");
 const compactTitleEl = useTemplateRef<HTMLElement>("compactTitleEl");
 const backEl = useTemplateRef<HTMLElement>("backEl");
 const markEl = useTemplateRef<HTMLElement>("markEl");
+const accountMenu = useTemplateRef("accountMenu");
 
 const layout = ref<HeaderLayout | null>(null);
 // 縮んだときの位置。寸法を測るまでは null で、帯は広がったまま動かさない。
@@ -113,17 +114,19 @@ onMounted(() => {
       return;
     }
     const lineHeight = compactTitleEl.value.offsetHeight;
+    const avatarEl = accountMenu.value?.button;
     const nextLayout: HeaderLayout = {
       height: root.value.offsetHeight,
       bandTitle: box(bandTitleEl.value),
       title: { top: titleEl.value.offsetTop, height: lineHeight },
       back: backEl.value ? box(backEl.value) : null,
+      avatar: avatarEl ? box(avatarEl) : null,
     };
     layout.value = nextLayout;
     const available = compactTitleWidth(
       root.value.offsetWidth,
       collapsedShift(nextLayout).x,
-      markEl.value?.offsetWidth ?? 0,
+      (avatarEl ?? markEl.value)?.offsetWidth ?? 0,
     );
     compactWidth.value = available;
     // scrollWidth は「…」で切る前の幅。広がった帯で折り返しているときも、縮んだ帯では1行にする。
@@ -212,8 +215,10 @@ const rootStyle = computed(() =>
       </svg>
     </div>
 
-    <!-- SP のロゴ。広がった帯では見出しの上にロゴの全体、縮んだ帯では右端にだんごのマークだけを出す。PC はサイドバーに出す。 -->
+    <!-- SP のロゴ。広がった帯では見出しの上にロゴの全体を出す。アバターの無いグループの外の画面では、縮んだ帯の
+         右端にだんごのマークだけを出す。PC はサイドバーに出す。 -->
     <div
+      v-if="!me"
       ref="markEl"
       aria-hidden="true"
       data-collapse="fade-in"
@@ -223,14 +228,15 @@ const rootStyle = computed(() =>
       <BrandLogo size="sm" mark-only />
     </div>
 
-    <!-- 自分のアバター。SP はロゴの行の右端(縦の中央をロゴにそろえる)、PC は帯の右上。縮んだ帯では右端にロゴのマークが
-         出るので、slot と同じく消して押せなくする。 -->
+    <!-- 自分のアバター。SP はロゴの行の右端(縦の中央をロゴにそろえる)、PC は帯の右上。縮んだ帯でも消さず、
+         見出しの2行の縦の中央へ動かす。 -->
     <AccountMenu
       v-if="me"
+      ref="accountMenu"
       :group="me"
-      data-collapse="slot"
-      :inert="faded"
-      class="pointer-events-auto absolute top-[env(safe-area-inset-top)] right-2.5 z-1 mt-1.5 inline-flex size-touch items-center justify-center rounded-full will-change-opacity focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink standalone:mt-4.5 lg:top-0 lg:right-6 lg:mt-4"
+      data-collapse="shift"
+      :style="shift && to(shift.avatar)"
+      class="pointer-events-auto absolute top-[env(safe-area-inset-top)] right-2.5 z-1 mt-1.5 inline-flex size-touch items-center justify-center rounded-full will-change-transform focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink standalone:mt-4.5 lg:top-0 lg:right-6 lg:mt-4"
     />
 
     <!-- SP はロゴの行が上の余白を兼ねるので、上はセーフエリアだけ空ける。ホーム画面のアプリでは、ロゴの行の上を
@@ -292,7 +298,7 @@ const rootStyle = computed(() =>
             </Transition>
           </span>
           <!-- 縮んだ帯に出す1行の見出し。長い見出しは、広がった帯では折り返して全部見せ、縮むときにこちらへ替えて、
-               右端のだんごのマークに重ならないよう「…」で切る。 -->
+               右端のアバター(グループの外ではだんごのマーク)に重ならないよう「…」で切る。 -->
           <span
             ref="compactTitleEl"
             aria-hidden="true"
