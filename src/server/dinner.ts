@@ -11,7 +11,7 @@ import { WRITTEN_COLUMNS, publishDeletedItems } from "./items";
 /** 候補を選ぶために読む、つくった料理と夕飯の数。1日1件なら1年より長い。 */
 const HISTORY_ROWS = 500;
 
-/** やめた夕飯の材料がまだリストにあれば、この期間は、同じ料理に決めたときにつなぎ直す。 */
+/** 夕飯にしていない料理の材料がまだリストにあれば、この期間は、その料理に決めたときにつなぐ。 */
 const REATTACH_MS = 7 * DAY_MS;
 
 const d = dinnerTable;
@@ -113,7 +113,7 @@ export type DecideDinnerInput = {
 
 /**
  * 今日の夕飯を決め、今決まっている料理を返す。もう決まっていれば何も書かない(同時に押しても、先の1つに決まる)。
- * 前にやめた同じ料理の材料がまだリストにあれば、その追加につなぎ直し、作る料理に戻す。
+ * 同じ料理の材料を前に追加していて、まだ夕飯にしていなければ(やめた分も)、その追加につなぎ、作る料理に戻す。
  */
 export async function decideDinner({
   groupId,
@@ -126,7 +126,8 @@ export async function decideDinner({
   const kept = sql<string>`(
     select g.id from dish_log g
     where g.group_id = ${groupId} and g.dish_key = ${dishKey}
-      and g.canceled_at is not null and g.created_at > ${now - REATTACH_MS}
+      and g.created_at > ${now - REATTACH_MS}
+      and not exists (select 1 from dinner e where e.group_id = ${groupId} and e.dish_log_id = g.id)
       and exists (
         select 1 from item_add a join item i on i.id = a.item_id
         where a.dish_log_id = g.id and a.group_id = ${groupId}
