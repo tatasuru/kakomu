@@ -18,6 +18,10 @@ export type MyGroup = {
 // レイアウトのサイドバーと帯の切り替えが useShared() で読む。ほかのページでは空。
 declare module "void" {
   interface CloudContextVariables {
-    shared: { myGroups?: ReadonlyArray<MyGroup> };
+    shared: {
+      myGroups?: ReadonlyArray<MyGroup>;
+      /** おしらせのタブに出す数字(返事を待たれている依頼の数)。 */
+      newsCount?: number;
+    };
   }
 }

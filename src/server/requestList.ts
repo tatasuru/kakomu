@@ -49,8 +49,7 @@ export async function listRequests(
         message: row.message,
         itemCount: row.itemCount,
         mine,
-        canAccept:
-          !mine && !done && !row.acceptedBy && (row.toUserId === null || row.toUserId === userId),
+        canAccept: canAcceptRequest(row, userId),
         done,
         doneName: doneBy ? name(doneBy) : null,
         canThank: mine && done && doneBy !== null && row.thankedAt === null,
@@ -66,6 +65,13 @@ export async function listRequests(
     })),
   };
 }
+
+/** 引き受けられるか。宛先が自分か「みんな」で、自分が頼んだのではなく、まだ誰も引き受けていない・全部買われていない。 */
+export const canAcceptRequest = (row: typeof itemRequestTable.$inferSelect, userId: string) =>
+  row.fromUserId !== userId &&
+  row.doneAt === null &&
+  !row.acceptedBy &&
+  (row.toUserId === null || row.toUserId === userId);
 
 /** 通知をオンにした端末が1台でもある人。 */
 async function usersWithPush(userIds: Array<string>): Promise<Set<string>> {

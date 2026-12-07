@@ -67,6 +67,7 @@ flowchart LR
 | `/groups/new` | C2 / E2 | `turquoise` | F-2.1〜F-2.4、F-2.9 | 要 |
 | `/join/:code` | C2(参加のタブ) | `turquoise` | F-2.5。`/groups/new?code=` へ送り、コードを入れた状態で参加のタブを開く(§4.4) | 不要(未ログインならログイン後に戻す) |
 | `/g/:groupId` | B1 / D1 | `pink` | F-3、F-4、F-5 | 要・メンバー |
+| `/g/:groupId/news`・`/g/:groupId/news/:requestId` | —([news](news.md)) | `orange` | 依頼のおしらせと履歴 | 要・メンバー |
 | `/g/:groupId/dish` | B2 / D2 | `turquoise` | F-6.1、F-6.7、F-6.8 | 要・メンバー |
 | `/g/:groupId/dish#pick` | B3 / D2 | `orange` | F-6.2〜F-6.6。`/dish` と同じページで、材料を選ぶ段だけを履歴に積む。PC は D2 の右側に並べる(P3-2) | 要・メンバー |
 | `/g/:groupId/log` | B4 / D3 | `sky` | F-7 | 要・メンバー |

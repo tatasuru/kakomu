@@ -2,7 +2,7 @@ import { routeUrl } from "void/routes";
 import type { RouteUrl } from "void/routes";
 
 type NavDestination = {
-  key: "list" | "dish" | "log";
+  key: "list" | "news" | "dish" | "log";
   ja: string;
   /** prefix なら、下の階層でも選ばれている見た目にする。aria-current は自分のページだけに付く。 */
   match: "exact" | "prefix";
@@ -17,6 +17,12 @@ export const NAV_DESTINATIONS: ReadonlyArray<NavDestination> = [
     ja: "リスト",
     match: "exact",
     href: (groupId) => routeUrl("/g/[groupId]", { params: { groupId } }),
+  },
+  {
+    key: "news",
+    ja: "おしらせ",
+    match: "prefix",
+    href: (groupId) => routeUrl("/g/[groupId]/news", { params: { groupId } }),
   },
   {
     key: "dish",
