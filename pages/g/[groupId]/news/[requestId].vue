@@ -7,6 +7,7 @@ import AppHeader from "../../../../src/client/components/AppHeader.vue";
 import AppIcon from "../../../../src/client/components/AppIcon.vue";
 import EmptyState from "../../../../src/client/components/EmptyState.vue";
 import { formatQuantity } from "../../../../src/client/list/model";
+import CancelRequest from "../../../../src/client/news/CancelRequest.vue";
 import { newsBuyers, newsTitle, personLabel } from "../../../../src/client/news/model";
 import { useNews } from "../../../../src/client/news/useNews";
 import { jstDotDate, jstTime } from "../../../../src/shared/time";
@@ -15,7 +16,7 @@ import type { Props } from "./[requestId].server";
 // 依頼1件の画面(docs/specs/news.md)。どこまで進んだかと、どの品目を誰が買ったか。
 const props = defineProps<Props>();
 const { groupId } = useParams<"/g/[groupId]">();
-const { replyingId, reply } = useNews(groupId, () => props);
+const { clientId, replyingId, reply } = useNews(groupId, () => props);
 
 const request = computed(() => props.requests.at(0));
 const newsHref = routeUrl("/g/[groupId]/news", { params: { groupId } });
@@ -135,12 +136,20 @@ const steps = computed(() => {
           label="リストで見る"
         />
       </section>
+
+      <section
+        v-if="request.from.isMe && request.doneAt === null"
+        aria-label="依頼の操作"
+        class="flex flex-col"
+      >
+        <CancelRequest :group-id="groupId" :request-id="request.id" :client-id="clientId" />
+      </section>
     </template>
 
     <EmptyState
       v-else
       message="この依頼は見つかりません。"
-      hint="頼んでから30日を過ぎたか、品目が消されました。"
+      hint="取り消されたか、頼んでから30日を過ぎました。"
     >
       <AppButton variant="secondary" :href="newsHref" label="おしらせに戻る" />
     </EmptyState>

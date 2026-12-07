@@ -114,6 +114,7 @@
 |---|---|---|
 | 頼む | `POST /api/g/:groupId/requests` | `{ itemIds: string[](1〜50), to: string \| null, message?: string }` |
 | 引き受ける | `POST /api/g/:groupId/requests/:requestId/accept` | なし |
+| 取り消す([news](news.md#依頼の取り消し)) | `POST /api/g/:groupId/requests/:requestId/cancel` | `{ removeItems: boolean }` |
 | ありがとう | `POST /api/g/:groupId/requests/:requestId/thanks` | なし |
 
 **頼む**

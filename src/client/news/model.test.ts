@@ -47,8 +47,8 @@ describe("おしらせの文言", () => {
   });
 
   it("品目は2つまで並べる", () => {
-    expect(newsItems(news())).toBe("牛乳・卵ほか1品");
-    expect(newsItems(news({ items: [item("牛乳"), item("卵")] }))).toBe("牛乳・卵");
+    expect(newsItems(news())).toEqual({ names: "牛乳・卵", rest: "ほか1品" });
+    expect(newsItems(news({ items: [item("牛乳"), item("卵")] })).rest).toBe("");
   });
 
   it("進み具合を書く", () => {

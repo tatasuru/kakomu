@@ -224,3 +224,6 @@ export const createRequestSchema = z
   .strict();
 
 export type CreateRequest = z.infer<typeof createRequestSchema>;
+
+/** POST /api/g/:groupId/requests/:requestId/cancel の body。removeItems は、まだ買っていない品目もリストから消すか。 */
+export const cancelRequestSchema = z.object({ removeItems: z.boolean() }).strict();
