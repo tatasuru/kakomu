@@ -32,16 +32,17 @@ function useModel(doGenerate: DoGenerate): MockLanguageModelV4 {
   return model;
 }
 
-const useRecipe = (recipe: unknown = RECIPE) =>
-  useModel(async () => ({
-    content: [{ type: "text", text: JSON.stringify(recipe) }],
-    finishReason: { unified: "stop", raw: undefined },
-    usage: {
-      inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
-      outputTokens: { total: 1, text: 1, reasoning: undefined },
-    },
-    warnings: [],
-  }));
+const reply = (recipe: unknown) => ({
+  content: [{ type: "text" as const, text: JSON.stringify(recipe) }],
+  finishReason: { unified: "stop" as const, raw: undefined },
+  usage: {
+    inputTokens: { total: 1, noCache: 1, cacheRead: undefined, cacheWrite: undefined },
+    outputTokens: { total: 1, text: 1, reasoning: undefined },
+  },
+  warnings: [],
+});
+
+const useRecipe = (recipe: unknown = RECIPE) => useModel(async () => reply(recipe));
 
 async function insertDish(
   id: string,
@@ -167,6 +168,20 @@ describe("ensureRecipe", () => {
 
     expect(await ensure()).toEqual({ ok: false, reason: "failed" });
     expect(await db.select().from(dishRecipeTable)).toEqual([]);
+  });
+
+  it("同時に作っても、先に保存した1つを両方に返す", async () => {
+    let calls = 0;
+    useModel(async () => {
+      calls += 1;
+      return reply({ ...RECIPE, steps: [`${calls}番目のレシピ`] });
+    });
+
+    const [a, b] = await Promise.all([ensure(), ensure()]);
+
+    expect(calls).toBe(2);
+    expect(a).toEqual(b);
+    expect(a).toEqual({ ok: true, recipe: (await findDish("home", "d1"))?.recipe });
   });
 
   it("作り直すと上書きし、失敗したら前のレシピを残す", async () => {

@@ -2,6 +2,7 @@ import type { AnthropicLanguageModelOptions } from "@ai-sdk/anthropic";
 import { APICallError, Output, generateText } from "ai";
 import { env } from "void/env";
 import { logger } from "void/log";
+import type { z } from "zod";
 import { RECIPE_STEPS_MAX, recipeSchema } from "../../shared/recipe";
 import type { Recipe } from "../../shared/recipe";
 import { claudeModel } from "./client";
@@ -16,8 +17,8 @@ export const RECIPE_TIMEOUT_MS = 25_000;
 const MAX_OUTPUT_TOKENS = 2000;
 
 const INSTRUCTIONS = `家庭料理のレシピを書く。
-- ingredients: 材料と調味料の名前と、指定の人数分の分量(「中3個」「大さじ2」)。材料を渡されたら、その材料と分量をそのまま使う。
-- steps: 作り方。${RECIPE_STEPS_MAX}手順まで。1手順は1〜2文。番号は付けない。火加減と時間を書く。水を使うときは量も書く。
+- ingredients: 材料と調味料の名前と、指定の人数分の分量(「中3個」「大さじ2」)。
+- steps: 作り方。材料を渡されたら、その材料と分量で書く。${RECIPE_STEPS_MAX}手順まで。1手順は1〜2文。番号は付けない。火加減と時間を書く。水を使うときは量も書く。
 - 肉・魚・卵は中まで火を通す手順にし、火が通った目安を書く。`;
 
 export type RecipeInput = {
@@ -47,6 +48,10 @@ export async function generateRecipe(input: RecipeInput): Promise<RecipeResult> 
     return { ok: false, reason: "limit" };
   }
   const known = input.ingredients?.map(({ name, amount }) => `${name} ${amount}`).join("、");
+  // 材料が分かっていれば手順だけを返させ、出力のトークンを減らす。
+  const schema: z.ZodType<Pick<Recipe, "steps"> & Partial<Recipe>> = input.ingredients
+    ? recipeSchema.pick({ steps: true })
+    : recipeSchema;
   const timeout = AbortSignal.timeout(RECIPE_TIMEOUT_MS);
   try {
     const { output } = await generateText({
@@ -57,7 +62,7 @@ export async function generateRecipe(input: RecipeInput): Promise<RecipeResult> 
       maxOutputTokens: MAX_OUTPUT_TOKENS,
       instructions: INSTRUCTIONS,
       prompt: `料理: ${input.dishName}\n人数: ${input.servings}人分${known ? `\n材料: ${known}` : ""}`,
-      output: Output.object({ schema: recipeSchema }),
+      output: Output.object({ schema }),
       providerOptions: {
         anthropic: {
           thinking: { type: "disabled" },
@@ -67,7 +72,10 @@ export async function generateRecipe(input: RecipeInput): Promise<RecipeResult> 
     });
     return {
       ok: true,
-      recipe: { ingredients: input.ingredients ?? output.ingredients, steps: output.steps },
+      recipe: {
+        ingredients: input.ingredients ?? output.ingredients ?? [],
+        steps: output.steps,
+      },
     };
   } catch (error) {
     // 時間切れで打ち切ったときは、料金が掛かっているかもしれないので戻さない。

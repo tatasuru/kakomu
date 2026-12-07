@@ -64,15 +64,23 @@ export async function ensureRecipe({
   const ingredients = cached?.ingredients.map(({ name, amount }) => ({ name, amount })) ?? null;
 
   const result = await generateRecipe({ groupId, dishName, servings, ingredients, now });
-  if (result.ok) {
-    const saved = { recipe: JSON.stringify(result.recipe), createdAt: now };
-    await db
-      .insert(dishRecipeTable)
-      .values({ groupId, dishKey, servings, ...saved })
-      .onConflictDoUpdate({
-        target: [dishRecipeTable.groupId, dishRecipeTable.dishKey, dishRecipeTable.servings],
-        set: saved,
-      });
+  if (!result.ok) {
+    return result;
   }
-  return result;
+  const saved = { recipe: JSON.stringify(result.recipe), createdAt: now };
+  const insert = db.insert(dishRecipeTable).values({ groupId, dishKey, servings, ...saved });
+  if (regenerate) {
+    await insert.onConflictDoUpdate({
+      target: [dishRecipeTable.groupId, dishRecipeTable.dishKey, dishRecipeTable.servings],
+      set: saved,
+    });
+    return result;
+  }
+  // 裏で作っている間に画面を開くと、2つ作ることがある。先に保存したほうを残し、どちらにもそれを返す。
+  const inserted = await insert.onConflictDoNothing().returning({ key: dishRecipeTable.dishKey });
+  if (inserted.length > 0) {
+    return result;
+  }
+  const first = (await findDish(groupId, dishId))?.recipe;
+  return first ? { ok: true, recipe: first } : result;
 }
