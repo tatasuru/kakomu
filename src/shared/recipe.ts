@@ -11,3 +11,6 @@ export const recipeSchema = z.object({
 });
 
 export type Recipe = z.infer<typeof recipeSchema>;
+
+/** POST /api/g/:groupId/dishes/:dishId/recipe の body。 */
+export const recipeRequestSchema = z.object({ regenerate: z.boolean() }).strict();

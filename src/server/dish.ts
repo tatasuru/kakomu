@@ -20,12 +20,17 @@ export const RECENT_PURCHASE_MS = 14 * 24 * 60 * 60 * 1000;
 
 /**
  * 最近つくった料理(F-6.7)。同じ料理名(正規化した dish_key)は、いちばん新しい1つにまとめ、新しい順に10件。
- * 料理名と人数は bare column で、SQLite は max() の行(いちばん新しい行)の値を返す。
+ * id・料理名・人数は bare column で、SQLite は max() の行(いちばん新しい行)の値を返す。
  */
 export function recentDishes(groupId: string): Promise<Array<RecentDish>> {
   const createdAt = sql<number>`max(${dishLogTable.createdAt})`;
   return db
-    .select({ dishName: dishLogTable.dishName, servings: dishLogTable.servings, createdAt })
+    .select({
+      id: dishLogTable.id,
+      dishName: dishLogTable.dishName,
+      servings: dishLogTable.servings,
+      createdAt,
+    })
     .from(dishLogTable)
     .where(eq(dishLogTable.groupId, groupId))
     .groupBy(dishLogTable.dishKey)

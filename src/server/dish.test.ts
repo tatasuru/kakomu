@@ -199,12 +199,13 @@ describe("recentDishes", () => {
     expect(dishes.map((d) => d.dishName)).not.toContain("肉じゃが");
   });
 
-  it("同じ料理は、最後につくったときの人数を返す", async () => {
+  it("同じ料理は、最後につくったときの id と人数を返す", async () => {
     await bulk(request([row("a")], { dishName: "カレー", servings: 2 }), "home", NOW);
-    await bulk(request([row("b")], { dishName: "カレー", servings: 4 }), "home", NOW + HOUR);
+    const latest = request([row("b")], { dishName: "カレー", servings: 4 });
+    await bulk(latest, "home", NOW + HOUR);
 
     expect(await recentDishes("home")).toEqual([
-      { dishName: "カレー", servings: 4, createdAt: NOW + HOUR },
+      { id: latest.id, dishName: "カレー", servings: 4, createdAt: NOW + HOUR },
     ]);
   });
 });
